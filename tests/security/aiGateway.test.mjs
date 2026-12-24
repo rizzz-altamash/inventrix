@@ -1,0 +1,135 @@
+import { test, beforeEach } from 'node:test';
+import assert from 'node:assert/strict';
+import { generateKeyPairSync, verify } from 'node:crypto';
+import { spawn } from 'node:child_process';
+import { createInterface } from 'node:readline';
+import { fileURLToPath } from 'node:url';
+import User from '../../models/User.js';
+import Membership from '../../models/Membership.js';
+import Organization from '../../models/Organization.js';
+import { workspaceKey } from '../../lib/workspace.js';
+import { handleAccess } from '../../lib/aiGateway.js';
+
+const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
+const origin = 'https://web.invalid';
+const user = {
+  id: '1'.repeat(24), organizationId: '2'.repeat(24), membershipId: '3'.repeat(24),
+  selectionId: 'selection', organizationAccount: true, role: 'staff', permissions: ['view_inventory']
+};
+
+function request(headers = {}, body) {
+  return new Request(origin + '/api/ai/access', {
+    method: 'POST', body, headers: { origin, 'X-Inventrix-Workspace': workspaceKey(user), ...headers }
+  });
+}
+
+let config, calls, active, approved, enabled, grants;
+beforeEach(t => {
+  calls = [];
+  active = approved = enabled = true;
+  grants = user.permissions;
+  t.mock.method(User.collection, 'findOne', async q => active && q.isActive && q.emailVerified ? user : null);
+  t.mock.method(Membership.collection, 'findOne', async q =>
+    approved && q.status === 'approved' && String(q.organizationId) === user.organizationId &&
+      String(q.userId) === user.id ? { _id: user.membershipId, role: user.role, permissions: grants } : null);
+  t.mock.method(Organization.collection, 'findOne', async q => enabled && q.status === 'active' ? {} : null);
+  config = {
+    origin, service: 'https://ai.invalid', production: true,
+    signingKey: privateKey.export({ type: 'pkcs8', format: 'pem' }),
+    session: async () => ({ user }), limit: async () => true,
+    send: async (url, opts) => { calls.push([url, opts]); return new Response(null, { status: 204 }); }
+  };
+});
+
+test('gateway signs only the verified access check and strips credentials', async () => {
+  const res = await handleAccess(request({ Cookie: 'private', Authorization: 'Bearer client' }), config);
+  assert.equal(res.status, 204);
+  assert.equal(res.headers.get('cache-control'), 'private, no-store');
+  const [[url, opts]] = calls;
+  assert.equal(url.href, 'https://ai.invalid/v1/access');
+  assert.equal(opts.redirect, 'error');
+  assert.deepEqual(Object.keys(opts.headers), ['Authorization']);
+  const [header, payload, signature] = opts.headers.Authorization.slice(7).split('.');
+  assert.ok(verify('RSA-SHA256', Buffer.from(header + '.' + payload), publicKey, Buffer.from(signature, 'base64url')));
+  const claims = JSON.parse(Buffer.from(payload, 'base64url'));
+  assert.equal(claims.org, user.organizationId);
+  assert.equal(claims.scope, 'access:check');
+  assert.equal(claims.exp - claims.iat, 30);
+  assert.equal(claims.selectionId, undefined);
+});
+
+test('rejects invalid browser context and configuration before forwarding', async () => {
+  for (const [req, changes, status] of [
+    [request(), { session: async () => null }, 401],
+    [request(), { session: async () => ({ user: { id: user.id } }) }, 403],
+    [request({ origin: 'https://other.invalid' }), {}, 403],
+    [request({ 'X-Inventrix-Workspace': 'wrong' }), {}, 409],
+    [request({}, '{"role":"admin"}'), {}, 400],
+    [request(), { limit: async () => false }, 429],
+    [request(), { service: 'http://localhost:8000' }, 503],
+    [request(), { signingKey: '' }, 503]
+  ]) assert.equal((await handleAccess(req, { ...config, ...changes })).status, status);
+  assert.equal(calls.length, 0);
+});
+
+test('inactive account, suspended staff, disabled organization and lost grants deny access', async () => {
+  for (const update of [
+    () => { active = false; }, () => { approved = false; },
+    () => { enabled = false; }, () => { grants = []; }
+  ]) {
+    active = approved = enabled = true;
+    update();
+    assert.equal((await handleAccess(request(), config)).status, 403);
+  }
+  assert.equal(calls.length, 0);
+});
+
+test('revocation during the request discards the upstream success', async () => {
+  config.send = async () => { approved = false; return new Response(null, { status: 204 }); };
+  assert.equal((await handleAccess(request(), config)).status, 403);
+});
+
+test('connection failures and upstream denials return no service details', async () => {
+  for (const send of [async () => { throw Error('private'); }, async () => new Response('private', { status: 401 })]) {
+    const res = await handleAccess(request(), { ...config, send });
+    assert.equal(res.status, 503);
+    assert.equal(await res.text(), '');
+  }
+});
+
+// Opt in so the normal Next.js test suite stays independent of Python.
+if (process.env.INVENTRIX_TEST_AI === '1') {
+  test('signed gateway request reaches FastAPI once over loopback', { timeout: 20000 }, async t => {
+    const cwd = fileURLToPath(new URL('../../ai-backend/', import.meta.url));
+    const python = process.platform === 'win32' ? '.venv/Scripts/python.exe' : '.venv/bin/python';
+    const child = spawn(cwd + python, [
+      '-m', 'uvicorn', 'app.main:app', '--host', '127.0.0.1', '--port', '0', '--no-access-log'
+    ], {
+      cwd, stdio: ['ignore', 'ignore', 'pipe'],
+      env: {
+        PATH: process.env.PATH, SYSTEMROOT: process.env.SYSTEMROOT,
+        INVENTRIX_AI_ENVIRONMENT: 'test',
+        INVENTRIX_AI_PUBLIC_KEY: publicKey.export({ type: 'spki', format: 'pem' })
+      }
+    });
+    t.after(() => child.kill());
+    const lines = createInterface({ input: child.stderr });
+    child.on('error', () => lines.close());
+    let endpoint;
+    for await (const line of lines) {
+      endpoint = line.match(/http:\/\/127\.0\.0\.1:\d+/)?.[0];
+      if (endpoint) break;
+    }
+    assert.ok(endpoint, 'Local FastAPI service failed to start');
+    config.service = endpoint;
+    config.production = false;
+    let replay;
+    config.send = async (url, options) => {
+      const result = await fetch(url, options);
+      replay = await fetch(url, options);
+      return result;
+    };
+    assert.equal((await handleAccess(request(), config)).status, 204);
+    assert.equal(replay.status, 401);
+  });
+}

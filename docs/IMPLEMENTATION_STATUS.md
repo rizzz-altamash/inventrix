@@ -1,8 +1,14 @@
 # Implementation status
 
-**2026-12-25 - Phase 1A verified locally. Service authentication and activation pending.**
+**2026-12-25 - Phase 1B signed access check verified locally. Activation pending.**
 
-The owner describes Vercel as a test deployment with approximately one or two test users and two or three products. Counts and Atlas tier were not checked remotely. Keep development free of paid services. The AI service has probes only. No agent, vector index, supplier migration or assistant UI exists yet.
+The owner describes Vercel as a test deployment with approximately one or two test users and two or three products. Counts and Atlas tier were not checked remotely. Keep development free of paid services. No agent, vector index, supplier migration or assistant UI exists yet.
+
+## 2026-12-25 - Phase 1B handover
+
+- Owner requested Phase 1B. Added the [Next.js endpoint](../app/api/ai/access/route.js), [gateway](../lib/aiGateway.js), [Python verifier](../ai-backend/app/security/access.py), access endpoint, configuration, [gateway tests](../tests/security/aiGateway.test.mjs) and [Python tests](../ai-backend/tests/test_access.py). Added PyJWT 2.15.1 and cryptography 51.0.1 with cffi 2.1.1 and pycparser 3.12. No npm changes.
+- Passed 79/79 Node security tests, 29/29 Python tests with warnings as errors, offline locked sync, package compatibility and targeted ESLint. The [opt-in loopback check](../ai-backend/README.md) passed 6/6 including five overlapping gateway tests. A real Uvicorn process accepted the Node signature once and rejected replay. Node emitted the existing module type warning.
+- Session and membership sources were synthetic. No full Next.js server, production build, real sign-in, database, browser, model, deployment or live key changes. Replay tracking covers one running process. The access-only grant permits no inventory reads. Require fresh operation-specific authorization before enabling tools. See [decisions](DECISIONS.md).
 
 ## 2026-12-25 - Phase 1A handover
 
@@ -130,7 +136,7 @@ Verification passed. An in-memory Python check resolved all 43 local Markdown li
 
 ## Before the next implementation
 
-1. Obtain approval for Phase 1B gateway and service authentication with synthetic identities, scope checks, revocation and denial tests before business reads.
+1. Obtain approval for Phase 1C read-only inventory tools with synthetic fixtures, fresh operation-specific grants and authorization checks before reads.
 2. Obtain separate authorization for Atlas catalog review and any migration. Keep real-data AI access blocked until authorization and isolation are verified.
 3. Resolve supplier cardinality, currency, stock history and contract semantics before enabling the corresponding tools. Review PDF licensing, provider privacy and storage before real uploads.
 4. Keep the placeholder exception limited to the service example. Do not edit live environment files.

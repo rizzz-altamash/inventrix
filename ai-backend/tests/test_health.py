@@ -41,4 +41,4 @@ async def test_documentation(environment, enabled, status):
         schema = await session.get("/openapi.json")
         assert schema.status_code == status
         if status == 200:
-            assert set(schema.json()["paths"]) == {"/health", "/ready"}
+            assert set(schema.json()["paths"]) == {"/health", "/ready", "/v1/access"}

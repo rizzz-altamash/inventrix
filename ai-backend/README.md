@@ -1,8 +1,8 @@
 # Inventrix AI service
 
-Phase 1A provides process probes and development documentation. No inventory,
-chat, model, or database integration is enabled. Next.js runs independently.
-Keep this service on loopback until service authentication is implemented.
+Phase 1B adds a signed access check to the Phase 1A probes. No inventory,
+chat, model, or database integration is enabled in Python. Keep the service
+on loopback with one worker for local testing.
 
 ## Windows setup in Git Bash
 
@@ -52,7 +52,34 @@ curl -i http://127.0.0.1:8000/missing
 Expect 200, 200, 405 and 404 respectively. Stop the server with Ctrl+C.
 Health reports the process version. Readiness returns 503 outside the active
 application lifespan. Neither probe checks external dependencies.
-Business endpoints will use the `/v1` prefix.
+Protected endpoints use the `/v1` prefix.
+
+## Signed access check
+
+Run this opt-in check from the repository root in Git Bash after installing
+the Python dependencies. It generates an ephemeral RSA key pair, mocks
+membership and session data, starts Uvicorn on an ephemeral loopback port,
+and sends the same signed request twice. Expect 204 followed by 401.
+
+```bash
+INVENTRIX_TEST_AI=1 node --test tests/security/aiGateway.test.mjs
+```
+
+The check requires no real environment files. Without configuration the
+access endpoints return 503 and the probes still work. For a separately
+authorized integration, Next.js uses server-only INVENTRIX_AI_URL (origin)
+and INVENTRIX_AI_PRIVATE_KEY (dedicated RSA private PEM, at least 2048 bits).
+FastAPI receives only the matching INVENTRIX_AI_PUBLIC_KEY (SPKI PEM).
+Both accept escaped newlines. Replace the key pair together during a
+maintenance window. Never reuse the NextAuth secret or expose signing keys
+in browser variables.
+
+POST /api/ai/access requires same-origin, a current organization session,
+the matching X-Inventrix-Workspace header and an empty request. The gateway
+issues a 30-second RS256 assertion for POST /v1/access only. The signed
+payload is readable. Use HTTPS outside local development and keep tokens
+out of logs. Replay tracking is local to the process and resets on restart.
+This grant cannot authorize a business read.
 
 ## Configuration and privacy
 
@@ -64,6 +91,7 @@ defaults. No dotenv file is loaded and no keys are needed.
 | INVENTRIX_AI_ENVIRONMENT | development | development, test, production |
 | INVENTRIX_AI_LOG_LEVEL | INFO | DEBUG, INFO, WARNING, ERROR |
 | INVENTRIX_AI_DOCS_ENABLED | true | Boolean |
+| INVENTRIX_AI_PUBLIC_KEY | empty | RSA public PEM or empty to disable access checks |
 
 Only development mode can expose `/docs` and `/openapi.json`. Swagger UI
 loads browser assets from a CDN. Use the JSON endpoint for offline inspection.

@@ -4,6 +4,8 @@ from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException
 
 ERRORS = {
+    400: ("BAD_REQUEST", "Invalid request."),
+    401: ("UNAUTHORIZED", "Service authentication required."),
     404: ("NOT_FOUND", "Resource not found."),
     405: ("METHOD_NOT_ALLOWED", "Method not allowed."),
     422: ("VALIDATION_ERROR", "The request could not be validated."),

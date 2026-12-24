@@ -2,7 +2,7 @@
 
 The objective is a deployed, reproducible demonstration of dynamic routing across Qdrant and MongoDB, with measured improvements from guardrails. [Implementation status](IMPLEMENTATION_STATUS.md) records progress. Each implementation milestone requires scope approval and a review before the next one.
 
-Phase 1A is verified locally. See the [service setup](../ai-backend/README.md) and [verification record](IMPLEMENTATION_STATUS.md). Phase 1B requires separate approval.
+Phases 1A and 1B are verified locally with synthetic authorization fixtures. See the [service setup](../ai-backend/README.md) and [verification record](IMPLEMENTATION_STATUS.md). Phase 1C requires separate approval.
 
 ## Milestones and acceptance evidence
 

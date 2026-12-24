@@ -18,6 +18,11 @@ The owner approved the architectural direction and Phase 0B documentation on 202
 
 Use uv 0.14.0 with standard CPython 3.14.11 x64 and a project-local environment. Keep the existing MSYS2 interpreter untouched. Track the [dependency lock](../ai-backend/uv.lock) and keep testing packages in the development group. Read only service-prefixed process settings. Use unversioned probes and reserve /v1 for future business operations. Generate request IDs locally and log route templates with safe error codes in responses.
 
+## Phase 1B implementation decisions
+
+- D08. Use a dedicated RS256 key pair and fixed token type, issuer, audience and action for a bodyless access check. The gateway requires a verified organization session and inventory visibility. Legacy sessions are excluded. The assertion grants only access:check. No browser role, model input, session cookie or identity header can extend it.
+- D09. Limit assertions to 30 seconds with a unique ID. Reject reused IDs within one FastAPI process and fail closed at capacity. Recheck access after the call. Restart and multiple workers require a shared atomic replay store before deployment. A successful check conveys no ongoing access. Require a fresh decision before every protected retrieval and design operation binding before adding tools.
+
 ## Proposed implementation choices
 
 PyMongo Async, the Google Gen AI SDK, Qdrant Client, LangGraph and selective LangChain components remain candidates. Evaluate `gemini-3.1-flash-lite` and `gemini-embedding-2` before locking models. Vercel and Render are hosting targets.

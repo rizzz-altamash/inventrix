@@ -121,6 +121,12 @@ Compound indexes are declared with automatic indexing disabled for inventory mod
 
 The [FastAPI application](../ai-backend/app/main.py) runs independently on loopback port 8000. GET /health reports liveness and GET /ready reflects lifespan initialization. Development documentation is optional. Requests receive generated identifiers, no-store responses and sanitized structured request logs. See [setup and checks](../ai-backend/README.md). The service does not receive browser traffic from Next.js or access inventory. The following assistant flow remains proposed.
 
+## Phase 1B signed access check
+
+The [gateway](../lib/aiGateway.js) handles same-origin POST /api/ai/access with no parameters. It compares the workspace header with the current session, resolves approved membership and inventory access, and uses the existing rate limiter for 30 checks per user per minute. It sends a short-lived signed assertion to a configured origin with redirects disabled and a five-second fetch timeout. A successful response is rechecked against current membership and selection before returning 204. Only authorization records and rate limits are involved.
+
+FastAPI checks POST /v1/access against a pinned RSA public key, validates strict identity and operation claims and consumes the assertion ID once per running worker. It has no independent live revocation lookup. Restart clears replay state. A disabled gateway or verifier returns 503. Health and readiness remain local process checks. See [local verification](../ai-backend/README.md).
+
 ## Proposed assistant
 
 The root application stays independently deployable on Vercel. Render is a candidate for hosting the Python service. The assistant must be independently disableable without interrupting inventory CRUD.

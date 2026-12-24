@@ -4,7 +4,9 @@ from fastapi import FastAPI
 from fastapi.exceptions import RequestValidationError
 from starlette.exceptions import HTTPException
 
+from .api.access import router as access_router
 from .api.health import router
+from .security.access import AccessVerifier
 from .core.config import Settings, load_settings
 from .core.errors import http_error, validation_error
 from .core.logging import request_logger
@@ -34,9 +36,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
     service.state.ready = False
     service.add_middleware(RequestMiddleware, logger=request_logger(settings.log_level))
+    service.state.access_verifier = (
+        AccessVerifier(settings.public_key) if settings.public_key else None
+    )
     service.add_exception_handler(HTTPException, http_error)
     service.add_exception_handler(RequestValidationError, validation_error)
     service.include_router(router)
+    service.include_router(access_router)
     return service
 
 
