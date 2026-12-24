@@ -28,6 +28,11 @@ Use uv 0.14.0 with standard CPython 3.14.11 x64 and a project-local environment.
 - D10. Issue a distinct five-second, one-use inventory grant per validated call. Sign the exact tool, normalized arguments and current role after a fresh workspace check. Keep the grant inside trusted services. Restrict staff to stock and low-stock lists. Restrict other initial tools to administrators. Omit financial, supplier, user and free-text movement fields for both roles.
 - D11. Use the dashboard active-product rule, including equality at minimum stock. Return server retrieval time and explicit partial coverage. Withhold aggregate totals above 1,000 products. Show only recorded movements for active SKUs. O03 remains open for sales, historical reconstruction, currency and valuation.
 
+## Phase 1D implementation decisions
+
+- D12. Keep the supplier model synthetic. A single organization snapshot owns suppliers, product identities, explicit links and agreement versions. A unique name or alias remains a candidate for human verification. Keep all verified relationships visible to the fixture resolver, including non-preferred alternatives. Conflicting preferences require review.
+- D13. Use date-only, half-open applicability intervals and document-level grants in fixtures. Require one eligible published version per supplier and product for an unambiguous reference. Multiple eligible versions or documents return a conflict. These conventions leave O02 and O05 open for business approval before permanent adoption.
+
 ## Proposed implementation choices
 
 PyMongo Async, the Google Gen AI SDK, Qdrant Client, LangGraph and selective LangChain components remain candidates. Evaluate `gemini-3.1-flash-lite` and `gemini-embedding-2` before locking models. Vercel and Render are hosting targets.

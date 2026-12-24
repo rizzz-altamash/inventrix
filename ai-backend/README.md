@@ -1,8 +1,24 @@
 # Inventrix AI service
 
-Phase 1C adds internal inventory tools exercised on a disposable MongoDB
-replica. The HTTP service still exposes only probes, development documentation
+Phase 1D adds a synthetic supplier catalog alongside the internal inventory
+tools. The HTTP service still exposes only probes, development documentation
 and the signed access check. Keep it on loopback with one worker.
+
+## Supplier fixture verification
+
+Run from the repository root in Git Bash. The [catalog](tests/fixtures/supplier_catalog.json)
+contains six products, three suppliers and four agreement versions. No server,
+database or credentials are required.
+
+```bash
+ai-backend/.venv/Scripts/python.exe -m pytest ai-backend/tests/test_suppliers.py -q -W error
+```
+
+The [resolver](app/suppliers/resolution.py) operates on a validated, immutable
+snapshot and an explicit fixture scope. See the [worked cases](../docs/EVALUATION.md).
+Only the synthetic harness may construct this scope. It is not a service
+credential. The result identifies eligible document versions, without
+extracting terms, opening files or generating answers.
 
 ## Inventory tool verification
 

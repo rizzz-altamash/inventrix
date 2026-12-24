@@ -135,6 +135,19 @@ The [typed contracts](../ai-backend/app/tools/contracts.py) and [dispatcher](../
 
 The disposable harness is the only integration caller. No HTTP inventory endpoint, live connection pool, model or browser integration is configured. A dedicated least-privilege database account, shared replay tracking and live authorization checks remain prerequisites for real-data activation.
 
+## Phase 1D synthetic supplier relationships
+
+The [catalog](../ai-backend/app/suppliers/contracts.py) owns one organization snapshot. All nested identifiers belong to that snapshot. The fixture uses canonical supplier IDs for both supplier and vendor labels. Product IDs and SKUs must each be unique within the snapshot. Links reference known product and supplier IDs. Each document belongs to one supplier across all versions. A document version must declare a product list or explicitly cover all verified products of that supplier.
+
+The [resolver](../ai-backend/app/suppliers/resolution.py) accepts a synthetic admin scope for the same organization with an explicit document allowlist. This models authorization for tests only. No live access can be obtained from this object. A future integration must authorize the organization and individual documents before loading records. The Phase 1C inventory grant does not convey document permissions.
+
+1. Resolve a canonical stock SKU within the scoped snapshot. Use the resulting product ID for all subsequent links. Live integration must verify stable product IDs against the authorized inventory source because SKUs can change or be reused.
+2. Return separate outcomes for an unknown SKU, missing relationship and pending verification. Preserve each verified supplier. Report pending alternatives and conflicting preferences. Alias lookup uses Unicode NFKC normalization, case folding and whitespace normalization for exact candidate matching only.
+3. Consider only allowed, published agreements for the verified supplier, applicable product and explicit business date. Start is inclusive and the optional end is exclusive. Draft, superseded and deleted versions are excluded even for past dates.
+4. Return the document ID and version for a single eligible match. Multiple matches require review. Missing and restricted agreements share the same no-evidence outcome. A verified link alone does not establish contract coverage.
+
+The fixture has no public endpoint, supplier database, original PDFs, indexed chunks or contract term extraction. See the [separate transition review](DATABASE_VERIFICATION.md).
+
 ## Proposed assistant
 
 The root application stays independently deployable on Vercel. Render is a candidate for hosting the Python service. The assistant must be independently disableable without interrupting inventory CRUD.

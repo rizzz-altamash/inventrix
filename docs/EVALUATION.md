@@ -24,6 +24,19 @@ Each case needs an ID, query, authorized fixture identity, scope, fixed clock, e
 
 ### Worked fixture specification
 
+Phase 1D [supplier tests](../ai-backend/tests/test_suppliers.py) exercise the identity portion at 2026-12-25 using the [synthetic catalog](../ai-backend/tests/fixtures/supplier_catalog.json) and typed stock rows. This is separate from the Phase 1C database fixture.
+
+| SKU | Expected mapping |
+| --- | --- |
+| A | Northstar Components, version 2. Version 1 ends before 2026-01-01. |
+| B | Riverbend Supply, version 1, supplier-wide applicability. |
+| C | Cedar Logistics, version 1, product-specific applicability. |
+| D | Missing supplier link. |
+| E | Pending relationship only. |
+| F | Both suppliers retained. Northstar's A-only agreement is inapplicable. Riverbend is marked preferred. |
+
+The shared alias “Shared Trading” has two candidates. Neither is selected automatically. Regression tests cover restricted documents, invalid references, overlapping agreements and tenant boundaries. No delivery value, page citation, retrieval metric or end-to-end answer has been verified yet.
+
 At a fixed evaluation time, use active products A, B and C with stock/minimum pairs 5/10, 8/8 and 4/12. Assign each a distinct verified supplier. Give A a ten-calendar-day agreement on page 4, B a seven-day agreement on page 2 and C a 5–10 day range on page 6. Grant the fixture user access to all three.
 
 For “Which low-stock products have delivery times over seven days?”, expect the hybrid route and a low-stock lookup followed by scoped document retrieval. Include A with page 4, exclude B at the strict boundary and flag C as uncertain. Removing document access must prevent disclosure of restricted terms or titles. This is a proposed test, with no execution result.

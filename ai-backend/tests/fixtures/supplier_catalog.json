@@ -1,0 +1,134 @@
+{
+  "organization_id": "000000000000000000000001",
+  "suppliers": [
+    {
+      "supplier_id": "000000000000000000000065",
+      "name": "Northstar Components",
+      "aliases": [
+        "Northstar",
+        "NS Components",
+        "Shared Trading"
+      ]
+    },
+    {
+      "supplier_id": "000000000000000000000066",
+      "name": "Riverbend Supply",
+      "aliases": [
+        "Riverbend",
+        "Shared Trading"
+      ]
+    },
+    {
+      "supplier_id": "000000000000000000000067",
+      "name": "Cedar Logistics",
+      "aliases": [
+        "Cedar"
+      ]
+    }
+  ],
+  "products": [
+    {
+      "product_id": "0000000000000000000000c9",
+      "sku": "A"
+    },
+    {
+      "product_id": "0000000000000000000000ca",
+      "sku": "B"
+    },
+    {
+      "product_id": "0000000000000000000000cb",
+      "sku": "C"
+    },
+    {
+      "product_id": "0000000000000000000000cc",
+      "sku": "D"
+    },
+    {
+      "product_id": "0000000000000000000000cd",
+      "sku": "E"
+    },
+    {
+      "product_id": "0000000000000000000000ce",
+      "sku": "F"
+    }
+  ],
+  "links": [
+    {
+      "product_id": "0000000000000000000000c9",
+      "supplier_id": "000000000000000000000065",
+      "state": "verified",
+      "preferred": false
+    },
+    {
+      "product_id": "0000000000000000000000ca",
+      "supplier_id": "000000000000000000000066",
+      "state": "verified",
+      "preferred": false
+    },
+    {
+      "product_id": "0000000000000000000000cb",
+      "supplier_id": "000000000000000000000067",
+      "state": "verified",
+      "preferred": false
+    },
+    {
+      "product_id": "0000000000000000000000cd",
+      "supplier_id": "000000000000000000000065",
+      "state": "pending",
+      "preferred": false
+    },
+    {
+      "product_id": "0000000000000000000000ce",
+      "supplier_id": "000000000000000000000065",
+      "state": "verified",
+      "preferred": false
+    },
+    {
+      "product_id": "0000000000000000000000ce",
+      "supplier_id": "000000000000000000000066",
+      "state": "verified",
+      "preferred": true
+    }
+  ],
+  "agreements": [
+    {
+      "supplier_id": "000000000000000000000065",
+      "document_id": "00000000000000000000012d",
+      "version": 1,
+      "state": "published",
+      "effective_from": "2025-01-01",
+      "expires_before": "2026-01-01",
+      "products": [
+        "0000000000000000000000c9"
+      ]
+    },
+    {
+      "supplier_id": "000000000000000000000065",
+      "document_id": "00000000000000000000012d",
+      "version": 2,
+      "state": "published",
+      "effective_from": "2026-01-01",
+      "products": [
+        "0000000000000000000000c9"
+      ]
+    },
+    {
+      "supplier_id": "000000000000000000000066",
+      "document_id": "00000000000000000000012e",
+      "version": 1,
+      "state": "published",
+      "effective_from": "2026-01-01",
+      "products": "all"
+    },
+    {
+      "supplier_id": "000000000000000000000067",
+      "document_id": "00000000000000000000012f",
+      "version": 1,
+      "state": "published",
+      "effective_from": "2026-01-01",
+      "products": [
+        "0000000000000000000000cb"
+      ]
+    }
+  ]
+}

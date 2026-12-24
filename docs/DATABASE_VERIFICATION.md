@@ -21,6 +21,15 @@ The [database suite](../tests/database/tenancy.test.mjs) runs the application mo
 4. Stop on malformed keys, invalid ownership, scoped duplicates or conflicting index definitions. Check SKU uppercase and trimmed category names. Missing ownership is the shared legacy namespace. Explicit null is invalid and can collide with missing keys in a unique compound index. Independently check that organization IDs resolve, and that category parents, products, movements, creators and memberships agree with their intended organizations. The helper checks BSON types, not referential integrity.
 5. Verify unique account email, organization slug, code hash and organization/user membership pair. Verify expiresAt TTL of zero on selection and rate-limit collections, and the sparse verification hash index. Check the movement query indexes against the schema. Record metadata and counts only.
 
+## Future supplier mapping review
+
+Phase 1D used [synthetic relationships](../ai-backend/tests/fixtures/supplier_catalog.json) only. This review is independent of the index transition below. No supplier migration or remote inspection is authorized.
+
+1. Resolve O02 with the owner, including supplier versus vendor identity, multiple suppliers, preferred links, overrides and who verifies mappings. Confirm date boundaries and conflicting agreement policy separately.
+2. With separate authorization, inventory embedded supplier fields by organization and product ID. Keep contacts private. Leave legacy, unowned, missing and ambiguous records unresolved. Never merge identities across organizations or derive a verified mapping from a name alone.
+3. Review candidate mappings with authorized owners. Preserve source IDs, approval provenance and an explicit unresolved list. Rehearse idempotent staging on a disposable clone. Verify document ownership, scope, version conflicts, tenant isolation, product reassignments and reconciliation counts.
+4. Before any live writes, obtain approval for a specific mapping, backup, validation criteria and rollback. Keep embedded fields intact. A rollback must disable the new read path and restore the approved mapping snapshot while preserving subsequent edits. No deletion or automatic backfill is part of this plan.
+
 ## Proposed transition
 
 - Preserve existing test users and inventory in the legacy namespace. Do not infer ownership from creation order, email or role. Moving or retiring any records requires a separately reviewed mapping and owner approval.

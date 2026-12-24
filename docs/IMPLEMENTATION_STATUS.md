@@ -1,8 +1,14 @@
 # Implementation status
 
-**2026-12-25 - Phase 1C internal read tools verified on synthetic inventory. Activation pending.**
+**2026-12-25 - Phase 1D supplier relationships verified on synthetic fixtures. Activation pending.**
 
 The owner describes Vercel as a test deployment with approximately one or two test users and two or three products. Counts and Atlas tier were not checked remotely. Keep development free of paid services. No agent, vector index, supplier migration or assistant UI exists yet.
+
+## 2026-12-25 - Phase 1D handover
+
+- Owner requested Phase 1D. Added [typed supplier contracts](../ai-backend/app/suppliers/contracts.py), a [resolver](../ai-backend/app/suppliers/resolution.py), [synthetic data](../ai-backend/tests/fixtures/supplier_catalog.json) and [tests](../ai-backend/tests/test_suppliers.py). Updated the service README, architecture, decisions, evaluation, database review, roadmap and status. No new dependencies or live schema changes.
+- Git Bash passed 38/38 targeted tests and 88/88 Python tests including those 38, with warnings as errors. Offline locked sync and package compatibility checks passed. The fixture verified names, aliases, ambiguity, tenant boundaries, missing and multiple links, preferences, product scope, version dates, conflicts and document visibility. Repeat with the [backend instructions](../ai-backend/README.md).
+- Fixture scope is synthetic. No Next.js or HTTP integration, MongoDB run, production sign-in, migration, PDF ingestion, model call or retrieval evaluation. The Node and browser suites were outside this Python-only change. O02 and O05 remain open. Review any future migration separately under the [database guide](DATABASE_VERIFICATION.md).
 
 ## 2026-12-25 - Phase 1C handover
 
@@ -142,7 +148,7 @@ Verification passed. An in-memory Python check resolved all 43 local Markdown li
 
 ## Before the next implementation
 
-1. Obtain approval for Phase 1D synthetic supplier identity, product relationships, aliases and agreement applicability.
+1. Obtain approval for Phase 1E synthetic document ingestion, PDF extraction, page evidence and version lifecycle tests.
 2. Obtain separate authorization for Atlas catalog review and any migration. Keep real-data AI access blocked until authorization and isolation are verified.
 3. Resolve supplier cardinality, currency, stock history and contract semantics before enabling the corresponding tools. Review PDF licensing, provider privacy and storage before real uploads.
 4. Keep the placeholder exception limited to the service example. Do not edit live environment files.
