@@ -45,6 +45,14 @@ The public alert route was removed. Authorized movements invoke [internal mail d
 
 Organization isolation is pending. Registration, inventory, user search, alerts, caches, backups and queued actions still require organization-aware controls. Fresh server authorization cannot retract data already stored offline. Approval notifications and the admin review UI are future work.
 
+## Organization foundation in 0C.2A
+
+[Organization](../models/Organization.js) stores business identity, owner, status, settings and a hidden join-code hash. [Membership](../models/Membership.js) associates one account with one business using a declared unique organization and user pair. Pending staff default to inventory read and management grants. The [permission policy](../lib/membershipPolicy.js) permits additional category and export grants. Financial and admin rights cannot be granted through the staff list.
+
+[Join codes](../lib/organizationCode.js) use 16 random bytes. Keep plaintext only for issuance. A valid hash lookup can identify an active organization accepting requests. It grants no membership.
+
+[Access resolution](../lib/organizationAccess.js) expects an authenticated server subject and a selected organization. It checks active verified identity, approved membership and active organization. Resolve on each request and on organization switches. Use the returned scope with canAccess and organizationFilter. Filters produce BSON identifiers for queries and aggregation. Reconstructed browser objects are rejected. These helpers are not yet wired into application routes.
+
 ## Proposed assistant
 
 The root application stays independently deployable on Vercel. A future `ai-backend/` FastAPI service targets Render. The assistant can be disabled without interrupting inventory CRUD.

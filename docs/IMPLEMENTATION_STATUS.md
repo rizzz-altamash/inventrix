@@ -1,8 +1,15 @@
 # Implementation status
 
-**2026-12-24 — Phase 0C.1 complete locally — Review pending**
+**2026-12-24 — Phase 0C.2A complete locally — Review pending**
 
-The owner selected multiple independent organizations, public staff requests with admin approval and restricted staff financial access. Phase 0C.2 requires separate implementation approval. No AI service, vector index, supplier migration or assistant UI exists yet.
+The owner describes Vercel as a test deployment with approximately one or two test users and two or three products. Counts and Atlas tier were not checked remotely. Keep development free of paid services. No AI service, vector index, supplier migration or assistant UI exists yet.
+
+## Phase 0C.2A handover
+
+- Added Organization and Membership models, membership policy, join-code generation and hashing, and server-side organization scope resolution. Extended the package test command with [organization tests](../tests/security/organization.test.mjs). No new dependencies.
+- On Node 24.22.1, the initial run had one assertion failure caused by Mongoose error formatting. After checking error types and field names, `npm run test:security` passed 21/21 tests (12 existing and 9 new). Warnings covered missing NEXTAUTH_URL in the isolated test and Node detecting ES modules in the untyped root package.
+- Tests used local schema validation and mocked queries. No database connection, index migration, record changes, application build or deployment. Database uniqueness and end-to-end isolation remain unverified.
+- The new helpers are separate from live authentication, routes and UI. Existing access still uses global user roles. Next proposed phase is 0C.2B, pending owner approval.
 
 ## Phase 0C.1 handover
 
@@ -39,7 +46,7 @@ Verification passed. An in-memory Python check resolved all 43 local Markdown li
 
 ## Before the next implementation
 
-1. Plan 0C.2 with tenant-scoped membership, first-admin provisioning, pending signup, approval UI and an explicit plan for existing accounts. Obtain separate approval for implementation and any live migration.
+1. Plan 0C.2B registration, verification, first-admin provisioning and active membership selection. Decide how to handle existing test accounts before switching access policies. Obtain separate approval for any live changes.
 2. Scope every read, write, lookup, aggregation, reference and notification by organization. In 0C.3 isolate browser caches and offline queues. Keep real-data AI access blocked until authorization and isolation are verified.
 3. Resolve supplier cardinality, currency, stock history and contract semantics before enabling the corresponding tools. Review PDF licensing, provider privacy and storage before real uploads.
 4. During future scaffolding, account for the root ignore rule `.env*` when introducing placeholder templates. Do not edit live environment files.

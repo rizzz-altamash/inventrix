@@ -24,7 +24,12 @@ The objective is a deployed, reproducible demonstration of dynamic routing acros
 ## Phase 0C breakdown
 
 - **0C.1 completed locally** — Session identity, API permissions, financial visibility, internal stock alerts and isolated regression tests. See [status](IMPLEMENTATION_STATUS.md) for coverage limits.
-- **0C.2 proposed** — Organization-scoped data and membership, pending registration, admin decisions, signup and signin UI, notification policy and onboarding of existing accounts. Test two organizations, unapproved users, forged scope, cross-organization IDs and notification recipients. Require separate approval for any live migration.
+- **0C.2A completed locally** — Organization and membership schemas, permission rules, join codes, access helpers and isolated tests.
+- **0C.2B proposed** — Registration, verification, first administrator and membership-aware sessions.
+- **0C.2C proposed** — Scope inventory queries, references, aggregations, searches and stock notifications by organization.
+- **0C.2D proposed** — Signup, signin and organization selection screens.
+- **0C.2E proposed** — Admin reviews, membership controls and scoped notification emails.
+- **0C.2F proposed** — Test database-level isolation, indexes and legacy test-record handling. Obtain explicit approval before modifying any remote records or indexes.
 - **0C.3 proposed** — Partition local data, backups and queued actions by authenticated user and organization. Exclude sensitive responses from service worker caches. Test logout, account changes, offline replay and legacy data handling.
 
 ## Dependencies and release criteria

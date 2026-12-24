@@ -26,6 +26,12 @@ Before adoption, verify current official releases, Windows and hosting compatibi
 - O04 approved policy. Staff may view and manage inventory and selling prices, with configurable category and export permissions. Reserve purchasing costs, margins, financial reports, supplier contracts, uploads and user management for admins. Future staff assistant access is limited to authorized stock and application help. Staff contact visibility and history retention remain open.
 - Proposed approval notification policy for review in 0C.2. Display pending requests in an authenticated admin dashboard. Optionally notify organization admins once per new request with a link to that dashboard. Require authenticated authorization for the decision. No approval notification has been implemented.
 
+## 0C.2A decisions
+
+Use shared collections with organization ownership on [Atlas M0](https://www.mongodb.com/pricing). Respect the owner's zero-cost constraint. No paid upgrades. [MongoDB's shared collection approach](https://www.mongodb.com/docs/atlas/build-multi-tenant-arch/) requires application-enforced isolation on every query. The free tier has finite storage and throughput shared across organizations.
+
+Use separate membership records, one selected organization per session and configurable INR and Asia/Kolkata defaults. The verified creator becomes the first administrator of a new organization. Staff use joining codes, email verification and admin approval. Dashboard and email notifications are planned. These onboarding flows remain pending. Preserve existing test records until the owner approves their disposition.
+
 ## Open decisions
 
 | ID | Question | Needed before |
