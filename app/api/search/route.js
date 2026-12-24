@@ -1,12 +1,14 @@
+import { literalSearch } from '@/lib/inventoryScope';
 import { NextResponse } from 'next/server';
 import { authorize } from '@/lib/authorization';
 import Product from '../../../models/Product';
 import Category from '../../../models/Category';
+import Membership from '../../../models/Membership.js';
 import User from '../../../models/User';
 
 export async function GET(request) {
   try {
-    const { denied, user } = await authorize('view_inventory');
+    const { scope, denied, admin } = await authorize('view_inventory');
     if (denied) return denied;
 
     const { searchParams } = new URL(request.url);
@@ -17,19 +19,19 @@ export async function GET(request) {
       return NextResponse.json({ results: [] });
     }
 
-    const searchRegex = new RegExp(query, 'i');
+    const searchRegex = new RegExp(literalSearch(query), 'i');
     const results = [];
 
     // Search Products
     const products = await Product.find({
-      status: 'active',
+      ...scope.match, status: 'active',
       $or: [
         { name: searchRegex },
         { sku: searchRegex },
         { description: searchRegex }
       ]
     })
-    .populate('category', 'name color')
+    .populate(scope.reference('category', 'name color'))
     .limit(limit)
     .lean();
 
@@ -50,10 +52,10 @@ export async function GET(request) {
 
     // Search Categories
     const categories = await Category.find({
-      name: searchRegex,
+      ...scope.match, name: searchRegex,
       isActive: true
     })
-    .limit(Math.floor(limit / 2))
+    .limit(Math.max(1, Math.floor(limit / 2)))
     .lean();
 
     categories.forEach(category => {
@@ -69,9 +71,15 @@ export async function GET(request) {
     });
 
     // Search Users (Admin only)
-    if (user.role === 'admin') {
+    if (admin) {
+      const members = scope.legacy ? null : await Membership.find({
+        ...scope.match, status: 'approved'
+      }).select('userId role department').lean();
+      const directory = members && new Map(members.map(m => [String(m.userId), m]));
       const users = await User.find({
-        organizationAccount: { $ne: true },
+        ...(directory
+          ? { _id: { $in: members.map(m => m.userId) }, organizationAccount: true, emailVerified: true }
+          : { organizationAccount: { $ne: true } }),
         $or: [
           { name: searchRegex },
           { email: searchRegex }
@@ -79,17 +87,19 @@ export async function GET(request) {
         isActive: true
       })
       .select('name email role department')
-      .limit(Math.floor(limit / 4))
+      .limit(Math.max(1, Math.floor(limit / 4)))
       .lean();
 
       users.forEach(user => {
+        const profile = directory ? directory.get(String(user._id)) : user;
+        if (!profile) return;
         results.push({
           id: user._id.toString(),
           type: 'user',
           title: user.name,
           subtitle: user.email,
-          description: `${user.role} - ${user.department || 'N/A'}`,
-          role: user.role
+          description: `${profile.role} - ${profile.department || 'N/A'}`,
+          role: profile.role
         });
       });
     }

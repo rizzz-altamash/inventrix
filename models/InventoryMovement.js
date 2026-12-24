@@ -1,6 +1,10 @@
 import mongoose from 'mongoose';
 
 const InventoryMovementSchema = new mongoose.Schema({
+  organizationId: {
+    type: mongoose.Schema.Types.ObjectId, ref: 'Organization', immutable: true,
+    required() { return this.$locals?.legacyInventory !== true; }
+  },
   productId: {
     type: mongoose.Schema.Types.ObjectId,
     ref: 'Product',
@@ -84,13 +88,13 @@ const InventoryMovementSchema = new mongoose.Schema({
     userAgent: String,
     source: { type: String, default: 'web' }
   }
-});
+}, { autoIndex: false });
 
 // Indexes for efficient queries
-InventoryMovementSchema.index({ productId: 1, timestamp: -1 });
-InventoryMovementSchema.index({ userId: 1, timestamp: -1 });
-InventoryMovementSchema.index({ type: 1, timestamp: -1 });
-InventoryMovementSchema.index({ timestamp: -1 });
+InventoryMovementSchema.index({ organizationId: 1, productId: 1, timestamp: -1 });
+InventoryMovementSchema.index({ organizationId: 1, userId: 1, timestamp: -1 });
+InventoryMovementSchema.index({ organizationId: 1, type: 1, timestamp: -1 });
+InventoryMovementSchema.index({ organizationId: 1, timestamp: -1 });
 
 // Calculate total cost before saving
 InventoryMovementSchema.pre('save', function(next) {

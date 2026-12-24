@@ -26,7 +26,7 @@ The objective is a deployed, reproducible demonstration of dynamic routing acros
 - **0C.1 completed locally** — Session identity, API permissions, financial visibility, internal stock alerts and isolated regression tests. See [status](IMPLEMENTATION_STATUS.md) for coverage limits.
 - **0C.2A completed locally** — Organization and membership schemas, permission rules, join codes, access helpers and isolated tests.
 - **0C.2B complete locally, activation deferred** — Registration, verification, first administrator, membership-aware sessions and organization APIs. Keep signup disabled during the transition. Test real transactions and indexes in an isolated environment before rollout.
-- **0C.2C proposed** — Scope inventory queries, references, aggregations, searches and stock notifications by organization.
+- **0C.2C completed locally** — Scoped inventory queries, references, aggregations, search, preferences and stock alerts. Application tests cover synthetic organizations and legacy access. Database-level verification and index migration remain pending.
 - **0C.2D proposed** — Signup, signin and organization selection screens.
 - **0C.2E proposed** — Admin reviews, membership controls and scoped notification emails.
 - **0C.2F proposed** — Test database-level isolation, indexes and legacy test-record handling. Obtain explicit approval before modifying any remote records or indexes.

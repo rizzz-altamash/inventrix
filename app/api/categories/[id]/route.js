@@ -1,3 +1,4 @@
+import { validFields, validId } from '@/lib/inventoryScope';
 import { NextResponse } from 'next/server';
 import { authorize } from '@/lib/authorization';
 import Category from '../../../../models/Category';
@@ -5,18 +6,24 @@ import Product from '../../../../models/Product';
 
 export async function PUT(request, { params }) {
   try {
-    const { denied } = await authorize('manage_categories');
+    const { scope, denied } = await authorize('manage_categories');
     if (denied) return denied;
 
     const { id } = await params;
     const body = await request.json();
 
-    // Check if another category with same name exists
-    const existingCategory = await Category.findOne({ 
-      name: { $regex: new RegExp(`^${body.name}$`, 'i') },
-      _id: { $ne: id }
-    });
-    
+    if (!validId(id) || !await Category.exists({ ...scope.match, _id: id })) {
+      return NextResponse.json({ message: 'Category not found' }, { status: 404 });
+    }
+    if (!validFields(body) || typeof body.name !== 'string') {
+      return NextResponse.json({ message: 'Invalid category' }, { status: 400 });
+    }
+    if (body.parentCategory != null && !await scope.hasCategory(body.parentCategory)) {
+      return NextResponse.json({ message: 'Parent category not found' }, { status: 404 });
+    }
+    const existingCategory = await Category.findOne({
+      ...scope.match, name: body.name.trim(), _id: { $ne: id }
+    }).collation({ locale: 'en', strength: 2 });
     if (existingCategory) {
       return NextResponse.json(
         { message: 'Category with this name already exists' },
@@ -24,10 +31,10 @@ export async function PUT(request, { params }) {
       );
     }
 
-    const updatedCategory = await Category.findByIdAndUpdate(
-      id,
+    const updatedCategory = await Category.findOneAndUpdate(
+      { ...scope.match, _id: id },
       { ...body, updatedAt: new Date() },
-      { new: true }
+      { new: true, runValidators: true }
     );
 
     if (!updatedCategory) {
@@ -46,14 +53,17 @@ export async function PUT(request, { params }) {
 
 export async function DELETE(request, { params }) {
   try {
-    const { denied } = await authorize('manage_categories');
+    const { scope, denied } = await authorize('manage_categories');
     if (denied) return denied;
 
     const { id } = await params;
 
+    if (!validId(id) || !await Category.exists({ ...scope.match, _id: id })) {
+      return NextResponse.json({ message: 'Category not found' }, { status: 404 });
+    }
     // Check if category has products
     const productCount = await Product.countDocuments({ 
-      category: id, 
+      ...scope.match, category: id,
       status: 'active' 
     });
 
@@ -64,7 +74,7 @@ export async function DELETE(request, { params }) {
       );
     }
 
-    const deletedCategory = await Category.findByIdAndDelete(id);
+    const deletedCategory = await Category.findOneAndDelete({ ...scope.match, _id: id });
 
     if (!deletedCategory) {
       return NextResponse.json({ message: 'Category not found' }, { status: 404 });

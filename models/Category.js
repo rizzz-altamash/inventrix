@@ -1,10 +1,13 @@
 import mongoose from 'mongoose';
 
 const CategorySchema = new mongoose.Schema({
+  organizationId: {
+    type: mongoose.Schema.Types.ObjectId, ref: 'Organization', immutable: true,
+    required() { return this.$locals?.legacyInventory !== true; }
+  },
   name: {
     type: String,
     required: [true, 'Category name is required'],
-    unique: true,
     trim: true,
     maxlength: [50, 'Category name cannot exceed 50 characters']
   },
@@ -28,8 +31,11 @@ const CategorySchema = new mongoose.Schema({
   sortOrder: { type: Number, default: 0 },
   createdAt: { type: Date, default: Date.now },
   updatedAt: { type: Date, default: Date.now }
-});
+}, { autoIndex: false });
 
-CategorySchema.index({ parentCategory: 1 });
+CategorySchema.index({ organizationId: 1, name: 1 }, {
+  unique: true, collation: { locale: 'en', strength: 2 }
+});
+CategorySchema.index({ organizationId: 1, parentCategory: 1 });
 
 export default mongoose.models.Category || mongoose.model('Category', CategorySchema);

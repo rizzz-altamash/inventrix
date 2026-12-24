@@ -39,6 +39,12 @@ Use separate membership records, one selected organization per session and confi
 - Use one expiring database selector per login. Organization switching cannot change another device's selection. Database-backed rate limits and the existing SMTP service avoid new providers.
 - Before rollout, confirm unique and TTL indexes, transaction support, mail delivery, scoped APIs and offline isolation. Add the confirmation UI in 0C.2D and notify reviewing administrators in 0C.2E.
 
+## 0C.2C implementation decisions
+
+- Keep the original test accounts in a shared legacy namespace limited to records where organizationId is absent. Reject missing organization selection for organization accounts. Explicit null ownership is excluded from both paths.
+- Assign ownership on the server, reject client ownership changes and validate category relationships against the same scope. Return 404 for out-of-scope resource IDs. Use membership roles and preferences for organization search and alert delivery.
+- Declare compound uniqueness for organization and SKU, and organization and category name. Category comparisons use English case-insensitive collation. Keep automatic index creation disabled for the three inventory models so a server start cannot apply these schema changes. Verify the old indexes, duplicate groups, replacement indexes and rollback plan before any separately approved database changes.
+
 ## Open decisions
 
 | ID | Question | Needed before |

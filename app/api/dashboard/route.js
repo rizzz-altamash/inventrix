@@ -6,25 +6,25 @@ import InventoryMovement from '../../../models/InventoryMovement';
 
 export async function GET(request) {
   try {
-    const { denied, admin } = await authorize('view_inventory');
+    const { scope, denied, admin } = await authorize('view_inventory');
     if (denied) return denied;
 
     // Get basic stats
-    const totalProducts = await Product.countDocuments({ status: 'active' });
+    const totalProducts = await Product.countDocuments({ ...scope.match, status: 'active' });
     
     const lowStockProducts = await Product.countDocuments({
-      status: 'active',
+      ...scope.match, status: 'active',
       $expr: { $lte: ['$currentStock', '$minimumStock'] }
     });
 
     const outOfStockProducts = await Product.countDocuments({
-      status: 'active',
+      ...scope.match, status: 'active',
       currentStock: 0
     });
 
     // Calculate total inventory value
     const totalValueResult = await Product.aggregate([
-      { $match: { status: 'active' } },
+      { $match: { ...scope.match, status: 'active' } },
       {
         $group: {
           _id: null,
@@ -42,30 +42,30 @@ export async function GET(request) {
     sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
 
     const recentMovements = await InventoryMovement.countDocuments({
-      timestamp: { $gte: sevenDaysAgo }
+      ...scope.match, timestamp: { $gte: sevenDaysAgo }
     });
 
     // Get recent activity
-    const recentActivity = await InventoryMovement.find()
+    const recentActivity = await InventoryMovement.find(scope.match)
       .select(admin ? '' : '-cost')
-      .populate('productId', 'name sku')
-      .populate('userId', 'name')
+      .populate(scope.reference('productId', 'name sku'))
+      .populate(await scope.userReference('userId'))
       .sort({ timestamp: -1 })
       .limit(10);
 
     // Get low stock alerts
     const lowStockItems = await Product.find({
-      status: 'active',
+      ...scope.match, status: 'active',
       $expr: { $lte: ['$currentStock', '$minimumStock'] }
     })
     .select(admin ? '' : '-costPrice')
-    .populate('category', 'name')
+    .populate(scope.reference('category', 'name'))
     .sort({ currentStock: 1 })
     .limit(10);
 
     // Get top products by value
     const topProducts = await Product.aggregate([
-      { $match: { status: 'active' } },
+      { $match: { ...scope.match, status: 'active' } },
       {
         $addFields: {
           totalValue: { $multiply: ['$currentStock', '$price'] }
@@ -79,6 +79,7 @@ export async function GET(request) {
           from: 'categories',
           localField: 'category',
           foreignField: '_id',
+          pipeline: [{ $match: scope.match }],
           as: 'categoryInfo'
         }
       }
@@ -86,7 +87,7 @@ export async function GET(request) {
 
     // Category distribution
     const categoryDistribution = await Product.aggregate([
-      { $match: { status: 'active' } },
+      { $match: { ...scope.match, status: 'active' } },
       {
         $group: {
           _id: '$category',
@@ -99,6 +100,7 @@ export async function GET(request) {
           from: 'categories',
           localField: '_id',
           foreignField: '_id',
+          pipeline: [{ $match: scope.match }],
           as: 'categoryInfo'
         }
       },

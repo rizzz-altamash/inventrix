@@ -10,6 +10,7 @@ const { getServerSession } = require('next-auth/next');
 const { encode } = require('next-auth/jwt');
 const secret = randomUUID();
 const id = '0123456789abcdef01234567';
+const productId = 'aaaaaaaaaaaaaaaaaaaaaaaa';
 let account, cookie, reads, changes, deliveries, alertRows, failMail;
 
 // Exercise NextAuth's real cookie decoding and callbacks against isolated accounts.
@@ -29,6 +30,7 @@ const User = {
     return { select: () => ({ lean: () => account?.isActive ? account : null }) };
   },
   find(filter) {
+    assert.deepEqual(filter.organizationAccount, { $ne: true });
     assert.equal(filter.isActive, true);
     assert.equal(filter['preferences.receiveLowStockAlerts'], true);
     assert.deepEqual(filter.$or, [{ role: 'admin' }, { role: 'staff', permissions: 'view_inventory' }]);
@@ -39,11 +41,17 @@ const User = {
 
 const Product = {
   find(filter) {
+    assert.deepEqual(filter.organizationId, { $exists: false });
     reads++;
     if (filter.$expr) return alertRows;
     return { populate: () => ({ lean: () => [] }) };
   },
-  findById() {
+  exists(filter) {
+    assert.deepEqual(filter, { _id: productId, organizationId: { $exists: false } });
+    return true;
+  },
+  findOne(filter) {
+    this.exists(filter);
     return {
       currentStock: 5,
       select(fields) {
@@ -52,14 +60,14 @@ const Product = {
       }
     };
   },
-  findByIdAndUpdate(key, update) {
+  findOneAndUpdate(key, update) {
     changes.push({ key, update });
-    return this.findById(key);
+    return this.findOne(key);
   }
 };
 
 class Movement {
-  constructor(fields) { Object.assign(this, fields); }
+  constructor(fields) { this.$locals = {}; Object.assign(this, fields); }
   async save() {}
   async populate() {}
   toObject() { return { ...this, cost: { unitCost: 42 } }; }
@@ -124,9 +132,9 @@ for (const name of ['reports', 'products', 'products/[id]', 'categories',
 hooks.deregister();
 delete globalThis.securityFixtures;
 
-const context = { params: Promise.resolve({ id: 'A' }) };
+const context = { params: Promise.resolve({ id: productId }) };
 const request = body => ({ json: async () => body });
-const move = () => routes['inventory/movement'].POST(request({ productId: 'A', type: 'in', quantity: 2 }));
+const move = () => routes['inventory/movement'].POST(request({ productId, type: 'in', quantity: 2 }));
 
 beforeEach(async () => {
   account = { _id: id, role: 'staff', permissions: ['view_inventory', 'manage_inventory'], isActive: true };
@@ -200,7 +208,7 @@ test('NextAuth refresh ignores client-provided selection, organization and role'
   }), token);
 });
 
-test('organization admins are blocked from every legacy permission during staging', async t => {
+test('organization admins with no selected organization cannot fall back to legacy data', async t => {
   t.mock.method(authOptions.callbacks, 'session', async () => ({
     user: { id, organizationAccount: true, role: 'admin' }
   }));
@@ -266,7 +274,7 @@ test('preference writes use the authenticated ID and require booleans', async ()
 test('movement callers cannot choose the alert recipient, subject or HTML', async () => {
   alertRows = [{ name: 'Cable', sku: 'A', currentStock: 7, minimumStock: 8 }];
   const response = await routes['inventory/movement'].POST(request({
-    productId: 'A', type: 'in', quantity: 2,
+    productId, type: 'in', quantity: 2,
     to: 'other@example.invalid', subject: 'untrusted', html: '<b>untrusted</b>'
   }));
   assert.equal(response.status, 200);

@@ -1,3 +1,4 @@
+import { validFields, validId } from '@/lib/inventoryScope';
 import { NextResponse } from 'next/server';
 import { authorize } from '@/lib/authorization';
 import Product from '../../../../models/Product';
@@ -6,10 +7,13 @@ import checkStockLevels from '../../../../lib/stockAlerter';
 
 export async function POST(request) {
   try {
-    const { denied, user, admin } = await authorize('manage_inventory');
+    const { scope, denied, user, admin } = await authorize('manage_inventory');
     if (denied) return denied;
 
     const body = await request.json();
+    if (!validFields(body) || !validId(body.productId)) {
+      return NextResponse.json({ message: 'Invalid movement' }, { status: 400 });
+    }
     const { productId, type, quantity, reason, reference, notes, location } = body;
 
     // Validate input
@@ -20,7 +24,7 @@ export async function POST(request) {
       );
     }
 
-    const product = await Product.findById(productId);
+    const product = await Product.findOne({ ...scope.match, _id: productId });
     if (!product) {
       return NextResponse.json({ message: 'Product not found' }, { status: 404 });
     }
@@ -56,7 +60,7 @@ export async function POST(request) {
     }
 
     // Create movement record
-    const movement = new InventoryMovement({
+    const movement = scope.create(InventoryMovement, {
       productId,
       type,
       quantity: parseInt(quantity),
@@ -88,17 +92,17 @@ export async function POST(request) {
     }
 
     // Update product with all the changes
-    await Product.findByIdAndUpdate(productId, updateData);
+    await Product.findOneAndUpdate({ ...scope.match, _id: productId }, updateData);
 
     // Populate the movement for response
     await movement.populate([
-      { path: 'productId', select: 'name sku' },
-      { path: 'userId', select: 'name' }
+      scope.reference('productId', 'name sku'),
+      await scope.userReference('userId')
     ]);
 
     // Check stock levels and send alerts if necessary
     try {
-      await checkStockLevels();
+      await checkStockLevels(scope);
     } catch {
       // A notification failure must not prompt a retry of an applied movement.
       console.error('Stock alert processing failed');
@@ -123,7 +127,7 @@ export async function POST(request) {
 
 export async function GET(request) {
   try {
-    const { denied, admin } = await authorize('view_inventory');
+    const { scope, denied, admin } = await authorize('view_inventory');
     if (denied) return denied;
 
     const { searchParams } = new URL(request.url);
@@ -131,8 +135,11 @@ export async function GET(request) {
     const limit = parseInt(searchParams.get('limit')) || 50;
     const page = parseInt(searchParams.get('page')) || 1;
 
-    let query = {};
+    const query = { ...scope.match };
     if (productId) {
+      if (!validId(productId) || !await Product.exists({ ...scope.match, _id: productId })) {
+        return NextResponse.json({ message: 'Product not found' }, { status: 404 });
+      }
       query.productId = productId;
     }
 
@@ -140,8 +147,8 @@ export async function GET(request) {
 
     const movements = await InventoryMovement.find(query)
       .select(admin ? '' : '-cost')
-      .populate('productId', 'name sku')
-      .populate('userId', 'name')
+      .populate(scope.reference('productId', 'name sku'))
+      .populate(await scope.userReference('userId'))
       .sort({ timestamp: -1 })
       .skip(skip)
       .limit(limit);

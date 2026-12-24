@@ -43,7 +43,7 @@ The [auth route](../app/api/auth/%5B...nextauth%5D/route.js) delegates to [share
 
 The public alert route was removed. Authorized movements invoke [internal mail delivery](../lib/mailer.js) for opted-in active admins and inventory readers. Failures are logged without SMTP details and do not turn a saved movement into a failed request. Session logging was removed from layout and notification settings.
 
-Organization isolation is pending. Registration, inventory, user search, alerts, caches, backups and queued actions still require organization-aware controls. Fresh server authorization cannot retract data already stored offline. Approval notifications and the admin review UI are future work.
+At 0C.1 organization isolation was pending. Later milestones below cover server changes. Fresh server authorization cannot retract data already stored offline. Approval notifications and the admin review UI are future work.
 
 ## Organization foundation in 0C.2A
 
@@ -51,7 +51,7 @@ Organization isolation is pending. Registration, inventory, user search, alerts,
 
 [Join codes](../lib/organizationCode.js) use 16 random bytes. Keep plaintext only for issuance. A valid hash lookup can identify an active organization accepting requests. It grants no membership.
 
-[Access resolution](../lib/organizationAccess.js) expects an authenticated server subject and a selected organization. It checks active verified identity, approved membership and active organization. Resolve on each request and on organization switches. Use the returned scope with canAccess and organizationFilter. Filters produce BSON identifiers for queries and aggregation. Reconstructed browser objects are rejected. Membership sessions now use this resolver. Inventory handlers still require tenant filters.
+[Access resolution](../lib/organizationAccess.js) expects an authenticated server subject and a selected organization. It checks active verified identity, approved membership and active organization. Resolve on each request and on organization switches. Use the returned scope with canAccess and organizationFilter. Filters produce BSON identifiers for queries and aggregation. Reconstructed browser objects are rejected. Both membership sessions and inventory authorization use this resolver.
 
 ## Registration and membership sessions in 0C.2B
 
@@ -71,7 +71,21 @@ The backend is staged. With `ORGANIZATION_ONBOARDING_ENABLED` absent or differen
 
 [Rate limits](../lib/authRateLimit.js) use shared hourly counters with TTL cleanup. Registration and resend each allow five attempts per email and 100 total per hour. Verification allows ten per token and 300 total per hour. Signed-in joining allows ten attempts per account per hour. These initial ceilings need workload review before rollout.
 
-[Membership sessions](../lib/membershipSession.js) bind a server-generated selector to one login for up to 24 hours. A single approved active organization is selected automatically. Multiple choices yield an identity-only session until selection. Each refresh checks the account, selector, organization and membership. Changes from client session updates cannot set the selection. Legacy business APIs reject organization sessions, including administrators, until 0C.2C. Legacy user search excludes organization accounts. Offline caches remain a separate 0C.3 concern.
+[Membership sessions](../lib/membershipSession.js) bind a server-generated selector to one login for up to 24 hours. A single approved active organization is selected automatically. Multiple choices yield an identity-only session until selection. Each refresh checks the account, selector, organization and membership. Changes from client session updates cannot set the selection.
+
+## Inventory isolation in 0C.2C
+
+[Authorization](../lib/authorization.js) resolves current grants and returns an [inventory scope](../lib/inventoryScope.js). Organization accounts require an approved active selection. Legacy test accounts query only records with no organizationId field. New documents require immutable ownership except for explicitly marked legacy writes.
+
+| Operation | Ownership boundary |
+| --- | --- |
+| Products and categories | Scope lists, counts, duplicate checks, references, updates and deletes. Product deletion applies the same ownership filter to movement cleanup. |
+| Movements | Resolve and update the product with both identifiers. Assign the same ownership to the movement. The two writes remain separate operations. |
+| Dashboard and reports | Filter source documents, aggregation inputs, category joins and populated references. Financial reports require admin access. |
+| Search and attribution | Match current approved member IDs before retrieving organization users. Admin search displays membership role and department. Legacy searches exclude organization accounts. |
+| Stock alerts | Select low-stock rows and eligible opted-in memberships in the same business. Require active verified organization users. Legacy notifications retain account preferences and exclude organization users. |
+
+Compound indexes are declared with automatic indexing disabled for inventory models. Atlas index enforcement must be verified separately. Signup remains disabled by default. Existing client caches, backups and queued movements require 0C.3 isolation before shared-device use.
 
 ## Proposed assistant
 

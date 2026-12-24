@@ -1,3 +1,4 @@
+import { validFields } from '@/lib/inventoryScope';
 import { NextResponse } from 'next/server';
 import { authorize } from '@/lib/authorization';
 import Category from '../../../models/Category';
@@ -5,17 +6,17 @@ import Product from '../../../models/Product';
 
 export async function GET(request) {
   try {
-    const { denied } = await authorize('view_inventory');
+    const { scope, denied } = await authorize('view_inventory');
     if (denied) return denied;
 
-    const categories = await Category.find()
+    const categories = await Category.find(scope.match)
       .sort({ sortOrder: 1, name: 1 });
 
     // Get product counts for each category
     const categoriesWithCounts = await Promise.all(
       categories.map(async (category) => {
         const productCount = await Product.countDocuments({
-          category: category._id,
+          ...scope.match, category: category._id,
           status: 'active'
         });
         return {
@@ -37,16 +38,20 @@ export async function GET(request) {
 
 export async function POST(request) {
   try {
-    const { denied } = await authorize('manage_categories');
+    const { scope, denied } = await authorize('manage_categories');
     if (denied) return denied;
 
     const body = await request.json();
 
-    // Check if category name already exists
-    const existingCategory = await Category.findOne({ 
-      name: { $regex: new RegExp(`^${body.name}$`, 'i') }
-    });
-    
+    if (!validFields(body) || typeof body.name !== 'string') {
+      return NextResponse.json({ message: 'Invalid category' }, { status: 400 });
+    }
+    if (body.parentCategory != null && !await scope.hasCategory(body.parentCategory)) {
+      return NextResponse.json({ message: 'Parent category not found' }, { status: 404 });
+    }
+    const existingCategory = await Category.findOne({
+      ...scope.match, name: body.name.trim()
+    }).collation({ locale: 'en', strength: 2 });
     if (existingCategory) {
       return NextResponse.json(
         { message: 'Category with this name already exists' },
@@ -54,7 +59,7 @@ export async function POST(request) {
       );
     }
 
-    const category = new Category(body);
+    const category = scope.create(Category, body);
     await category.save();
 
     return NextResponse.json(category, { status: 201 });

@@ -1,10 +1,19 @@
 # Implementation status
 
-**2026-12-24 — Phase 0C.2B backend complete locally — Activation deferred**
+**2026-12-24 — Phase 0C.2C inventory API changes complete locally — Activation deferred**
 
 The owner describes Vercel as a test deployment with approximately one or two test users and two or three products. Counts and Atlas tier were not checked remotely. Keep development free of paid services. No AI service, vector index, supplier migration or assistant UI exists yet.
 
-## Phase 0C.2B handover
+## Phase 0C.2C handover
+
+- Added [inventory scope](../lib/inventoryScope.js), [inventory isolation tests](../tests/security/inventoryIsolation.test.mjs) and [notification tests](../tests/security/notificationIsolation.test.mjs). Adapted the authorization regression fixtures. No dependencies added.
+- Updated the product, category and movement schemas, server authorization, stock alerts and nine inventory-related route files. The server assigns ownership and checks it on related records, queries, mutations, reporting and notification delivery. Legacy accounts share only records missing the ownership field.
+- An initial Node test import failed on an extensionless Membership path. Explicit module extensions resolved it. The final `npm run test:security` run passed 51/51 tests with zero skips. Targeted ESLint passed. Node still warns about detecting ES modules in the root package.
+- Tests used synthetic organizations, stubbed database operations and mocked email delivery. Dashboard tests inspected aggregation predicates. No real database aggregation, index enforcement, browser, build, live SMTP, Atlas access or deployment was tested. No environment files changed.
+- Keep onboarding disabled on shared deployments. Existing global unique indexes can still reject duplicate SKUs or names across organizations. Review and test an explicit index transition in 0C.2F. Browser cache, backup and queue isolation remain pending in 0C.3.
+- Next proposed milestone is 0C.2D, the onboarding frontend. No migration or deployment is authorized.
+
+## Historical Phase 0C.2B handover
 
 - Added verification, resend, current organization, membership list, join and switch handlers. Replaced the open registration handler. User onboarding state, mail, authentication, access resolution, authorization and legacy admin search were updated. See the [endpoint contracts](ARCHITECTURE.md).
 - Added registration, verification, provisioning, rate limit, membership session and organization API helpers. No dependencies added. The security script now runs all four suites including [registration](../tests/security/registration.test.mjs) and [membership authentication](../tests/security/membershipAuth.test.mjs).
@@ -54,8 +63,8 @@ Verification passed. An in-memory Python check resolved all 43 local Markdown li
 
 ## Before the next implementation
 
-1. Plan 0C.2C with isolated fixtures for two businesses. Decide how to handle existing test accounts before switching access policies. Obtain separate approval for any live changes.
-2. Scope every read, write, lookup, aggregation, reference and notification by organization. In 0C.3 isolate browser caches and offline queues. Keep real-data AI access blocked until authorization and isolation are verified.
+1. Plan 0C.2D signup, verification, signin, membership status and organization selection against the existing API contracts. Obtain separate approval for implementation.
+2. Test database-level isolation and indexes in 0C.2F. In 0C.3 isolate browser caches and offline queues. Keep real-data AI access blocked until authorization and isolation are verified.
 3. Resolve supplier cardinality, currency, stock history and contract semantics before enabling the corresponding tools. Review PDF licensing, provider privacy and storage before real uploads.
 4. During future scaffolding, account for the root ignore rule `.env*` when introducing placeholder templates. Do not edit live environment files.
 

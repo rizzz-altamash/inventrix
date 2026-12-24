@@ -1,3 +1,4 @@
+import { validFields, validId } from '@/lib/inventoryScope';
 import { NextResponse } from 'next/server';
 import { authorize } from '@/lib/authorization';
 import Product from '../../../../models/Product';
@@ -6,14 +7,16 @@ import InventoryMovement from '../../../../models/InventoryMovement';
 // GET single product
 export async function GET(request, { params }) {
   try {
-    const { denied, admin } = await authorize('view_inventory');
+    const { scope, denied, admin } = await authorize('view_inventory');
     if (denied) return denied;
 
-    const product = await Product.findById((await params).id)
+    const { id } = await params;
+    if (!validId(id)) return NextResponse.json({ message: 'Product not found' }, { status: 404 });
+    const product = await Product.findOne({ ...scope.match, _id: id })
       .select(admin ? '' : '-costPrice')
-      .populate('category', 'name color')
-      .populate('createdBy', 'name')
-      .populate('updatedBy', 'name');
+      .populate(scope.reference('category', 'name color'))
+      .populate(await scope.userReference('createdBy'))
+      .populate(await scope.userReference('updatedBy'));
 
     if (!product) {
       return NextResponse.json({ message: 'Product not found' }, { status: 404 });
@@ -32,23 +35,29 @@ export async function GET(request, { params }) {
 // UPDATE product
 export async function PUT(request, { params }) {
   try {
-    const { denied, user, admin } = await authorize('manage_inventory');
+    const { scope, denied, user, admin } = await authorize('manage_inventory');
     if (denied) return denied;
 
     const { id } = await params;
     const body = await request.json();
-    if (!body || typeof body !== 'object' || Array.isArray(body) ||
-        Object.keys(body).some(key => key.startsWith('$') || key.includes('.'))) {
+    if (!validFields(body) || ('sku' in body && typeof body.sku !== 'string')) {
       return NextResponse.json({ message: 'Invalid product update' }, { status: 400 });
     }
     if (!admin && Object.hasOwn(body, 'costPrice')) {
       return NextResponse.json({ message: 'Forbidden' }, { status: 403 });
     }
 
+    if (!validId(id) || !await Product.exists({ ...scope.match, _id: id })) {
+      return NextResponse.json({ message: 'Product not found' }, { status: 404 });
+    }
+    if ('category' in body && !await scope.hasCategory(body.category)) {
+      return NextResponse.json({ message: 'Category not found' }, { status: 404 });
+    }
+
     // Check if SKU already exists (excluding current product)
     if (body.sku) {
       const existingProduct = await Product.findOne({ 
-        sku: body.sku, 
+        ...scope.match, sku: body.sku.toUpperCase(),
         _id: { $ne: id }
       });
       if (existingProduct) {
@@ -59,15 +68,15 @@ export async function PUT(request, { params }) {
       }
     }
 
-    const product = await Product.findByIdAndUpdate(
-      id,
+    const product = await Product.findOneAndUpdate(
+      { ...scope.match, _id: id },
       {
         ...body,
         updatedBy: user.id,
         updatedAt: new Date()
       },
       { new: true, runValidators: true }
-    ).select(admin ? '' : '-costPrice').populate('category', 'name color');
+    ).select(admin ? '' : '-costPrice').populate(scope.reference('category', 'name color'));
 
     if (!product) {
       return NextResponse.json({ message: 'Product not found' }, { status: 404 });
@@ -88,20 +97,20 @@ export async function DELETE(request, context) {
   const id = (await context.params).id;
 
   try {
-    const { denied } = await authorize('manage_inventory');
+    const { scope, denied } = await authorize('manage_inventory');
     if (denied) return denied;
 
     // Check if product exists
-    const product = await Product.findById(id);
+    const product = validId(id) && await Product.exists({ ...scope.match, _id: id });
     if (!product) {
       return NextResponse.json({ message: 'Product not found' }, { status: 404 });
     }
 
     // Also delete associated inventory movements
-    await InventoryMovement.deleteMany({ productId: id });
+    await InventoryMovement.deleteMany({ ...scope.match, productId: id });
     
     // Now, delete the product itself
-    await Product.findByIdAndDelete(id);
+    await Product.findOneAndDelete({ ...scope.match, _id: id });
     
     return NextResponse.json({
       message: 'Product and associated movements deleted successfully',

@@ -1,6 +1,10 @@
 import mongoose from 'mongoose';
 
 const ProductSchema = new mongoose.Schema({
+  organizationId: {
+    type: mongoose.Schema.Types.ObjectId, ref: 'Organization', immutable: true,
+    required() { return this.$locals?.legacyInventory !== true; }
+  },
   name: { 
     type: String, 
     required: [true, 'Product name is required'],
@@ -14,7 +18,6 @@ const ProductSchema = new mongoose.Schema({
   sku: { 
     type: String, 
     required: [true, 'SKU is required'],
-    unique: true,
     uppercase: true,
     match: [/^[A-Z0-9-]+$/, 'SKU can only contain letters, numbers, and hyphens']
   },
@@ -92,11 +95,12 @@ const ProductSchema = new mongoose.Schema({
   updatedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
   createdAt: { type: Date, default: Date.now },
   updatedAt: { type: Date, default: Date.now }
-});
+}, { autoIndex: false });
 
 // Compound indexes for efficient queries
-ProductSchema.index({ category: 1, status: 1 });
-ProductSchema.index({ currentStock: 1, minimumStock: 1 });
+ProductSchema.index({ organizationId: 1, sku: 1 }, { unique: true });
+ProductSchema.index({ organizationId: 1, category: 1, status: 1 });
+ProductSchema.index({ organizationId: 1, currentStock: 1, minimumStock: 1 });
 ProductSchema.index({ name: 'text', description: 'text', sku: 'text' });
 
 // Validation
