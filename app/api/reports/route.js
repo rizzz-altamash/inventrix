@@ -1,10 +1,12 @@
 import { NextResponse } from 'next/server';
-import dbConnect from '@/lib/mongodb';
+import { authorize } from '@/lib/authorization';
+import '@/models/Category';
 import Product from '@/models/Product';
 
 export async function GET(request) {
   try {
-    await dbConnect();
+    const { denied } = await authorize('admin');
+    if (denied) return denied;
     const products = await Product.find({}).populate('category').lean();
 
     if (products.length === 0) {
@@ -111,8 +113,8 @@ export async function GET(request) {
       profitMarginDistribution,
     });
 
-  } catch (error) {
-    console.error('Failed to fetch report data:', error);
-    return NextResponse.json({ message: 'Internal Server Error', error: error.message }, { status: 500 });
+  } catch {
+    console.error('Failed to fetch report data');
+    return NextResponse.json({ message: 'Internal Server Error' }, { status: 500 });
   }
 }

@@ -1,5 +1,6 @@
 'use client';
 
+import { useSession } from 'next-auth/react';
 import { useState, useEffect } from 'react';
 import { useInventoryContext } from '../../context/InventoryContext';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -135,6 +136,8 @@ const ProductCard = ({ product, onEdit, onDelete, onView }) => {
 };
 
 const ProductModal = ({ product, isOpen, onClose, onSave, categories }) => {
+  const { data: session } = useSession();
+  const canEditCost = !product || session?.user?.role === 'admin';
   const [formData, setFormData] = useState({
     name: '',
     description: '',
@@ -161,7 +164,7 @@ const ProductModal = ({ product, isOpen, onClose, onSave, categories }) => {
         sku: product.sku || '',
         category: product.category?._id || '',
         price: product.price || '',
-        costPrice: product.costPrice || '',
+        costPrice: product.costPrice ?? '',
         currentStock: product.currentStock || '',
         minimumStock: product.minimumStock || '',
         maximumStock: product.maximumStock || '',
@@ -199,10 +202,12 @@ const ProductModal = ({ product, isOpen, onClose, onSave, categories }) => {
       const method = product ? 'PUT' : 'POST';
       const url = product ? `/api/products/${product._id}` : '/api/products';
       
+      const payload = { ...formData };
+      if (!canEditCost) delete payload.costPrice;
       const response = await fetch(url, {
         method,
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(formData)
+        body: JSON.stringify(payload)
       });
 
       if (response.ok) {
@@ -293,15 +298,17 @@ const ProductModal = ({ product, isOpen, onClose, onSave, categories }) => {
               onChange={(e) => setFormData({ ...formData, price: e.target.value })}
               required
             />
-            <Input
-              label="Cost Price"
-              type="number"
-              step="0.01"
-              min="0"
-              value={formData.costPrice}
-              onChange={(e) => setFormData({ ...formData, costPrice: e.target.value })}
-              required
-            />
+            {canEditCost && (
+              <Input
+                label="Cost Price"
+                type="number"
+                step="0.01"
+                min="0"
+                value={formData.costPrice}
+                onChange={(e) => setFormData({ ...formData, costPrice: e.target.value })}
+                required
+              />
+            )}
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">

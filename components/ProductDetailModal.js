@@ -1,5 +1,6 @@
 'use client';
 
+import { useSession } from 'next-auth/react';
 import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { 
@@ -20,6 +21,8 @@ import { formatDisplayCurrency, formatDate } from '../lib/utils';
 import Button from './ui/Button';
 
 const ProductDetailModal = ({ product, isOpen, onClose, onEdit }) => {
+  const { data: session } = useSession();
+  const showCosts = session?.user?.role === 'admin' && product?.costPrice != null;
   const [activeTab, setActiveTab] = useState('overview');
 
   if (!isOpen || !product) return null;
@@ -161,20 +164,22 @@ const ProductDetailModal = ({ product, isOpen, onClose, onEdit }) => {
                     </div>
                   </div>
 
-                  <div className="bg-orange-50 rounded-xl p-4">
-                    <div className="flex items-center justify-between">
-                      <div>
-                        <p className="text-sm text-orange-600 font-medium">Profit Margin</p>
-                        <p className="text-2xl font-bold text-orange-900">
-                          {product.price && product.costPrice 
-                            ? `${(((product.price - product.costPrice) / product.costPrice) * 100).toFixed(1)}%`
-                            : 'N/A'
-                          }
-                        </p>
+                  {showCosts && (
+                    <div className="bg-orange-50 rounded-xl p-4">
+                      <div className="flex items-center justify-between">
+                        <div>
+                          <p className="text-sm text-orange-600 font-medium">Profit Margin</p>
+                          <p className="text-2xl font-bold text-orange-900">
+                            {product.price && product.costPrice
+                              ? `${(((product.price - product.costPrice) / product.costPrice) * 100).toFixed(1)}%`
+                              : 'N/A'
+                            }
+                          </p>
+                        </div>
+                        <CalendarIcon className="h-8 w-8 text-orange-500" />
                       </div>
-                      <CalendarIcon className="h-8 w-8 text-orange-500" />
                     </div>
-                  </div>
+                  )}
                 </div>
 
                 {/* Product Details */}
@@ -190,12 +195,14 @@ const ProductDetailModal = ({ product, isOpen, onClose, onEdit }) => {
                         <span className="text-gray-600">Brand:</span>
                         <span className="font-medium text-gray-900">{product.brand || 'N/A'}</span>
                       </div>
-                      <div className="flex justify-between">
-                        <span className="text-gray-600">Cost Price:</span>
-                        <span className="font-medium text-gray-900">
-                          {formatDisplayCurrency(product.costPrice)}
-                        </span>
-                      </div>
+                      {showCosts && (
+                        <div className="flex justify-between">
+                          <span className="text-gray-600">Cost Price:</span>
+                          <span className="font-medium text-gray-900">
+                            {formatDisplayCurrency(product.costPrice)}
+                          </span>
+                        </div>
+                      )}
                       <div className="flex justify-between">
                         <span className="text-gray-600">Status:</span>
                         <span className={`inline-flex px-2 py-1 text-xs font-medium rounded-full ${

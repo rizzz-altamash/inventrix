@@ -11,6 +11,8 @@ Inventrix (formerly Stoqkify) manages products, inventory movements and reportin
 
 ## Working agreement
 
+- Flag obsolete files to the owner before deletion. Explain what replaces them, check callers and dependent tests, and obtain explicit approval before removing them.
+
 - Read-only local inspection is allowed. Before each implementation phase explain the objective, rationale, flow, files, dependencies and tests. Wait for explicit approval. Work through the agreed scope without requesting separate approval for each file.
 - Keep existing business logic and unrelated UI intact. Ask before expanding scope, making destructive changes or performing major upgrades. Never overwrite uncommitted work.
 - Obtain explicit permission before committing, pushing, merging, opening a pull request, deploying or changing remote repositories, cloud accounts, external services or live data.

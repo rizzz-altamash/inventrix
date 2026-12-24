@@ -21,6 +21,12 @@ The objective is a deployed, reproducible demonstration of dynamic routing acros
 | 1J | Evaluation and tuning | Publish reproducible baseline and held-out results, errors, latency, tokens and cost using the [evaluation protocol](EVALUATION.md). |
 | 1K | Release preparation and authorized deployment | Verify environment separation, feature flag, limits, monitoring, smoke checks and rollback. Record deployment only after explicit permission and successful verification. |
 
+## Phase 0C breakdown
+
+- **0C.1 completed locally** — Session identity, API permissions, financial visibility, internal stock alerts and isolated regression tests. See [status](IMPLEMENTATION_STATUS.md) for coverage limits.
+- **0C.2 proposed** — Organization-scoped data and membership, pending registration, admin decisions, signup and signin UI, notification policy and onboarding of existing accounts. Test two organizations, unapproved users, forged scope, cross-organization IDs and notification recipients. Require separate approval for any live migration.
+- **0C.3 proposed** — Partition local data, backups and queued actions by authenticated user and organization. Exclude sensitive responses from service worker caches. Test logout, account changes, offline replay and legacy data handling.
+
 ## Dependencies and release criteria
 
 - Use synthetic fixtures until identity, tenancy, document access, provider privacy and least-privilege database access have been verified. Production migration requires its own authorization.

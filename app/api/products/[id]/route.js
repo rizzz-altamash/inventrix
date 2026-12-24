@@ -1,21 +1,16 @@
 import { NextResponse } from 'next/server';
-import { getServerSession } from 'next-auth/next';
-import { authOptions } from '../../auth/[...nextauth]/route';
-import dbConnect from '../../../../lib/mongodb';
+import { authorize } from '@/lib/authorization';
 import Product from '../../../../models/Product';
 import InventoryMovement from '../../../../models/InventoryMovement';
 
 // GET single product
 export async function GET(request, { params }) {
   try {
-    const session = await getServerSession(authOptions);
-    if (!session) {
-      return NextResponse.json({ message: 'Unauthorized' }, { status: 401 });
-    }
+    const { denied, admin } = await authorize('view_inventory');
+    if (denied) return denied;
 
-    await dbConnect();
-    
-    const product = await Product.findById(params.id)
+    const product = await Product.findById((await params).id)
+      .select(admin ? '' : '-costPrice')
       .populate('category', 'name color')
       .populate('createdBy', 'name')
       .populate('updatedBy', 'name');
@@ -25,8 +20,8 @@ export async function GET(request, { params }) {
     }
 
     return NextResponse.json(product);
-  } catch (error) {
-    console.error('Error fetching product:', error);
+  } catch {
+    console.error('Error fetching product');
     return NextResponse.json(
       { message: 'Error fetching product' },
       { status: 500 }
@@ -37,26 +32,24 @@ export async function GET(request, { params }) {
 // UPDATE product
 export async function PUT(request, { params }) {
   try {
-    const session = await getServerSession(authOptions);
-    if (!session) {
-      return NextResponse.json({ message: 'Unauthorized' }, { status: 401 });
-    }
+    const { denied, user, admin } = await authorize('manage_inventory');
+    if (denied) return denied;
 
-    const hasPermission = session.user.role === 'admin' || 
-      session.user.permissions?.includes('manage_inventory');
-    
-    if (!hasPermission) {
+    const { id } = await params;
+    const body = await request.json();
+    if (!body || typeof body !== 'object' || Array.isArray(body) ||
+        Object.keys(body).some(key => key.startsWith('$') || key.includes('.'))) {
+      return NextResponse.json({ message: 'Invalid product update' }, { status: 400 });
+    }
+    if (!admin && Object.hasOwn(body, 'costPrice')) {
       return NextResponse.json({ message: 'Forbidden' }, { status: 403 });
     }
-
-    await dbConnect();
-    const body = await request.json();
 
     // Check if SKU already exists (excluding current product)
     if (body.sku) {
       const existingProduct = await Product.findOne({ 
         sku: body.sku, 
-        _id: { $ne: params.id } 
+        _id: { $ne: id }
       });
       if (existingProduct) {
         return NextResponse.json(
@@ -67,22 +60,22 @@ export async function PUT(request, { params }) {
     }
 
     const product = await Product.findByIdAndUpdate(
-      params.id,
+      id,
       {
         ...body,
-        updatedBy: session.user.id,
+        updatedBy: user.id,
         updatedAt: new Date()
       },
       { new: true, runValidators: true }
-    ).populate('category', 'name color');
+    ).select(admin ? '' : '-costPrice').populate('category', 'name color');
 
     if (!product) {
       return NextResponse.json({ message: 'Product not found' }, { status: 404 });
     }
 
     return NextResponse.json(product);
-  } catch (error) {
-    console.error('Error updating product:', error);
+  } catch {
+    console.error('Error updating product');
     return NextResponse.json(
       { message: 'Error updating product' },
       { status: 400 }
@@ -92,22 +85,11 @@ export async function PUT(request, { params }) {
 
 // DELETE product
 export async function DELETE(request, context) {
-  const id = context.params.id;
+  const id = (await context.params).id;
 
   try {
-    const session = await getServerSession(authOptions);
-    if (!session) {
-      return NextResponse.json({ message: 'Unauthorized' }, { status: 401 });
-    }
-
-    const hasPermission = session.user.role === 'admin' || 
-      session.user.permissions?.includes('manage_inventory');
-    
-    if (!hasPermission) {
-      return NextResponse.json({ message: 'Forbidden' }, { status: 403 });
-    }
-
-    await dbConnect();
+    const { denied } = await authorize('manage_inventory');
+    if (denied) return denied;
 
     // Check if product exists
     const product = await Product.findById(id);
@@ -126,10 +108,10 @@ export async function DELETE(request, context) {
       deleted: true
     });
 
-  } catch (error) {
-    console.error('Error in DELETE /api/products/[id]:', error);
+  } catch {
+    console.error('Error in DELETE /api/products/[id]');
     return NextResponse.json(
-      { message: 'Error deleting product', error: error.message },
+      { message: 'Error deleting product' },
       { status: 500 }
     );
   }

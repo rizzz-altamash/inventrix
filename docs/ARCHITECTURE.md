@@ -2,7 +2,7 @@
 
 This document separates the local application observed at `4d0348b` from the planned assistant. See [implementation status](IMPLEMENTATION_STATUS.md) for delivery evidence and [decisions](DECISIONS.md) for unresolved business rules.
 
-## Existing application
+## Application at the 0A audit
 
 The repository root contains a JavaScript Next.js App Router application. [Package declarations](../package.json) and the [lockfile](../package-lock.json) identify the installed stack. The [root layout](../app/layout.js) installs session, search and inventory providers. Route handlers under [app/api](../app/api) implement business operations.
 
@@ -10,7 +10,7 @@ The repository root contains a JavaScript Next.js App Router application. [Packa
 | --- | --- |
 | Identity | [NextAuth](../app/api/auth/%5B...nextauth%5D/route.js) uses credentials, bcryptjs, a MongoDB adapter and 24-hour JWT sessions. Login checks active status and lockout. Roles are admin and staff. |
 | Persistence | [Mongoose connection](../lib/mongodb.js) caches a connection and pending promise. Authentication also initializes a MongoDB client. |
-| Inventory | [Movement POST](../app/api/inventory/movement/route.js) reads stock, computes the change, saves the movement, updates the product and calls [stock alerts](../lib/stockAlerter.js). Alerts use a [Nodemailer endpoint](../app/api/alerts/route.js). |
+| Inventory | [Movement POST](../app/api/inventory/movement/route.js) reads stock, computes the change, saves the movement, updates the product and calls [stock alerts](../lib/stockAlerter.js). At audit time, alerts used a public email endpoint. |
 | Reporting | [Dashboard](../app/api/dashboard/route.js) counts active products with current stock at or below the minimum. [Reports](../app/api/reports/route.js) and alerts include other statuses. Dashboard valuation uses selling price. |
 | Offline | [Inventory hook](../hooks/useInventory.js) fetches up to 1,000 active products and 1,000 movements into [Dexie](../lib/db.js). [Inventory UI](../app/inventory/page.js) queues offline movements. [SyncManager](../components/SyncManager.js) polls every ten seconds while online. [PWA configuration](../next.config.mjs) generates a service worker. |
 
@@ -25,7 +25,7 @@ The repository root contains a JavaScript Next.js App Router application. [Packa
 
 No tenant key, canonical supplier reference or document registry was found in these schemas. Collection names, live indexes, record quality and deployed configuration require separate verification.
 
-### Risks to resolve before relying on real data
+### Findings at the 0A audit
 
 - The JWT update callback spreads session updates into the token. Rebuild authoritative identity and permissions from trusted server data. [Registration](../app/api/auth/register/route.js) grants broad permissions and returns fields beyond a minimal public projection.
 - Reports and email handlers lack visible session checks. Protect report access and restrict email delivery to controlled server operations. Several read handlers check only the session. Review projections, search patterns, pagination and access policy.
@@ -34,6 +34,16 @@ No tenant key, canonical supplier reference or document registry was found in th
 - Product currency is implicit, movement cost defaults to USD and the [report UI](../app/reports/ReportsClient.jsx) displays INR. Confirm currency and valuation basis before presenting monetary totals.
 
 These findings come from source inspection. No production behavior or exploitability was tested.
+
+## Current changes after Phase 0C.1
+
+The [auth route](../app/api/auth/%5B...nextauth%5D/route.js) delegates to [shared options](../lib/auth.js). The JWT callback keeps only the provider-issued subject as application data. The built-in NextAuth codec uses a new session salt to retire previously mutable subjects. Each session read loads an active account and explicitly selects profile fields. Users must sign in again once after rollout.
+
+[Server authorization](../lib/authorization.js) rejects absent sessions with HTTP 401 and insufficient grants with HTTP 403. Inventory reads require view_inventory. Inventory and category mutations require their respective management permissions. Active admins can access financial reports. Preference changes target the authenticated account. Staff responses omit product and movement costs. New products still require a user-entered cost, while existing cost edits are admin-only.
+
+The public alert route was removed. Authorized movements invoke [internal mail delivery](../lib/mailer.js) for opted-in active admins and inventory readers. Failures are logged without SMTP details and do not turn a saved movement into a failed request. Session logging was removed from layout and notification settings.
+
+Organization isolation is pending. Registration, inventory, user search, alerts, caches, backups and queued actions still require organization-aware controls. Fresh server authorization cannot retract data already stored offline. Approval notifications and the admin review UI are future work.
 
 ## Proposed assistant
 

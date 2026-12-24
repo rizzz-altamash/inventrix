@@ -1,17 +1,28 @@
 # Implementation status
 
-**2026-12-24 · Phase 0B complete · Documentation only**
+**2026-12-24 — Phase 0C.1 complete locally — Review pending**
 
-The owner approved the architecture direction and the six project context files. The next proposed milestone is **0C, security and access foundation**, pending separate approval. No AI backend, model integration, vector index, supplier migration or assistant UI has been implemented.
+The owner selected multiple independent organizations, public staff requests with admin approval and restricted staff financial access. Phase 0C.2 requires separate implementation approval. No AI service, vector index, supplier migration or assistant UI exists yet.
 
-## Verified baseline
+## Phase 0C.1 handover
+
+- Follow-up cleanup removed the disabled public email handler and its obsolete service worker precache entry. All 12 isolated tests passed again, including a replacement test verifying that movement input cannot override alert recipients, subjects or HTML.
+
+- Added [NextAuth configuration](../lib/auth.js), [authorization](../lib/authorization.js), [internal mailer](../lib/mailer.js) and [security tests](../tests/security/authorization.test.mjs). Added the test script in package.json without new dependencies.
+- Updated API handlers for authentication, alerts, categories, products, dashboard, movements, reports, search and preferences. Updated the stock alerter, report client, product form, product details, layout and notification settings. Synchronized status, architecture, decisions and roadmap.
+- Session callbacks ignore browser updates to identity and reload active accounts. Old session cookies require sign-in again. Staff cannot retrieve saved purchasing costs or financial reports from the protected handlers. Product creation still requires initial cost entry. Stock alerts use internal SMTP only.
+- Verification on Node 24.22.1 used `npm run test:security` with 12 passing tests, zero failures and zero skips. The isolated NextAuth run warned about NEXTAUTH_URL because application environment files were not loaded. Explicit JS, JSX and MJS ESLint checks passed on app/api and the affected frontend, library and test files.
+- Tests exercise handler functions and NextAuth cookies with mocked persistence and mail. No browser, production build, real database, SMTP or deployment verification was performed. No environment files or live records were changed.
+- Release blockers remain. Registration still grants immediate access, queries and alert recipients still share a global namespace, and existing browser caches and queues can outlive sessions. Do not onboard multiple businesses until isolation, migration, account switching and denial tests are complete.
+
+## Historical baseline before 0C.1
 
 - Local branch `main`, source revision `4d0348b`. The working tree was clean before documentation work.
 - Phase 0A inspected the repository, package versions, schema relationships, route handlers, authentication and offline workflows. This was a static review without application execution or live database inspection.
 - Observed Windows tools included Node.js 24.22.1, npm 11.19.1, Python 3.14.10 and Git 2.56.0.windows.3. The Python launcher was unavailable. Recheck compatibility when creating the environment.
 - Local versions included Next.js 15.5.31, React 19.3.1, NextAuth 4.24.11, Mongoose 8.16.4, MongoDB driver 5.9.2, Dexie 4.0.11 and Zod 4.0.8. No tracked automated test suite was identified during the audit.
 
-## Phase 0B handover
+## Historical Phase 0B handover
 
 | File | Purpose |
 | --- | --- |
@@ -28,8 +39,8 @@ Verification passed. An in-memory Python check resolved all 43 local Markdown li
 
 ## Before the next implementation
 
-1. Confirm tenancy, onboarding and staff visibility with the owner. Present a scoped 0C plan covering affected files, dependencies and isolated tests.
-2. Prioritize JWT updates, registration, report permissions, internal email handling and offline account isolation. Keep real-data access blocked until authorization and isolation are verified.
+1. Plan 0C.2 with tenant-scoped membership, first-admin provisioning, pending signup, approval UI and an explicit plan for existing accounts. Obtain separate approval for implementation and any live migration.
+2. Scope every read, write, lookup, aggregation, reference and notification by organization. In 0C.3 isolate browser caches and offline queues. Keep real-data AI access blocked until authorization and isolation are verified.
 3. Resolve supplier cardinality, currency, stock history and contract semantics before enabling the corresponding tools. Review PDF licensing, provider privacy and storage before real uploads.
 4. During future scaffolding, account for the root ignore rule `.env*` when introducing placeholder templates. Do not edit live environment files.
 

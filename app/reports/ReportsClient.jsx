@@ -1,5 +1,6 @@
 "use client";
 
+import { useSession } from 'next-auth/react';
 import { useState, useEffect } from 'react';
 import {
   ComposedChart, Bar, Line, Dot, LineChart, BarChart, Cell,
@@ -109,6 +110,17 @@ const CustomizedStockDot = (props) => {
 };
 
 export default function ReportsClient() {
+  const { data: session, status } = useSession();
+  if (status === 'loading') return <p role="status">Checking report access...</p>;
+  if (!session) return <p role="alert">Sign in to access reports.</p>;
+  if (session.user.role !== 'admin') {
+    return <p role="alert">Financial reports are available to administrators only.</p>;
+  }
+  return <FinancialReports key={session.user.id} />;
+}
+
+function FinancialReports() {
+  const [accessError, setAccessError] = useState('');
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [showLowStockPopup, setShowLowStockPopup] = useState(false);
@@ -118,7 +130,15 @@ export default function ReportsClient() {
   const fetchData = async () => {
     try {
       setLoading(true);
-      const res = await fetch('/api/reports');
+      setAccessError('');
+      setData(null);
+      const res = await fetch('/api/reports', { cache: 'no-store' });
+      if (res.status === 401 || res.status === 403) {
+        setAccessError(res.status === 401
+          ? 'Sign in to access reports.'
+          : 'Financial reports are available to administrators only.');
+        return;
+      }
       if (!res.ok) throw new Error(`API Error: ${res.status}`);
       const result = await res.json();
       setData(result);
@@ -136,6 +156,10 @@ export default function ReportsClient() {
         <LoaderCircle className="w-12 h-12 animate-spin text-blue-500" />
       </div>
     );
+  }
+
+  if (accessError) {
+    return <div role="alert" className="text-center text-red-500">{accessError}</div>;
   }
 
   if (!data) {
@@ -160,7 +184,7 @@ export default function ReportsClient() {
       <div>
         <h1 className="text-3xl font-bold text-gray-900">Inventory Reports</h1>
         <p className="text-gray-600 mt-1">
-          Key insights into your inventory's performance.
+          Key insights into your inventory&apos;s performance.
         </p>
       </div>
 

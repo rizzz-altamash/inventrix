@@ -11,12 +11,8 @@ export default function NotificationSettings() {
   const [isLoading, setIsLoading] = useState(false);
 
   useEffect(() => {
-    console.log('Session data:', session);
     if (session?.user?.preferences) {
-      console.log('User preferences found:', session.user.preferences);
       setReceiveLowStockAlerts(session.user.preferences.receiveLowStockAlerts);
-    } else {
-      console.log('No user preferences found in session.');
     }
   }, [session]);
 

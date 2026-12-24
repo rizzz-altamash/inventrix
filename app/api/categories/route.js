@@ -1,18 +1,12 @@
 import { NextResponse } from 'next/server';
-import { getServerSession } from 'next-auth/next';
-import { authOptions } from '../auth/[...nextauth]/route';
-import dbConnect from '../../../lib/mongodb';
+import { authorize } from '@/lib/authorization';
 import Category from '../../../models/Category';
 import Product from '../../../models/Product';
 
 export async function GET(request) {
   try {
-    const session = await getServerSession(authOptions);
-    if (!session) {
-      return NextResponse.json({ message: 'Unauthorized' }, { status: 401 });
-    }
-
-    await dbConnect();
+    const { denied } = await authorize('view_inventory');
+    if (denied) return denied;
 
     const categories = await Category.find()
       .sort({ sortOrder: 1, name: 1 });
@@ -32,8 +26,8 @@ export async function GET(request) {
     );
 
     return NextResponse.json(categoriesWithCounts);
-  } catch (error) {
-    console.error('Error fetching categories:', error);
+  } catch {
+    console.error('Error fetching categories');
     return NextResponse.json(
       { message: 'Error fetching categories' },
       { status: 500 }
@@ -43,19 +37,9 @@ export async function GET(request) {
 
 export async function POST(request) {
   try {
-    const session = await getServerSession(authOptions);
-    if (!session) {
-      return NextResponse.json({ message: 'Unauthorized' }, { status: 401 });
-    }
+    const { denied } = await authorize('manage_categories');
+    if (denied) return denied;
 
-    const hasPermission = session.user.role === 'admin' || 
-      session.user.permissions?.includes('manage_categories');
-    
-    if (!hasPermission) {
-      return NextResponse.json({ message: 'Forbidden' }, { status: 403 });
-    }
-
-    await dbConnect();
     const body = await request.json();
 
     // Check if category name already exists
@@ -74,8 +58,8 @@ export async function POST(request) {
     await category.save();
 
     return NextResponse.json(category, { status: 201 });
-  } catch (error) {
-    console.error('Error creating category:', error);
+  } catch {
+    console.error('Error creating category');
     return NextResponse.json(
       { message: 'Error creating category' },
       { status: 400 }

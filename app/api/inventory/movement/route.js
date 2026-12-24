@@ -1,26 +1,13 @@
 import { NextResponse } from 'next/server';
-import { getServerSession } from 'next-auth/next';
-import { authOptions } from '../../auth/[...nextauth]/route';
-import dbConnect from '../../../../lib/mongodb';
+import { authorize } from '@/lib/authorization';
 import Product from '../../../../models/Product';
 import InventoryMovement from '../../../../models/InventoryMovement';
 import checkStockLevels from '../../../../lib/stockAlerter';
 
 export async function POST(request) {
   try {
-    const session = await getServerSession(authOptions);
-    if (!session) {
-      return NextResponse.json({ message: 'Unauthorized' }, { status: 401 });
-    }
-
-    const hasPermission = session.user.role === 'admin' || 
-      session.user.permissions?.includes('manage_inventory');
-    
-    if (!hasPermission) {
-      return NextResponse.json({ message: 'Forbidden' }, { status: 403 });
-    }
-
-    await dbConnect();
+    const { denied, user, admin } = await authorize('manage_inventory');
+    if (denied) return denied;
 
     const body = await request.json();
     const { productId, type, quantity, reason, reference, notes, location } = body;
@@ -79,7 +66,7 @@ export async function POST(request) {
       reference,
       notes,
       location,
-      userId: session.user.id
+      userId: user.id
     });
 
     await movement.save();
@@ -87,7 +74,7 @@ export async function POST(request) {
     // Prepare update object for product
     const updateData = {
       currentStock: newStock,
-      updatedBy: session.user.id,
+      updatedBy: user.id,
       updatedAt: new Date()
     };
 
@@ -110,16 +97,23 @@ export async function POST(request) {
     ]);
 
     // Check stock levels and send alerts if necessary
-    await checkStockLevels();
+    try {
+      await checkStockLevels();
+    } catch {
+      // A notification failure must not prompt a retry of an applied movement.
+      console.error('Stock alert processing failed');
+    }
+    const result = movement.toObject();
+    if (!admin) delete result.cost;
 
     return NextResponse.json({
       message: 'Stock updated successfully',
-      movement,
+      movement: result,
       newStock,
       totalSold: updateData.totalSold // Include totalSold in response
     });
-  } catch (error) {
-    console.error('Error in POST /api/inventory/movement:', error);
+  } catch {
+    console.error('Error in POST /api/inventory/movement');
     return NextResponse.json(
       { message: 'Internal server error' },
       { status: 500 }
@@ -129,12 +123,8 @@ export async function POST(request) {
 
 export async function GET(request) {
   try {
-    const session = await getServerSession(authOptions);
-    if (!session) {
-      return NextResponse.json({ message: 'Unauthorized' }, { status: 401 });
-    }
-
-    await dbConnect();
+    const { denied, admin } = await authorize('view_inventory');
+    if (denied) return denied;
 
     const { searchParams } = new URL(request.url);
     const productId = searchParams.get('productId');
@@ -149,6 +139,7 @@ export async function GET(request) {
     const skip = (page - 1) * limit;
 
     const movements = await InventoryMovement.find(query)
+      .select(admin ? '' : '-cost')
       .populate('productId', 'name sku')
       .populate('userId', 'name')
       .sort({ timestamp: -1 })
@@ -166,8 +157,8 @@ export async function GET(request) {
         pages: Math.ceil(total / limit)
       }
     });
-  } catch (error) {
-    console.error('Error fetching movements:', error);
+  } catch {
+    console.error('Error fetching movements');
     return NextResponse.json(
       { message: 'Internal server error' },
       { status: 500 }

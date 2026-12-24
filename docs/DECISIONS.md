@@ -20,14 +20,18 @@ FastAPI, Pydantic, Uvicorn, PyMongo Async, the Google Gen AI SDK, Qdrant Client,
 
 Before adoption, verify current official releases, Windows and hosting compatibility, model lifecycle, data handling and pricing. Record the selected configuration and validation results. Recheck [Gemini models](https://ai.google.dev/gemini-api/docs/models), [pricing](https://ai.google.dev/gemini-api/docs/pricing), [PyMongo Async](https://www.mongodb.com/docs/languages/python/pymongo-driver/current/reference/migration/), [Qdrant search](https://qdrant.tech/documentation/concepts/search/) and [PyMuPDF licensing](https://pypi.org/project/PyMuPDF/).
 
+## Owner choices recorded on 2026-12-24
+
+- O01 resolved in principle. Each business needs isolated users, data and documents. Public signup requests staff membership. The target organization's administrator must approve before access. First-admin provisioning, organization discovery and handling existing accounts still require design.
+- O04 approved policy. Staff may view and manage inventory and selling prices, with configurable category and export permissions. Reserve purchasing costs, margins, financial reports, supplier contracts, uploads and user management for admins. Future staff assistant access is limited to authorized stock and application help. Staff contact visibility and history retention remain open.
+- Proposed approval notification policy for review in 0C.2. Display pending requests in an authenticated admin dashboard. Optionally notify organization admins once per new request with a link to that dashboard. Require authenticated authorization for the decision. No approval notification has been implemented.
+
 ## Open decisions
 
 | ID | Question | Needed before |
 | --- | --- | --- |
-| O01 | Is inventory shared by one organization or isolated across businesses? Who may create accounts and grant membership? | Access policy and real-data integration |
 | O02 | May a product have multiple suppliers? How are supplier identities, aliases, overrides and current agreements confirmed? | Permanent supplier schema and migration |
 | O03 | Which currency, rounding, selling or cost basis, product statuses and movement reasons govern reporting? | Financial, sales and historical tools |
-| O04 | Which roles may see costs, supplier contacts, contracts, document uploads and conversation history? | Protected tool and document access |
 | O05 | What do delivery ranges, calendars and conflicting terms mean for the business? | Hybrid answer acceptance |
 | O06 | Which PDF license, private storage, retention policy, model data terms and spend limits are acceptable? | Provider adoption and confidential uploads |
 

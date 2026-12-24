@@ -1,17 +1,13 @@
 import { NextResponse } from 'next/server';
-import { getServerSession } from 'next-auth/next';
-import { authOptions } from '../auth/[...nextauth]/route';
-import dbConnect from '../../../lib/mongodb';
+import { authorize } from '@/lib/authorization';
 import Product from '../../../models/Product';
 import Category from '../../../models/Category';
 import User from '../../../models/User';
 
 export async function GET(request) {
   try {
-    const session = await getServerSession(authOptions);
-    if (!session) {
-      return NextResponse.json({ message: 'Unauthorized' }, { status: 401 });
-    }
+    const { denied, user } = await authorize('view_inventory');
+    if (denied) return denied;
 
     const { searchParams } = new URL(request.url);
     const query = searchParams.get('q');
@@ -20,8 +16,6 @@ export async function GET(request) {
     if (!query || query.trim().length < 2) {
       return NextResponse.json({ results: [] });
     }
-
-    await dbConnect();
 
     const searchRegex = new RegExp(query, 'i');
     const results = [];
@@ -75,7 +69,7 @@ export async function GET(request) {
     });
 
     // Search Users (Admin only)
-    if (session.user.role === 'admin') {
+    if (user.role === 'admin') {
       const users = await User.find({
         $or: [
           { name: searchRegex },
@@ -114,10 +108,10 @@ export async function GET(request) {
       results: results.slice(0, limit),
       total: results.length
     });
-  } catch (error) {
-    console.error('Search API Error:', error);
+  } catch {
+    console.error('Search API Error');
     return NextResponse.json(
-      { message: 'Search failed', error: error.message },
+      { message: 'Search failed' },
       { status: 500 }
     );
   }

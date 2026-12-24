@@ -1,19 +1,13 @@
 import { NextResponse } from 'next/server';
-import { getServerSession } from 'next-auth/next';
-import { authOptions } from '../auth/[...nextauth]/route';
-import dbConnect from '../../../lib/mongodb';
+import { authorize } from '@/lib/authorization';
 import Product from '../../../models/Product';
 import Category from '../../../models/Category';
 import InventoryMovement from '../../../models/InventoryMovement';
 
 export async function GET(request) {
   try {
-    const session = await getServerSession(authOptions);
-    if (!session) {
-      return NextResponse.json({ message: 'Unauthorized' }, { status: 401 });
-    }
-
-    await dbConnect();
+    const { denied, admin } = await authorize('view_inventory');
+    if (denied) return denied;
 
     // Get basic stats
     const totalProducts = await Product.countDocuments({ status: 'active' });
@@ -53,6 +47,7 @@ export async function GET(request) {
 
     // Get recent activity
     const recentActivity = await InventoryMovement.find()
+      .select(admin ? '' : '-cost')
       .populate('productId', 'name sku')
       .populate('userId', 'name')
       .sort({ timestamp: -1 })
@@ -63,6 +58,7 @@ export async function GET(request) {
       status: 'active',
       $expr: { $lte: ['$currentStock', '$minimumStock'] }
     })
+    .select(admin ? '' : '-costPrice')
     .populate('category', 'name')
     .sort({ currentStock: 1 })
     .limit(10);
@@ -77,6 +73,7 @@ export async function GET(request) {
       },
       { $sort: { totalValue: -1 } },
       { $limit: 5 },
+      ...(admin ? [] : [{ $project: { costPrice: 0 } }]),
       {
         $lookup: {
           from: 'categories',
@@ -151,8 +148,8 @@ export async function GET(request) {
         }
       ]
     });
-  } catch (error) {
-    console.error('Error fetching dashboard data:', error);
+  } catch {
+    console.error('Error fetching dashboard data');
     return NextResponse.json(
       { message: 'Internal server error' },
       { status: 500 }

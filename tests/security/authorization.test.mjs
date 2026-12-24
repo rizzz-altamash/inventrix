@@ -1,0 +1,256 @@
+import assert from 'node:assert/strict';
+import { beforeEach, test } from 'node:test';
+import { createRequire, registerHooks } from 'node:module';
+import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+
+const require = createRequire(import.meta.url);
+const { getServerSession } = require('next-auth/next');
+const { encode } = require('next-auth/jwt');
+const secret = randomUUID();
+const id = '0123456789abcdef01234567';
+let account, cookie, reads, changes, deliveries, alertRows, failMail;
+
+// Exercise NextAuth's real cookie decoding and callbacks against isolated accounts.
+async function readSession(options) {
+  const cookies = cookie ? { 'next-auth.session-token': cookie } : {};
+  const res = { setHeader() {}, getHeader() {} };
+  return getServerSession({ cookies, headers: {} }, res, {
+    ...options, secret, useSecureCookies: false, providers: []
+  });
+}
+
+const User = {
+  findOne(filter) {
+    assert.equal(filter.isActive, true);
+    if (filter.email) return account;
+    assert.equal(filter._id, id);
+    return { select: () => ({ lean: () => account?.isActive ? account : null }) };
+  },
+  find(filter) {
+    assert.equal(filter.isActive, true);
+    assert.equal(filter['preferences.receiveLowStockAlerts'], true);
+    assert.deepEqual(filter.$or, [{ role: 'admin' }, { role: 'staff', permissions: 'view_inventory' }]);
+    return { select: () => [{ email: 'staff@example.invalid' }] };
+  },
+  findByIdAndUpdate(key, update) { changes.push({ key, update }); }
+};
+
+const Product = {
+  find(filter) {
+    reads++;
+    if (filter.$expr) return alertRows;
+    return { populate: () => ({ lean: () => [] }) };
+  },
+  findById() {
+    return {
+      currentStock: 5,
+      select(fields) {
+        const row = { sku: 'A', ...(fields === '-costPrice' ? {} : { costPrice: 42 }) };
+        return { populate() { return this; }, then(resolve) { resolve(row); } };
+      }
+    };
+  },
+  findByIdAndUpdate(key, update) {
+    changes.push({ key, update });
+    return this.findById(key);
+  }
+};
+
+class Movement {
+  constructor(fields) { Object.assign(this, fields); }
+  async save() {}
+  async populate() {}
+  toObject() { return { ...this, cost: { unitCost: 42 } }; }
+}
+
+// Only intercept imports of the application under test. Never initialize real clients.
+const root = new URL('../../', import.meta.url);
+const mocks = {
+  'next-auth/next': { getServerSession: readSession },
+  'next-auth/providers/credentials': { default: require('next-auth/providers/credentials').default },
+  '@next-auth/mongodb-adapter': { MongoDBAdapter: () => ({}) },
+  mongodb: { MongoClient: class { connect() { return Promise.resolve({}); } } },
+  'lib/mongodb': { default: async () => {} },
+  'models/User': { default: User },
+  'models/Product': { default: Product },
+  'models/Category': { default: {} },
+  'models/InventoryMovement': { default: Movement },
+  nodemailer: { default: { createTransport: () => ({
+    async sendMail(message) {
+      if (failMail) throw new Error('private SMTP diagnostic');
+      deliveries.push(message);
+    }
+  }) } }
+};
+globalThis.securityFixtures = mocks;
+const hooks = registerHooks({
+  resolve(name, context, next) {
+    const parent = context.parentURL ?? '';
+    if (![new URL('lib/', root), new URL('app/', root)].some(url => parent.startsWith(url.href))) {
+      return next(name, context);
+    }
+    if (name === 'next/server') return next('next/server.js', context);
+    let key = name;
+    if (name.startsWith('@/')) key = name.slice(2);
+    if (name.startsWith('.')) key = new URL(name, parent).href.slice(root.href.length);
+    if (Object.hasOwn(mocks, key)) {
+      const source = Object.keys(mocks[key]).map(field => {
+        const prefix = field === 'default' ? 'export default ' : 'export const ' + field + ' = ';
+        return prefix + 'globalThis.securityFixtures[' + JSON.stringify(key) + '].' + field + ';';
+      }).join('\n');
+      return { shortCircuit: true, url: 'data:text/javascript,' + encodeURIComponent(source) };
+    }
+    if (key.startsWith('lib/')) return { shortCircuit: true, url: new URL(key + '.js', root).href };
+    return next(name, context);
+  },
+  load(url, context, next) {
+    if (['app/', 'lib/'].some(path => url.startsWith(new URL(path, root).href))) {
+      return { shortCircuit: true, format: 'module', source: readFileSync(new URL(url), 'utf8') };
+    }
+    return next(url, context);
+  }
+});
+const { authOptions } = await import('../../lib/auth.js');
+const routes = {};
+for (const name of ['reports', 'products', 'products/[id]', 'categories',
+  'categories/[id]', 'dashboard', 'search', 'inventory/movement', 'user-preferences']) {
+  routes[name] = await import('../../app/api/' + name + '/route.js');
+}
+hooks.deregister();
+delete globalThis.securityFixtures;
+
+const context = { params: Promise.resolve({ id: 'A' }) };
+const request = body => ({ json: async () => body });
+const move = () => routes['inventory/movement'].POST(request({ productId: 'A', type: 'in', quantity: 2 }));
+
+beforeEach(async () => {
+  account = { _id: id, role: 'staff', permissions: ['view_inventory', 'manage_inventory'], isActive: true };
+  cookie = await authOptions.jwt.encode({ secret, token: { sub: id } });
+  reads = 0;
+  changes = [];
+  deliveries = [];
+  alertRows = [];
+  failMail = false;
+});
+
+test('all protected handlers reject anonymous access before business reads or writes', async () => {
+  cookie = null;
+  for (const [path, handlers] of Object.entries(routes)) {
+    for (const [method, handler] of Object.entries(handlers)) {
+      assert.equal((await handler({}, context)).status, 401, path + ' ' + method);
+    }
+  }
+  assert.equal(reads, 0);
+  assert.deepEqual(changes, []);
+});
+
+test('credentials sign-in and update cannot inject identity, roles or permissions', async () => {
+  account.password = await require('bcryptjs').hash('fixture', 4);
+  account.save = async () => {};
+  const provider = authOptions.providers[0].options;
+  const user = await provider.authorize({ email: 'test@example.invalid', password: 'fixture' });
+  const token = await authOptions.callbacks.jwt({ user });
+  const update = await authOptions.callbacks.jwt({
+    token, trigger: 'update', session: { sub: 'other', role: 'admin', permissions: ['manage_users'] }
+  });
+  assert.deepEqual(update, { sub: id });
+  const session = await readSession(authOptions);
+  assert.equal(session.user.role, 'staff');
+  assert.equal(session.user.password, undefined);
+});
+
+test('pre-fix cookies are rejected', async t => {
+  const log = t.mock.method(console, 'error', () => {});
+  cookie = await encode({ secret, token: { sub: id } });
+  assert.equal((await routes.reports.GET()).status, 401);
+  assert.deepEqual(log.mock.calls[0].arguments, ['Authentication error', 'JWT_SESSION_ERROR']);
+});
+
+test('financial reports require an active admin, even with a stale staff grant', async () => {
+  account.permissions.push('view_reports');
+  assert.equal((await routes.reports.GET()).status, 403);
+  assert.equal(reads, 0);
+  account.role = 'admin';
+  assert.equal((await routes.reports.GET()).status, 200);
+  account.isActive = false;
+  assert.equal((await routes.reports.GET()).status, 401);
+  account = null;
+  assert.equal((await routes.reports.GET()).status, 401);
+  assert.equal(reads, 1);
+});
+
+test('staff cannot read or overwrite existing costs', async () => {
+  const product = routes['products/[id]'];
+  assert.deepEqual(await (await product.GET({}, context)).json(), { sku: 'A' });
+  assert.equal((await product.PUT(request({ costPrice: 9 }), context)).status, 403);
+  assert.equal((await product.PUT(request({ $set: { costPrice: 9 } }), context)).status, 400);
+  account.role = 'admin';
+  assert.equal((await (await product.GET({}, context)).json()).costPrice, 42);
+});
+
+test('staff can edit nonfinancial fields without overwriting or receiving saved costs', async () => {
+  const response = await routes['products/[id]'].PUT(request({ name: 'Cable' }), context);
+  assert.equal(response.status, 200);
+  assert.equal((await response.json()).costPrice, undefined);
+  assert.equal(changes[0].update.name, 'Cable');
+  assert.equal(changes[0].update.updatedBy, id);
+  assert.equal(Object.hasOwn(changes[0].update, 'costPrice'), false);
+});
+
+test('invalid credentials and locked accounts cannot sign in', async () => {
+  const provider = authOptions.providers[0].options;
+  await assert.rejects(provider.authorize({ email: {}, password: 'fixture' }), /required/);
+  account.lockUntil = new Date(Date.now() + 60000);
+  await assert.rejects(provider.authorize({ email: 'test@example.invalid', password: 'fixture' }), /locked/);
+});
+
+test('permission revocation takes effect on the next request', async () => {
+  account.permissions = [];
+  assert.equal((await move()).status, 403);
+  assert.equal((await routes.products.GET({})).status, 403);
+  assert.equal((await routes.categories.POST({})).status, 403);
+  assert.deepEqual(changes, []);
+});
+
+test('preference writes use the authenticated ID and require booleans', async () => {
+  const { POST } = routes['user-preferences'];
+  assert.equal((await POST(request({ receiveLowStockAlerts: 'true' }))).status, 400);
+  assert.equal((await POST(request({ id: 'other', receiveLowStockAlerts: false }))).status, 200);
+  assert.deepEqual(changes, [{ key: id, update: { 'preferences.receiveLowStockAlerts': false } }]);
+});
+
+test('movement callers cannot choose the alert recipient, subject or HTML', async () => {
+  alertRows = [{ name: 'Cable', sku: 'A', currentStock: 7, minimumStock: 8 }];
+  const response = await routes['inventory/movement'].POST(request({
+    productId: 'A', type: 'in', quantity: 2,
+    to: 'other@example.invalid', subject: 'untrusted', html: '<b>untrusted</b>'
+  }));
+  assert.equal(response.status, 200);
+  assert.equal(deliveries.length, 1);
+  assert.equal(deliveries[0].to.address, 'staff@example.invalid');
+  assert.equal(deliveries[0].subject, 'Low Stock Alert: Cable | Inventrix');
+  assert.doesNotMatch(deliveries[0].html, /untrusted/);
+});
+
+test('authorized movement sends an internal escaped stock alert and omits costs', async () => {
+  alertRows = [{ name: '<Cable>', sku: 'A', currentStock: 7, minimumStock: 8 }];
+  const result = await (await move()).json();
+  assert.equal(result.newStock, 7);
+  assert.equal(result.movement.userId, id);
+  assert.equal(result.movement.cost, undefined);
+  assert.equal(changes[0].update.currentStock, 7);
+  assert.equal(deliveries.length, 1);
+  assert.equal(deliveries[0].to.address, 'staff@example.invalid');
+  assert.match(deliveries[0].html, /&lt;Cable&gt;/);
+});
+
+test('SMTP errors remain private and do not fail an applied movement', async t => {
+  const log = t.mock.method(console, 'error', () => {});
+  failMail = true;
+  alertRows = [{ name: 'Cable', sku: 'A', currentStock: 7, minimumStock: 8 }];
+  const response = await move();
+  assert.equal(response.status, 200);
+  assert.equal(log.mock.callCount(), 1);
+  assert.doesNotMatch(JSON.stringify(log.mock.calls[0].arguments) + await response.text(), /private SMTP/);
+});
