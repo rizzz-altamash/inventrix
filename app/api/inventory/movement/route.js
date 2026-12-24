@@ -10,6 +10,10 @@ export async function POST(request) {
     const { scope, denied, user, admin } = await authorize('manage_inventory');
     if (denied) return denied;
 
+    if (!scope.legacy && request.headers?.get('X-Legacy-Queue') === '1') {
+      return NextResponse.json({ message: 'Legacy sync paused' }, { status: 409 });
+    }
+
     const body = await request.json();
     if (!validFields(body) || !validId(body.productId)) {
       return NextResponse.json({ message: 'Invalid movement' }, { status: 400 });

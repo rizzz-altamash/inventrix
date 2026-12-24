@@ -1,5 +1,6 @@
 'use client';
 
+import { destination } from '@/lib/authNavigation';
 import { useSession } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
 import { useEffect } from 'react';
@@ -62,7 +63,7 @@ export default function Home() {
     if (status === 'loading') return;
     
     if (session) {
-      router.push('/dashboard');
+      router.replace(destination(session.user));
     }
   }, [session, status, router]);
 

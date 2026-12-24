@@ -223,6 +223,12 @@ test('membership suspension and lost grants override stale session roles', async
   assert.equal((await routes.products.GET(req())).status, 403);
 });
 
+test('legacy queued movements cannot replay in an organization session', async () => {
+  const request = req({ productId: String(pa), type: 'in', quantity: 2 });
+  request.headers = new Headers({ 'X-Legacy-Queue': '1' });
+  assert.equal((await routes['inventory/movement'].POST(request)).status, 409);
+});
+
 test('a staff movement records ownership and updates only the scoped product', async () => {
   Object.assign(tables.Membership[0], { role: 'staff', permissions: ['view_inventory', 'manage_inventory'] });
   tables.Product[0].minimumStock = 0;

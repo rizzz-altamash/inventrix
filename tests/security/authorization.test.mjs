@@ -180,7 +180,7 @@ test('pre-fix cookies are rejected', async t => {
 });
 
 test('legacy sessions cannot call organization endpoints', async () => {
-  for (const action of ['mine', 'current', 'join', 'switch']) {
+  for (const action of ['mine', 'current', 'join', 'switch', 'code']) {
     assert.equal((await handleOrganization(action, {})).status, 401);
   }
 });
@@ -193,11 +193,42 @@ test('organization POST handlers reject foreign origins and unexpected authority
     method: 'POST', headers: { origin, 'content-type': 'application/json' },
     body: JSON.stringify({ organizationId: id, joinCode: 'code', role: 'admin' })
   });
-  for (const action of ['switch', 'join']) {
+  for (const action of ['switch', 'join', 'code']) {
     assert.equal((await handleOrganization(action, post('https://other.invalid'))).status, 403);
     assert.equal((await handleOrganization(action, post('http://localhost:3000'))).status, 400);
   }
   assert.equal((await handleOrganization('current', {})).status, 409);
+});
+
+test('joining code is private to the current active administrator', async t => {
+  const { default: Organization } = await import('../../models/Organization.js');
+  const { deriveJoinCode, hashJoinCode } = await import('../../lib/organizationCode.js');
+  process.env.NEXTAUTH_SECRET = secret;
+  const user = { id, organizationAccount: true, selectionId: 'fixture', membershipId: productId,
+    organizationId: id, role: 'staff' };
+  t.mock.method(authOptions.callbacks, 'session', async () => ({ user }));
+  const read = () => handleOrganization('code', new Request('http://localhost:3000', {
+    method: 'POST', headers: { origin: 'http://localhost:3000', 'content-type': 'application/json' },
+    body: '{}'
+  }));
+  const joinCodeSeed = randomUUID();
+  const joinCode = deriveJoinCode(id, joinCodeSeed);
+  const row = { joinCodeSeed, joinCodeHash: hashJoinCode(joinCode) };
+  const lookup = t.mock.method(Organization, 'findOne', filter => {
+    assert.deepEqual(filter, { _id: id, status: 'active', 'settings.allowJoinRequests': true });
+    return { select: () => ({ lean: async () => row }) };
+  });
+  assert.equal((await read()).status, 403);
+  assert.equal(lookup.mock.callCount(), 0);
+  user.role = 'admin';
+  const result = await read();
+  assert.match(result.headers.get('cache-control'), /no-store/);
+  assert.deepEqual(await result.json(), { organizationId: id, joinCode });
+  assert.notEqual(deriveJoinCode(productId, joinCodeSeed), joinCode);
+  row.joinCodeSeed = randomUUID();
+  assert.equal((await read()).status, 409);
+  delete row.joinCodeSeed;
+  assert.equal((await read()).status, 409);
 });
 
 test('NextAuth refresh ignores client-provided selection, organization and role', async () => {

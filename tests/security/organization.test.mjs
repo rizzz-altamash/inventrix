@@ -22,6 +22,9 @@ test('organization validates defaults and hides the join hash', async () => {
   assert.equal(org.currency, 'INR');
   assert.equal(org.timezone, 'Asia/Kolkata');
   assert.equal(org.status, 'active');
+  org.joinCodeSeed = generateJoinCode();
+  assert.equal(org.toJSON().joinCodeSeed, undefined);
+  assert.equal(Organization.schema.path('joinCodeSeed').options.select, false);
   assert.equal(org.toJSON().joinCodeHash, undefined);
   assert.equal(Organization.schema.path('joinCodeHash').options.select, false);
 });

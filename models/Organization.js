@@ -15,6 +15,7 @@ const OrganizationSchema = new Schema({
     type: String, required: true, trim: true, lowercase: true,
     maxlength: 254, match: /^[^\s@]+@[^\s@]+\.[^\s@]+$/
   },
+  joinCodeSeed: { type: String, select: false },
   joinCodeHash: {
     type: String, required: true, unique: true, select: false, match: /^[a-f0-9]{64}$/
   },
@@ -27,7 +28,7 @@ const OrganizationSchema = new Schema({
   }
 }, {
   timestamps: true,
-  toJSON: { transform(_, data) { delete data.joinCodeHash; } }
+  toJSON: { transform(_, data) { delete data.joinCodeHash; delete data.joinCodeSeed; } }
 });
 
 export default mongoose.models.Organization || mongoose.model('Organization', OrganizationSchema);

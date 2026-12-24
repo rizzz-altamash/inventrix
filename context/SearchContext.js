@@ -1,6 +1,6 @@
 'use client';
 
-import { createContext, useContext, useState, useCallback } from 'react';
+import { createContext, useContext, useState, useCallback, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { toast } from 'react-hot-toast';
 
@@ -21,6 +21,13 @@ export const SearchProvider = ({ children }) => {
   const [showResults, setShowResults] = useState(false);
   const router = useRouter();
 
+  const timer = useRef(null);
+  const request = useRef(null);
+  useEffect(() => () => {
+    clearTimeout(timer.current);
+    request.current?.abort();
+  }, []);
+
   // Debounced search function
   const performSearch = useCallback(async (query) => {
     if (!query || query.trim().length < 2) {
@@ -29,11 +36,13 @@ export const SearchProvider = ({ children }) => {
       return;
     }
 
+    const controller = new AbortController();
+    request.current = controller;
     setIsSearching(true);
     setShowResults(true);
 
     try {
-      const response = await fetch(`/api/search?q=${encodeURIComponent(query.trim())}&limit=10`);
+      const response = await fetch(`/api/search?q=${encodeURIComponent(query.trim())}&limit=10`, { signal: controller.signal, cache: 'no-store' });
       
       if (response.ok) {
         const data = await response.json();
@@ -43,10 +52,10 @@ export const SearchProvider = ({ children }) => {
         setSearchResults([]);
       }
     } catch (error) {
-      console.error('Search error:', error);
+      if (controller.signal.aborted) return;
       setSearchResults([]);
     } finally {
-      setIsSearching(false);
+      if (!controller.signal.aborted) setIsSearching(false);
     }
   }, []);
 
@@ -55,11 +64,13 @@ export const SearchProvider = ({ children }) => {
     setSearchTerm(value);
     
     // Debounce search requests
-    const timeoutId = setTimeout(() => {
+    clearTimeout(timer.current);
+    request.current?.abort();
+    setIsSearching(false);
+    timer.current = setTimeout(() => {
       performSearch(value);
     }, 300);
 
-    return () => clearTimeout(timeoutId);
   }, [performSearch]);
 
   // Navigate to detailed search results
@@ -95,6 +106,9 @@ export const SearchProvider = ({ children }) => {
 
   // Clear search
   const clearSearch = () => {
+    clearTimeout(timer.current);
+    request.current?.abort();
+    setIsSearching(false);
     setSearchTerm('');
     setSearchResults([]);
     setShowResults(false);

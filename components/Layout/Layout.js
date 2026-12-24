@@ -18,6 +18,7 @@ import {
 } from '@heroicons/react/24/outline';
 import { Menu, Transition } from '@headlessui/react';
 import { useSearch } from '../../context/SearchContext';
+import OrganizationSwitcher from '../organizations/OrganizationSwitcher';
 import Sidebar from './Sidebar';
 import { formatDisplayCurrency, cn } from '../../lib/utils';
 import toast from 'react-hot-toast';
@@ -545,6 +546,7 @@ export default function Layout({ children }) {
                 </Menu>
               </div>
             </div>
+            <OrganizationSwitcher user={session?.user} />
           </header>
 
           {/* Page Content */}
@@ -560,7 +562,7 @@ export default function Layout({ children }) {
           </main>
         </div>
       </div>
-      <SyncManager />
+      {session?.user && !session.user.organizationAccount && <SyncManager />}
     </div>
   );
 }

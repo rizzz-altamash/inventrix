@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { useSession } from 'next-auth/react';
 import { useInventoryContext } from '../../context/InventoryContext';
 import { motion } from 'framer-motion';
 import { 
@@ -19,6 +20,7 @@ import { toast } from 'react-hot-toast';
 import { db } from '../../lib/db';
 
 const StockUpdateModal = ({ product, isOpen, onClose, onUpdate }) => {
+  const { data: session } = useSession();
   const [formData, setFormData] = useState({
     type: 'in',
     quantity: '',
@@ -56,6 +58,9 @@ const StockUpdateModal = ({ product, isOpen, onClose, onUpdate }) => {
           throw new Error(data.message || 'Failed to update stock');
         }
       } else {
+        if (!session?.user || session.user.organizationAccount) {
+          throw new Error('Connect to the internet to update organization stock.');
+        }
         // Offline: queue the update
         await db.syncQueue.add({
           type: 'inventory-movement',

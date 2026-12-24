@@ -1,10 +1,19 @@
 # Implementation status
 
-**2026-12-24 — Phase 0C.2C inventory API changes complete locally — Activation deferred**
+**2026-12-24 — Phase 0C.2D onboarding frontend complete locally — Activation deferred**
 
 The owner describes Vercel as a test deployment with approximately one or two test users and two or three products. Counts and Atlas tier were not checked remotely. Keep development free of paid services. No AI service, vector index, supplier migration or assistant UI exists yet.
 
-## Phase 0C.2C handover
+## Phase 0C.2D handover
+
+- Updated signup and signin. Added [shared controls](../components/auth/AuthLayout.jsx), verification and selection pages, [navigation helpers](../lib/authNavigation.js), [header switcher](../components/organizations/OrganizationSwitcher.jsx) and [dashboard code reveal](../components/organizations/JoiningCode.jsx). Both registrations verify the account email. Staff await approval.
+- Added the [admin code endpoint](../app/api/organizations/join-code/route.js). Updated Organization, provisioning, code derivation and organization API handling. Existing hash-only codes remain unchanged. Secret rotation needs a code reissue plan.
+- Updated root and app layouts, homepage, inventory and search providers, inventory hook, movement route, queue, inventory and backup screens and PWA config. Organization sessions use online inventory. Legacy local records remain in place. No new dependencies, environment edits, migration or deployment.
+- Added [navigation tests](../tests/security/onboardingNavigation.test.mjs) and extended registration, authorization, organization and inventory isolation tests. Local security suite passed 57/57 with zero skips. Targeted ESLint and diff whitespace checks passed. Local static React rendering with fixture sessions checked all four auth screens, header and admin/staff/legacy visibility. The PWA config imported successfully. Node module type warnings remain.
+- No browser interaction, production build, worker regeneration, live email, real MongoDB or remote verification. Keep onboarding disabled. Validate old worker upgrades, multi-tab behavior, indexes, transactions and offline isolation before rollout.
+- Next proposed milestone is 0C.2E, pending separate approval.
+
+## Historical Phase 0C.2C handover
 
 - Added [inventory scope](../lib/inventoryScope.js), [inventory isolation tests](../tests/security/inventoryIsolation.test.mjs) and [notification tests](../tests/security/notificationIsolation.test.mjs). Adapted the authorization regression fixtures. No dependencies added.
 - Updated the product, category and movement schemas, server authorization, stock alerts and nine inventory-related route files. The server assigns ownership and checks it on related records, queries, mutations, reporting and notification delivery. Legacy accounts share only records missing the ownership field.
@@ -63,7 +72,7 @@ Verification passed. An in-memory Python check resolved all 43 local Markdown li
 
 ## Before the next implementation
 
-1. Plan 0C.2D signup, verification, signin, membership status and organization selection against the existing API contracts. Obtain separate approval for implementation.
+1. Plan 0C.2E administrator reviews, membership controls, notifications and recovery for unavailable joining codes. Obtain separate approval for implementation.
 2. Test database-level isolation and indexes in 0C.2F. In 0C.3 isolate browser caches and offline queues. Keep real-data AI access blocked until authorization and isolation are verified.
 3. Resolve supplier cardinality, currency, stock history and contract semantics before enabling the corresponding tools. Review PDF licensing, provider privacy and storage before real uploads.
 4. During future scaffolding, account for the root ignore rule `.env*` when introducing placeholder templates. Do not edit live environment files.

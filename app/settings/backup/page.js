@@ -2,6 +2,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { useSession } from 'next-auth/react';
 import { db } from '../../../lib/db';
 import { toast } from 'react-hot-toast';
 import Layout from '../../../components/Layout/Layout';
@@ -9,6 +10,14 @@ import Button from '../../../components/ui/Button';
 import { ArrowDownTrayIcon, ClockIcon } from '@heroicons/react/24/outline';
 
 const BackupSettingsPage = () => {
+  const { data } = useSession();
+  if (!data?.user || data.user.organizationAccount) {
+    return <Layout>Offline backups are unavailable for organization accounts.</Layout>;
+  }
+  return <LegacyBackup />;
+};
+
+const LegacyBackup = () => {
   const [loading, setLoading] = useState(false);
   const [lastBackup, setLastBackup] = useState(null);
 

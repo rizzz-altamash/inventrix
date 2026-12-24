@@ -6,12 +6,13 @@ import bcrypt from 'bcryptjs';
 import User from '../../models/User.js';
 import Organization from '../../models/Organization.js';
 import Membership from '../../models/Membership.js';
-import { generateJoinCode, hashJoinCode } from '../../lib/organizationCode.js';
+import { deriveJoinCode, generateJoinCode, hashJoinCode } from '../../lib/organizationCode.js';
 import { handleRegistration } from '../../lib/registration.js';
 import { issueToken, tokenDigest } from '../../lib/emailVerification.js';
 
 // Node runs this file in a separate process. No environment file or external service is used.
 process.env.ORGANIZATION_ONBOARDING_ENABLED = 'true';
+process.env.NEXTAUTH_SECRET = 'isolated-test-secret';
 process.env.NEXTAUTH_URL = 'https://example.invalid';
 const email = 'owner@example.invalid';
 const password = 'fixture-only';
@@ -153,7 +154,11 @@ test('owner confirmation issues exactly one admin membership and a one-time join
   const result = await call('verify', { token, password });
   assert.equal(result.status, 200);
   assert.equal(result.headers.get('cache-control'), 'private, no-store');
-  assert.equal(hashJoinCode((await result.json()).joinCode), organizations[0].joinCodeHash);
+  const { joinCode } = await result.json();
+  const org = organizations[0];
+  assert.equal(hashJoinCode(joinCode), org.joinCodeHash);
+  assert.equal(joinCode, deriveJoinCode(org._id, org.joinCodeSeed));
+  assert.ok(!JSON.stringify(org).includes(joinCode));
   assert.equal(account.emailVerified, true);
   assert.equal(account.onboarding, undefined);
   assert.equal(members[0].role, 'admin');

@@ -3,6 +3,7 @@
 
 import { useState, useEffect } from 'react';
 import { useInventoryContext } from '../../context/InventoryContext';
+import JoiningCode from '@/components/organizations/JoiningCode';
 import { useAuth } from '../../hooks/useAuth';
 import { motion } from 'framer-motion';
 import { 
@@ -337,6 +338,7 @@ export default function Dashboard() {
   return (
     <Layout>
       <div className="space-y-4 lg:space-y-6">
+        <JoiningCode user={session?.user} />
         {/* Mobile Header */}
         <div className="flex flex-col space-y-3 lg:flex-row lg:items-center lg:justify-between lg:space-y-0">
           <div>

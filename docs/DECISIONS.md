@@ -30,20 +30,26 @@ Before adoption, verify current official releases, Windows and hosting compatibi
 
 Use shared collections with organization ownership on [Atlas M0](https://www.mongodb.com/pricing). Respect the owner's zero-cost constraint. No paid upgrades. [MongoDB's shared collection approach](https://www.mongodb.com/docs/atlas/build-multi-tenant-arch/) requires application-enforced isolation on every query. The free tier has finite storage and throughput shared across organizations.
 
-Use separate membership records, one selected organization per session and configurable INR and Asia/Kolkata defaults. The verified creator becomes the first administrator of a new organization. Staff use joining codes, email verification and admin approval. Dashboard and email notifications are planned. These onboarding flows remain pending. Preserve existing test records until the owner approves their disposition.
+Use separate membership records, one selected organization per session and configurable INR and Asia/Kolkata defaults. The verified creator becomes the first administrator of a new organization. Staff use joining codes, email verification and admin approval. Dashboard and email notifications are planned. The review workflow remains pending. Preserve existing test records until the owner approves their disposition.
 
 ## 0C.2B implementation decisions
 
 - Stage organization onboarding behind a server-only opt-in. Remove unrestricted public registration. Keep existing test sign-in working and deny new organization sessions access to legacy shared routes until each operation has a tenant boundary.
 - Require the original password and a single-use emailed token. Keep the token in the link fragment until the user confirms. A verification transaction provisions one organization administrator or one pending staff membership. This verifies the account email only. A separately supplied business contact email is unverified.
 - Use one expiring database selector per login. Organization switching cannot change another device's selection. Database-backed rate limits and the existing SMTP service avoid new providers.
-- Before rollout, confirm unique and TTL indexes, transaction support, mail delivery, scoped APIs and offline isolation. Add the confirmation UI in 0C.2D and notify reviewing administrators in 0C.2E.
+- Before rollout, confirm unique and TTL indexes, transaction support, mail delivery, scoped APIs and offline isolation. The confirmation UI was added in 0C.2D. Notify reviewing administrators in 0C.2E.
 
 ## 0C.2C implementation decisions
 
 - Keep the original test accounts in a shared legacy namespace limited to records where organizationId is absent. Reject missing organization selection for organization accounts. Explicit null ownership is excluded from both paths.
 - Assign ownership on the server, reject client ownership changes and validate category relationships against the same scope. Return 404 for out-of-scope resource IDs. Use membership roles and preferences for organization search and alert delivery.
 - Declare compound uniqueness for organization and SKU, and organization and category name. Category comparisons use English case-insensitive collation. Keep automatic index creation disabled for the three inventory models so a server start cannot apply these schema changes. Verify the old indexes, duplicate groups, replacement indexes and rollback plan before any separately approved database changes.
+
+## 0C.2D implementation decisions
+
+- Provide administrator-only joining code reveal on demand. For new organizations derive a 128-bit code from HMAC-SHA256 using NEXTAUTH_SECRET, a versioned purpose, organization ID and a random per-organization seed. Preserve hashed lookup. Exclude the seed and hash from normal queries and JSON. Check the derived code against the stored hash before returning it.
+- Existing hash-only codes and a changed server secret cannot reproduce a matching code. Preserve existing hashes. Plan explicit code rotation or reissue before changing the secret. No automatic backfill or rotation.
+- Keep organization inventory online-only and retain legacy offline data. Use the existing server-authorized selector and refresh the session after switching. Do not activate onboarding on shared deployments before review, database and browser isolation checks.
 
 ## Open decisions
 
