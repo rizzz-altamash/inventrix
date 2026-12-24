@@ -1,10 +1,18 @@
 # Implementation status
 
-**2026-12-24 - Phase 0C.3 offline isolation implemented locally - Activation deferred**
+**2026-12-24 - Phase 0C.3A complete locally. Phase 0 local foundation verified. Activation deferred.**
 
 The owner describes Vercel as a test deployment with approximately one or two test users and two or three products. Counts and Atlas tier were not checked remotely. Keep development free of paid services. No AI service, vector index, supplier migration or assistant UI exists yet.
 
-## Phase 0C.3 handover
+## Phase 0C.3A handover
+
+- Owner approved reliability verification. Updated the inventory hook, tab invalidation, storage warning, stock form reset and [browser regressions](../tests/browser/scenarios.mjs). No dependencies, project file deletions, live data, environment file changes or deployment.
+- Passed npm run test:offline with Chromium, npm run test:security (74/74), npm run test:db (14/14), full source ESLint and Git whitespace checks. Added injected IndexedDB quota failure, incorrect queue key, missing acknowledgement, invalidated session and lease recovery tests. The isolated production build generated 38 static pages with mocked fonts and eager adapter connection disabled in the copy. Existing build cache, browser data and Node module warnings remain.
+- Additional one-off integration rehearsal used a disposable Chrome profile, synthetic NextAuth token, two organizations, actual Next.js routes and a temporary MongoDB replica. A synthetic previous worker populated the apis cache. The first check ran before cleanup finished. Waiting for worker takeover and cache retirement passed. Offline stock went from 10 to 12, survived reload and appeared in another tab. Closing the tab holding the Web Lock allowed replay. Verified one POST, one history row, one receipt and stock 12. Switching organizations replaced the first tab's inventory. Offline Activities navigation and two-tab sign-out passed, followed by online sign-out completion.
+- Manual repeat on isolated fixtures only. Open two inventory tabs, disconnect both, add two units in one, reload and verify pending stock in both. Reconnect and verify one movement. Switch the organization, check the other tab, then sign out offline and reconnect.
+- Rollout checks remain for physical mobile devices, installed PWA versions, real eviction and full browser crashes, different human sign-ins on a shared device, live SMTP and Atlas. No guarantee of persistent storage or immediate offline revocation. Keep onboarding disabled. The integration rehearsal is separate from the checked-in browser suite.
+
+## Historical Phase 0C.3 handover
 
 - Continued with owner approval. Updated Dexie, workspace fetch, session handling, inventory and activities, sync controls, backups, the PWA build, offline key issuance and movement receipts. See [architecture](ARCHITECTURE.md) and [decisions](DECISIONS.md). No new packages, project file deletions, live environment edits, remote writes or deployment.
 - Passed npm run test:security (74/74), npm run test:db (14/14 including the parent on a disposable MongoDB replica set), npm run test:offline (headless Chrome with temporary storage), full source ESLint and diff whitespace checks. [Browser scenarios](../tests/browser/scenarios.mjs) cover live updates, two Dexie connections, identity changes, expired unlock, lost responses, conflict archival, encryption, daily export and preservation of the old queue. Use Node 24 and Chromium with INVENTRIX_BROWSER if auto-detection fails.
@@ -104,7 +112,7 @@ Verification passed. An in-memory Python check resolved all 43 local Markdown li
 
 ## Before the next implementation
 
-1. Propose a shared-device and installed-worker upgrade rehearsal using isolated fixtures. Obtain approval before the next phase.
+1. Obtain approval for Phase 1A FastAPI infrastructure with synthetic fixtures, typed validation, redacted errors and health checks.
 2. Obtain separate authorization for Atlas catalog review and any migration. Keep real-data AI access blocked until authorization and isolation are verified.
 3. Resolve supplier cardinality, currency, stock history and contract semantics before enabling the corresponding tools. Review PDF licensing, provider privacy and storage before real uploads.
 4. During future scaffolding, account for the root ignore rule `.env*` when introducing placeholder templates. Do not edit live environment files.

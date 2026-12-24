@@ -32,6 +32,7 @@ The objective is a deployed, reproducible demonstration of dynamic routing acros
 - **0C.2E completed locally, activation deferred** — Team requests, permission editing, suspension and reactivation, joining code regeneration and scoped notifications.
 - **0C.2F verified locally, remote migration deferred** — Verified database isolation, concurrent writes, registration, legacy records and index transition on a disposable replica set. See the [database guide](DATABASE_VERIFICATION.md). Obtain explicit approval before modifying any remote records or indexes.
 - **0C.3 implemented locally** - Scoped Dexie inventory, encrypted backups, offline movement replay, conflict review and service worker isolation. Validate worker upgrades, shared-device sign-out and switching on target browsers before activation.
+- **0C.3A verified locally** - Tested storage failures, lock recovery, worker replacement, stock replay through Next.js and MongoDB, organization switching and offline sign-out across Chromium tabs. See [status](IMPLEMENTATION_STATUS.md) for rollout limits. Phase 0 local evidence is complete. Next proposed work is 1A with synthetic fixtures.
 
 ## Dependencies and release criteria
 

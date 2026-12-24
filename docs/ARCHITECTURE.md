@@ -171,3 +171,9 @@ Separate development and production credentials. Limit connection pools, request
 - A queue transaction validates stock including pending edits. A live query redraws inventory and activity. On connection, manual refresh or pending retry, Web Locks or a short IndexedDB lease serialize replay. Each UUID is acknowledged before removal. A permanent validation failure blocks later entries until reviewed and archived. Temporary failures leave the queue intact.
 - The [movement endpoint](../app/api/inventory/movement/route.js) stores a scoped receipt in movementreceipts with the stock and history transaction. Replays check the payload digest. Absolute adjustments require the stock observed when queued. This requires MongoDB transaction support.
 - Successful refreshes replace the current snapshot and renew the daily snapshot after 24 hours. Coverage is limited to 1,000 active products and 1,000 recent movements. Authorized JSON downloads are plaintext. Current exports list pending and archived edits separately. Browser eviction or clearing site data can destroy unsynced records.
+
+## 0C.3A shared-device checks
+
+When tab storage is available, the inventory hook captures the current workspace generation when unlocking Dexie. It checks the shared generation, pending sign-out and expiry before submitting edits, replay requests, archiving and returning exports. Storage events also invalidate other tabs. Server authorization remains mandatory. Without browser storage, offline reload is unavailable.
+
+An initial IndexedDB open or decryption failure leaves records in place. The sync panel advises checking device storage and permissions. Do not clear site data as a recovery step. An unreadable queue requires investigation with the original workspace and keys.

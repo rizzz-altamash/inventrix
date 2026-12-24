@@ -6,7 +6,7 @@ import { CloudIcon, CloudArrowUpIcon, ExclamationCircleIcon, NoSymbolIcon } from
 import toast from 'react-hot-toast';
 
 export default function SyncManager() {
-  const { pending = 0, syncing, offline, syncedAt, issue, failed, refetch, archive, tabOnly } = useInventoryContext();
+  const { pending = 0, syncing, offline, syncedAt, issue, failed, refetch, archive, tabOnly, storageError } = useInventoryContext();
   const [show, setShow] = useState(false);
   const Icon = issue || failed ? ExclamationCircleIcon : offline ? NoSymbolIcon : pending || syncing ? CloudArrowUpIcon : CloudIcon;
   const status = issue ? 'Review required' : failed ? 'Unavailable' : offline ? 'Offline' :
@@ -26,6 +26,7 @@ export default function SyncManager() {
           <h2 className="font-semibold">Inventory sync</h2>
           <p>Last refresh: {syncedAt ? new Date(syncedAt).toLocaleString() : 'Not yet available'}</p>
           {pending > 0 && <p>Local changes are estimates until confirmed. Return to this account and organization to sync.</p>}
+          {storageError && <p role="alert">Cannot open or decrypt local inventory. Check device storage and browser permissions. Keep site data intact to protect unsent edits.</p>}
           {tabOnly && <p>Tab storage unavailable. Keep this page open while offline.</p>}
           {issue && <div className="space-y-2 break-words rounded-xl bg-rose-50 p-3 text-rose-900">
             <p className="font-semibold">{issue.product} / {issue.body.type} / {issue.body.quantity}</p>

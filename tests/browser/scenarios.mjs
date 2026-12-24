@@ -7,11 +7,12 @@ const key = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Ar
 const keys = { cache: key(), queue: key() };
 const user = { id: 'user', organizationAccount: true, organizationId: 'A', role: 'admin', name: 'Admin' };
 const session = { user, expires: new Date(Date.now() + 60000).toISOString() };
-rememberTab(session, keys);
+const active = rememberTab(session, keys);
+check(active(), 'initial workspace active');
 check(readTab(user).keys.cache === keys.cache, 'same-tab unlock');
 check(!readTab({ ...user, role: 'staff' }), 'role mismatch');
 invalidateTabs();
-check(!readTab(), 'logout lock');
+check(!active() && !readTab(), 'running tab loses access on logout');
 rememberTab({ user, expires: new Date(0).toISOString() }, keys);
 check(!readTab(), 'expired unlock');
 
@@ -33,6 +34,7 @@ const request = async (url, options) => {
       stock += body.type === 'in' ? body.quantity : -body.quantity;
       deliveries.set(id, { operationId: id, newStock: stock });
     }
+    if (mode === 'missing') return Response.json({ newStock: stock });
     if (mode === 'lost') throw new TypeError('response lost');
     return Response.json(deliveries.get(id));
   }
@@ -81,7 +83,7 @@ await raw.open();
 check((await raw.table('queue').toArray()).every(r => r.ciphertext && !r.body), 'queue encryption');
 check((await raw.table('snapshots').toArray()).every(r => r.ciphertext && !r.products), 'snapshot encryption');
 raw.close();
-for (mode of ['offline', 'denied', 'lost']) {
+for (mode of ['offline', 'denied', 'lost', 'missing']) {
   await a.sync(request, signal).then(() => { throw new Error('sync should stop'); }, () => {});
   check((await a.read()).pending === 2, 'preserve pending on ' + mode);
 }
@@ -98,6 +100,41 @@ check(issue.body.expectedStock === 6 && issue.issue, 'adjustment review');
 await a.archive(issue.id);
 check((await a.exportData()).archived.length === 1 && (await a.read()).pending === 0, 'recoverable rejection');
 check(await legacy.syncQueue.count() === 1, 'legacy queue retained');
+// Fail at the actual IndexedDB insertion boundary. A failed save must never
+// change the optimistic stock or remove the preceding committed edit.
+mode = 'online';
+await a.enqueue(body);
+const add = IDBObjectStore.prototype.add;
+IDBObjectStore.prototype.add = function (...args) {
+  if (this.name === 'queue') throw new DOMException('Full', 'QuotaExceededError');
+  return add.apply(this, args);
+};
+try {
+  await a.enqueue(body).then(() => check(false, 'quota failure expected'), error =>
+    check(error.name === 'QuotaExceededError', 'quota error reported'));
+} finally { IDBObjectStore.prototype.add = add; }
+check((await a.read()).pending === 1 && (await a.read()).products[0].currentStock === 4, 'atomic save');
+
+const wrong = await openInventory(user, { ...keys, queue: key() });
+await wrong.sync(request, signal).then(() => check(false, 'wrong key accepted'), error =>
+  check(error.name === 'OperationError', 'unreadable edit blocks replay'));
+wrong.close();
+check((await a.read()).pending === 1, 'unreadable edit retained');
+
+// Simulate a closed tab leaving its lease behind on a browser without Web Locks.
+Object.defineProperty(navigator, 'locks', { configurable: true, value: undefined });
+await raw.open();
+try {
+  await raw.table('meta').put({ id: 'sync', until: Date.now() + 60000, token: 'old' });
+  await a.sync(request, signal);
+  check((await a.read()).pending === 1, 'live lease respected');
+  await raw.table('meta').update('sync', { until: 0 });
+  await Promise.all([tab.sync(request, signal), a.sync(request, signal)]);
+  check((await a.read()).pending === 0 && stock === 4, 'expired lease recovered once');
+} finally {
+  raw.close();
+  delete navigator.locks;
+}
 tab.close();
 a.close();
 legacy.close();

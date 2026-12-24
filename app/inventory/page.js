@@ -518,7 +518,7 @@ export default function InventoryPage() {
         </div>
 
         {/* Stock Update Modal */}
-        {selectedProduct && (
+        {isModalOpen && selectedProduct && (
           <StockUpdateModal
             product={selectedProduct}
             isOpen={isModalOpen}

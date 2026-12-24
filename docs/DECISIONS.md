@@ -88,3 +88,9 @@ When resolving a question, record the owner-approved choice, date, rationale, af
 - Leave the old shared inventoryDB and dailyBackup untouched. No reliable ownership mapping exists. Review old devices and reconcile outstanding records before rollout. Avoid clearing browser storage.
 - Persist every stock change before sending it. Retry only within the same authorized workspace. Do not discard failed submissions or automatically overwrite a changed absolute count. Retain receipts for delayed retries. Monitor collection growth and define a retention policy before purging any receipts.
 - Permit same-tab offline reload within session lifetime. Require online authentication to obtain new keys. Protect offlinekeys with the same controls as authentication data. A compromised origin, an unlocked browser or plaintext exports remain risks.
+
+## 0C.3A verification decisions
+
+- Keep offline saves transactional. A quota failure must preserve earlier edits and their projected stock. An acknowledgement missing its operation ID cannot release a queued edit.
+- Check worker activation and old cache removal separately. The browser can switch controllers while activation cleanup is still running.
+- Continue using synthetic data for Phase 1A. Keep physical device coverage, real worker upgrade rehearsal, provider credentials, production activation and remote index changes separate from local FastAPI scaffolding.

@@ -27,6 +27,12 @@ export default function useInventory() {
     const patch = values => {
       if (!signal.aborted) setState(old => ({ ...old, ...values }));
     };
+    let active = () => true;
+    const assertActive = () => {
+      if (signal.aborted || !active() || Date.parse(latest.current.expires) <= Date.now()) {
+        throw new Error('Workspace changed or expired. Reopen inventory.');
+      }
+    };
     const offline = () => patch({ offline: true, loading: false, failed: !last?.syncedAt });
     function deny(status) {
       forgetTab();
@@ -43,7 +49,10 @@ export default function useInventory() {
       running = true;
       patch({ syncing: true });
       try {
-        await store.sync(request, AbortSignal.any([signal, AbortSignal.timeout(45000)]));
+        await store.sync((...args) => {
+          assertActive();
+          return request(...args);
+        }, AbortSignal.any([signal, AbortSignal.timeout(45000)]));
         patch({ offline: false, failed: false });
       } catch (error) {
         if (signal.aborted) return;
@@ -68,16 +77,25 @@ export default function useInventory() {
       }
       if (signal.aborted) return;
       let tabOnly = false;
-      try { rememberTab(session, keys); } catch { tabOnly = true; }
-      store = await openInventory(user, keys);
+      try { active = rememberTab(session, keys); } catch { tabOnly = true; }
+      try {
+        store = await openInventory(user, keys);
+      } catch {
+        return patch({ failed: true, loading: false, storageError: true });
+      }
       if (signal.aborted) return store.close();
       const receive = value => {
         last = value;
         patch({ ...value, loading: !value.syncedAt && navigator.onLine && !session.offline,
           failed: !value.syncedAt && (!navigator.onLine || session.offline) });
       };
-      receive(await store.read());
+      try { receive(await store.read()); }
+      catch {
+        // Never discard unreadable pending edits or silently reset the database.
+        return patch({ failed: true, loading: false, storageError: true });
+      }
       if (signal.aborted) return;
+      patch({ storageError: false });
       subscription = liveQuery(store.read).subscribe({
         next: receive, error: () => patch({ failed: true, loading: false })
       });
@@ -85,12 +103,17 @@ export default function useInventory() {
       patch({
         tabOnly, offline: !navigator.onLine || Boolean(session.offline),
         saveMovement: async body => {
-          if (signal.aborted || Date.parse(latest.current.expires) <= Date.now()) throw new Error('Session expired.');
+          assertActive();
           await store.enqueue(body);
           void sync();
         },
-        archive: async id => { await store.archive(id); void sync(); },
-        exportData: store.exportData
+        archive: async id => { assertActive(); await store.archive(id); void sync(); },
+        exportData: async daily => {
+          assertActive();
+          const snapshot = await store.exportData(daily);
+          assertActive();
+          return snapshot;
+        }
       });
       window.addEventListener('online', sync);
       window.addEventListener('offline', offline);
