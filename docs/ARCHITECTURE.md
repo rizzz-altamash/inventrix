@@ -1,0 +1,82 @@
+# Inventrix architecture
+
+This document separates the local application observed at `4d0348b` from the planned assistant. See [implementation status](IMPLEMENTATION_STATUS.md) for delivery evidence and [decisions](DECISIONS.md) for unresolved business rules.
+
+## Existing application
+
+The repository root contains a JavaScript Next.js App Router application. [Package declarations](../package.json) and the [lockfile](../package-lock.json) identify the installed stack. The [root layout](../app/layout.js) installs session, search and inventory providers. Route handlers under [app/api](../app/api) implement business operations.
+
+| Area | Observed behavior |
+| --- | --- |
+| Identity | [NextAuth](../app/api/auth/%5B...nextauth%5D/route.js) uses credentials, bcryptjs, a MongoDB adapter and 24-hour JWT sessions. Login checks active status and lockout. Roles are admin and staff. |
+| Persistence | [Mongoose connection](../lib/mongodb.js) caches a connection and pending promise. Authentication also initializes a MongoDB client. |
+| Inventory | [Movement POST](../app/api/inventory/movement/route.js) reads stock, computes the change, saves the movement, updates the product and calls [stock alerts](../lib/stockAlerter.js). Alerts use a [Nodemailer endpoint](../app/api/alerts/route.js). |
+| Reporting | [Dashboard](../app/api/dashboard/route.js) counts active products with current stock at or below the minimum. [Reports](../app/api/reports/route.js) and alerts include other statuses. Dashboard valuation uses selling price. |
+| Offline | [Inventory hook](../hooks/useInventory.js) fetches up to 1,000 active products and 1,000 movements into [Dexie](../lib/db.js). [Inventory UI](../app/inventory/page.js) queues offline movements. [SyncManager](../components/SyncManager.js) polls every ten seconds while online. [PWA configuration](../next.config.mjs) generates a service worker. |
+
+### Data relationships
+
+| Model | Relationships and interpretation |
+| --- | --- |
+| [Product](../models/Product.js) | Unique SKU, category reference, stock thresholds, selling and cost prices, location, status, creator and updater. Supplier name and contacts are embedded and optional. |
+| [Category](../models/Category.js) | Unique name and optional parent category reference. |
+| [InventoryMovement](../models/InventoryMovement.js) | Product and user references, optional approver, movement type, reason, quantity, previous and new stock, timestamp and optional cost. |
+| [User](../models/User.js) | Role, permissions, active status, preferences and sensitive authentication fields. Exclude this collection from assistant inventory access. |
+
+No tenant key, canonical supplier reference or document registry was found in these schemas. Collection names, live indexes, record quality and deployed configuration require separate verification.
+
+### Risks to resolve before relying on real data
+
+- The JWT update callback spreads session updates into the token. Rebuild authoritative identity and permissions from trusted server data. [Registration](../app/api/auth/register/route.js) grants broad permissions and returns fields beyond a minimal public projection.
+- Reports and email handlers lack visible session checks. Protect report access and restrict email delivery to controlled server operations. Several read handlers check only the session. Review projections, search patterns, pagination and access policy.
+- Local queues lack visible user partitioning. The [tracked service worker](../public/sw.js) caches many API GET responses. Verify account switching, logout, replay ownership and cache exclusions. The [layout](../components/Layout/Layout.js) logs session data.
+- Movement and product writes are separate. Concurrent updates, direct product edits and [product deletion](../app/api/products/%5Bid%5D/route.js) can compromise historical reconstruction. Outbound stock increments sales regardless of reason. Transfers lack a matching destination update in this handler. Confirm zero adjustments and transfer semantics before enabling affected tools.
+- Product currency is implicit, movement cost defaults to USD and the [report UI](../app/reports/ReportsClient.jsx) displays INR. Confirm currency and valuation basis before presenting monetary totals.
+
+These findings come from source inspection. No production behavior or exploitability was tested.
+
+## Proposed assistant
+
+The root application stays independently deployable on Vercel. A future `ai-backend/` FastAPI service targets Render. The assistant can be disabled without interrupting inventory CRUD.
+
+```text
+Browser -> Next.js /api/ai/chat -> authenticated HTTPS -> FastAPI /v1/chat
+                                                            |
+                                                  Policy and LangGraph
+                                                     /            \
+                                      MongoDB read tools       Qdrant search
+                                                     \            /
+                                               Authorized evidence
+                                                        |
+                                         Format or generate with Gemini
+                                                        |
+                                           Validate and return via Next.js
+```
+
+### Request and trust boundaries
+
+1. Next.js checks the authenticated session, reloads active membership and permissions, validates input and enforces rate limits. Ignore browser-supplied identity claims.
+2. Send a short-lived signed assertion with subject, authorized scope, issuer, audience and expiry over HTTPS. Keep signing material server-side and separate from NextAuth. FastAPI verifies the assertion and rejects invalid or missing scope before any tool or retrieval call.
+3. LangGraph tracks request ID, validated intent, allowed scope, evidence, tool results, attempts and remaining budget. Conditional edges select structured, semantic, hybrid, application help, clarification or refusal. Help uses approved application guidance. Clarification and refusal need no protected retrieval.
+4. Fixed MongoDB tools use validated arguments, scoped filters, projections, bounded pagination and timeouts. Use a pooled PyMongo asynchronous client. Initial tools cover product details, stock, low and zero stock, valuation, movements, supplier details and category statistics as their data rules are confirmed.
+5. Qdrant performs dense cosine search with authorization, supplier, active version and applicability filters before ranking. Calibrate top-k and thresholds against labeled evidence. Keep document text and tool fields separate from executable instructions.
+6. Render deterministic inventory answers directly where possible. For generated explanations, supply only approved evidence. Validate response structure, claims, numbers, units, citations and sensitive fields. Bound retries and return a safe explanation when verification fails.
+7. Return status, answer, authorized product cards, citations, warnings and server retrieval time. Keep chat online-only, indicate pending sync, sanitize Markdown and exclude protected responses from caches. Recheck access when opening a citation.
+
+### Document lifecycle
+
+Next.js authorizes uploads and owns registry changes. Keep original PDFs private. For larger files, use scoped, expiring upload grants. Validate file type, size and page limits before resource-bounded extraction. Reject unsupported or unreadable content with a clear status.
+
+Use a workspace-scoped content fingerprint for duplicate detection. Preserve page numbers, clauses, exceptions, numerical values and table headers. Chunk with overlap, embed and index using separate ingestion credentials. Track document ID, version, supplier ID, applicable products, effective dates, access scope, page span, section, chunk ID and embedding configuration.
+
+Publish a version only after verifying its index. Exclude superseded or deleted versions immediately from retrieval. Track removal of vectors, registry entries and original objects with retryable cleanup. Retain a rollback option for index migrations subject to deletion and retention policy.
+
+### Hybrid example
+
+For “Which low-stock products have suppliers whose delivery time exceeds seven days?”, fetch authorized low-stock rows first. Group by verified supplier ID and retrieve applicable agreements for each group. Validate time units, ranges, exceptions and effective versions. Join by ID and product scope, then compare the supported lead time with seven in code.
+
+A 5–10 day range does not establish a guaranteed minimum above seven. Missing IDs, overlapping terms or incomplete retrieval coverage require an explicit unknown or partial result. Name similarity alone cannot establish supplier identity. Cite the governing page for each accepted row and include the stock retrieval time.
+
+### Operations
+
+Separate development and production credentials. Limit connection pools, request deadlines, tool calls, retries and spend. Log request IDs, route, timings, usage and outcome without raw agreements or credentials. Monitor health, dependency readiness and error rates. Rehearse disabling the assistant and restoring a compatible service and index before any authorized release.

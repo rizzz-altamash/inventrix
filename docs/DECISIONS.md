@@ -1,0 +1,34 @@
+# Architecture decisions
+
+The owner approved the architectural direction and Phase 0B documentation on 2026-12-24. Implementation, purchases, migrations and deployments remain separately authorized. See [architecture](ARCHITECTURE.md) and [status](IMPLEMENTATION_STATUS.md).
+
+## Accepted direction
+
+| ID | Decision | Rationale and consequence |
+| --- | --- | --- |
+| D01 | Keep Next.js at the root and add a separately deployable Python service later. | Existing routes and offline workflows stay intact. A second runtime requires service authentication, deadlines and independent monitoring. |
+| D02 | Use Next.js as the authenticated gateway. | Existing identity stays in one application. FastAPI must independently verify short-lived service assertions and enforce allowed actions. |
+| D03 | Give the assistant dedicated read-only inventory access. | Fixed PyMongo tools provide predictable projections and calculations. Keep user records and ingestion writes outside this account. |
+| D04 | Use Qdrant for document evidence and MongoDB for current inventory. | Live quantities remain queryable at request time. Hybrid answers require stable supplier IDs and applicable document versions. |
+| D05 | Use bounded LangGraph routing with layered checks. | Explicit state and conditional edges make multi-step behavior testable. Simple answers can use direct formatting. |
+| D06 | Develop with synthetic records and an online-only assistant. | Pending offline operations may change stock after synchronization. Show the server timestamp and sync warning. |
+| D07 | Measure before adding advanced retrieval features. | A frozen baseline makes changes in quality, latency and cost attributable to specific changes. |
+
+## Proposed implementation choices
+
+FastAPI, Pydantic, Uvicorn, PyMongo Async, the Google Gen AI SDK, Qdrant Client, LangGraph, selective LangChain components and Pytest are candidates. Evaluate `gemini-3.1-flash-lite` and `gemini-embedding-2` before locking models. Vercel and Render are hosting targets. No Python dependency set has been resolved.
+
+Before adoption, verify current official releases, Windows and hosting compatibility, model lifecycle, data handling and pricing. Record the selected configuration and validation results. Recheck [Gemini models](https://ai.google.dev/gemini-api/docs/models), [pricing](https://ai.google.dev/gemini-api/docs/pricing), [PyMongo Async](https://www.mongodb.com/docs/languages/python/pymongo-driver/current/reference/migration/), [Qdrant search](https://qdrant.tech/documentation/concepts/search/) and [PyMuPDF licensing](https://pypi.org/project/PyMuPDF/).
+
+## Open decisions
+
+| ID | Question | Needed before |
+| --- | --- | --- |
+| O01 | Is inventory shared by one organization or isolated across businesses? Who may create accounts and grant membership? | Access policy and real-data integration |
+| O02 | May a product have multiple suppliers? How are supplier identities, aliases, overrides and current agreements confirmed? | Permanent supplier schema and migration |
+| O03 | Which currency, rounding, selling or cost basis, product statuses and movement reasons govern reporting? | Financial, sales and historical tools |
+| O04 | Which roles may see costs, supplier contacts, contracts, document uploads and conversation history? | Protected tool and document access |
+| O05 | What do delivery ranges, calendars and conflicting terms mean for the business? | Hybrid answer acceptance |
+| O06 | Which PDF license, private storage, retention policy, model data terms and spend limits are acceptable? | Provider adoption and confidential uploads |
+
+When resolving a question, record the owner-approved choice, date, rationale, affected milestones and verification evidence. Preserve previous decisions when superseding them.

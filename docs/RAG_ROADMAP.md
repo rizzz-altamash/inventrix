@@ -1,0 +1,33 @@
+# Agentic RAG roadmap
+
+The objective is a deployed, reproducible demonstration of dynamic routing across Qdrant and MongoDB, with measured improvements from guardrails. [Implementation status](IMPLEMENTATION_STATUS.md) records progress. Each implementation milestone requires scope approval and a review before the next one.
+
+## Milestones and acceptance evidence
+
+| Phase | Deliverable | Evidence required to close |
+| --- | --- | --- |
+| 0A | Read-only audit | Local architecture, environment, risks and missing relationships documented. |
+| 0B | Persistent context | Six approved Markdown files, working local links, scope review and no application changes. |
+| 0C | Security and access foundation | Agree on tenancy and onboarding. Test identity refresh, permission denial, report access, internal email delivery with mocks, account switching and queue ownership. Record remaining blocks to real data. |
+| 1A | FastAPI infrastructure | Isolated environment, verified dependency lock, placeholder configuration, typed validation, redacted logging, error handling and health checks tested without cloud credentials. |
+| 1B | Service authentication | Next.js gateway and FastAPI verification pass authorized, expired, wrong-audience, tampered and inactive-user tests. Rejections trigger no business reads. |
+| 1C | Read-only tools | Isolated inventory fixtures exercise allowlisted tools, field visibility, limits, timeouts, stock boundaries and approved valuation rules. Verify denied operations. |
+| 1D | Supplier identity | Synthetic mappings cover aliases, ambiguous names, missing links, applicable products and contract versions. Review migration plan separately. |
+| 1E | Document ingestion | Synthetic agreements and catalogs retain page evidence, clauses and tables. Test invalid files, duplicates, indexing failures, deletion and re-indexing. |
+| 1F | Semantic retrieval | Record dense cosine retrieval baseline, filtered access, relevance thresholds, page citations and insufficient evidence behavior. |
+| 1G | LangGraph orchestration | Exercise all six routes, tool selection, multi-step joins, bounded recovery, conflicting terms and partial coverage. Capture redacted execution traces. |
+| 1H | Guardrail evaluation | Compare baseline and guarded runs on fixed cases. Verify input, retrieval, generation and output controls, including indirect instructions and unsupported numbers. |
+| 1I | Modular assistant UI | Test authenticated chat, session history, safe Markdown, loading, suggestions, source access, product cards, offline warnings and service failures. |
+| 1J | Evaluation and tuning | Publish reproducible baseline and held-out results, errors, latency, tokens and cost using the [evaluation protocol](EVALUATION.md). |
+| 1K | Release preparation and authorized deployment | Verify environment separation, feature flag, limits, monitoring, smoke checks and rollback. Record deployment only after explicit permission and successful verification. |
+
+## Dependencies and release criteria
+
+- Use synthetic fixtures until identity, tenancy, document access, provider privacy and least-privilege database access have been verified. Production migration requires its own authorization.
+- Add tests and guardrails with each capability. Preserve a baseline before tuning. Keep authorization enforced in every evaluation configuration.
+- Demonstrate a stock lookup, a cited agreement answer, a cross-source delivery query, an ambiguous request, a denied request and unavailable evidence. Verify ordinary inventory workflows with the assistant disabled.
+- Retain a reviewable record of the routing decision, permitted operations, evidence and validation outcome. Exclude confidential content and model-private reasoning.
+
+## Phase 2 backlog
+
+Consider sparse retrieval, reranking, query decomposition, corrective retrieval, memory, caching, multi-agent workflows and proactive recommendations only after Phase 1 evaluation. Tie each proposal to a measured failure, expected benefit, cost and regression check.
