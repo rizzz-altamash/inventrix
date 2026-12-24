@@ -1,8 +1,17 @@
 # Implementation status
 
-**2026-12-24 - Phase 0C.3A complete locally. Phase 0 local foundation verified. Activation deferred.**
+**2026-12-25 - Phase 1A verified locally. Service authentication and activation pending.**
 
-The owner describes Vercel as a test deployment with approximately one or two test users and two or three products. Counts and Atlas tier were not checked remotely. Keep development free of paid services. No AI service, vector index, supplier migration or assistant UI exists yet.
+The owner describes Vercel as a test deployment with approximately one or two test users and two or three products. Counts and Atlas tier were not checked remotely. Keep development free of paid services. The AI service has probes only. No agent, vector index, supplier migration or assistant UI exists yet.
+
+## 2026-12-25 - Phase 1A handover
+
+- Windows test portability follow-up. The owner's interactive run reported 13 passes, one setup error accessing the shared pytest temporary directory and two cache warnings. The configuration test now uses a unique temporary directory and restores the working directory before cleanup. Project pytest runs disable persistent caching, including last-failure history. Activated Git Bash passed 14/14 locally and 14/14 with unusable pytest temp and cache paths and warnings treated as errors. The offline lock check passed. The owner's original terminal has not been retested.
+
+- Owner approved isolated FastAPI infrastructure. Added [service and Windows instructions](../ai-backend/README.md), tests, placeholder settings, Python project and lockfile. Updated Git exclusions and project documentation. Existing application code, npm manifests and real environment files are unchanged.
+- Used local uv 0.14.0 and managed CPython 3.14.11 win-amd64. The existing MSYS2 interpreter was incompatible with uv. The downloaded uv wheel matched the PyPI SHA-256 digest. No system interpreter replacement. See [direct pins](../ai-backend/pyproject.toml) and [lock](../ai-backend/uv.lock).
+- Offline lock check, locked sync and package compatibility check passed. Pytest passed 14/14. Tests use HTTPX ASGITransport and explicit application lifespan because Starlette warned about the HTTPX TestClient integration. A fresh offline runtime-only sync installed 16 packages. A one-off local Uvicorn run passed five HTTP checks covering probes, missing route, schema and docs, including request IDs, cache headers and synthetic log redaction. Repeat using the service README.
+- No Next.js regression run, external database, provider, remote service configuration, cloud deployment or AI benchmark. The endpoints are unauthenticated and intended for loopback. Readiness currently covers application lifespan only.
 
 ## 2026-12-25 - Access screen
 
@@ -121,9 +130,9 @@ Verification passed. An in-memory Python check resolved all 43 local Markdown li
 
 ## Before the next implementation
 
-1. Obtain approval for Phase 1A FastAPI infrastructure with synthetic fixtures, typed validation, redacted errors and health checks.
+1. Obtain approval for Phase 1B gateway and service authentication with synthetic identities, scope checks, revocation and denial tests before business reads.
 2. Obtain separate authorization for Atlas catalog review and any migration. Keep real-data AI access blocked until authorization and isolation are verified.
 3. Resolve supplier cardinality, currency, stock history and contract semantics before enabling the corresponding tools. Review PDF licensing, provider privacy and storage before real uploads.
-4. During future scaffolding, account for the root ignore rule `.env*` when introducing placeholder templates. Do not edit live environment files.
+4. Keep the placeholder exception limited to the service example. Do not edit live environment files.
 
 For future updates, record phase, approval, changes, commands, actual results, limitations, open decisions and next step. Keep proposed work distinct from shipped behavior.

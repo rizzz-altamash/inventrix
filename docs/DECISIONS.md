@@ -14,9 +14,13 @@ The owner approved the architectural direction and Phase 0B documentation on 202
 | D06 | Develop with synthetic records and an online-only assistant. | Pending offline operations may change stock after synchronization. Show the server timestamp and sync warning. |
 | D07 | Measure before adding advanced retrieval features. | A frozen baseline makes changes in quality, latency and cost attributable to specific changes. |
 
+## Phase 1A implementation decisions
+
+Use uv 0.14.0 with standard CPython 3.14.11 x64 and a project-local environment. Keep the existing MSYS2 interpreter untouched. Track the [dependency lock](../ai-backend/uv.lock) and keep testing packages in the development group. Read only service-prefixed process settings. Use unversioned probes and reserve /v1 for future business operations. Generate request IDs locally and log route templates with safe error codes in responses.
+
 ## Proposed implementation choices
 
-FastAPI, Pydantic, Uvicorn, PyMongo Async, the Google Gen AI SDK, Qdrant Client, LangGraph, selective LangChain components and Pytest are candidates. Evaluate `gemini-3.1-flash-lite` and `gemini-embedding-2` before locking models. Vercel and Render are hosting targets. No Python dependency set has been resolved.
+PyMongo Async, the Google Gen AI SDK, Qdrant Client, LangGraph and selective LangChain components remain candidates. Evaluate `gemini-3.1-flash-lite` and `gemini-embedding-2` before locking models. Vercel and Render are hosting targets.
 
 Before adoption, verify current official releases, Windows and hosting compatibility, model lifecycle, data handling and pricing. Record the selected configuration and validation results. Recheck [Gemini models](https://ai.google.dev/gemini-api/docs/models), [pricing](https://ai.google.dev/gemini-api/docs/pricing), [PyMongo Async](https://www.mongodb.com/docs/languages/python/pymongo-driver/current/reference/migration/), [Qdrant search](https://qdrant.tech/documentation/concepts/search/) and [PyMuPDF licensing](https://pypi.org/project/PyMuPDF/).
 

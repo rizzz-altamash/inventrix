@@ -32,6 +32,14 @@ yarn-error.log*
 
 # env files (can opt-in for committing if needed)
 .env*
+!/ai-backend/.env.example
+
+# Python AI service
+/ai-backend/.tools/
+/ai-backend/.venv/
+/ai-backend/**/__pycache__/
+/ai-backend/.pytest_cache/
+/ai-backend/.coverage
 
 # vercel
 .vercel

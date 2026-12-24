@@ -117,9 +117,13 @@ After verification commits, or after a signed-in user joins another organization
 
 Compound indexes are declared with automatic indexing disabled for inventory models. The [database suite](../tests/database/tenancy.test.mjs) verified scoped uniqueness, real aggregation and population, membership lifecycle, concurrent sales and transaction rollback on a disposable MongoDB 8.0.16 replica set. The launcher uses a new temporary data directory and checks the local process and replica set identity. The [index review helper](../scripts/inventory-index-review.mjs) accepts an authorized database handle and performs only metadata reads, counts and duplicate scans. Atlas index enforcement must be verified separately using the [transition guide](DATABASE_VERIFICATION.md). Signup remains disabled by default. See 0C.3 below for browser storage changes.
 
+## Phase 1A local service
+
+The [FastAPI application](../ai-backend/app/main.py) runs independently on loopback port 8000. GET /health reports liveness and GET /ready reflects lifespan initialization. Development documentation is optional. Requests receive generated identifiers, no-store responses and sanitized structured request logs. See [setup and checks](../ai-backend/README.md). The service does not receive browser traffic from Next.js or access inventory. The following assistant flow remains proposed.
+
 ## Proposed assistant
 
-The root application stays independently deployable on Vercel. A future `ai-backend/` FastAPI service targets Render. The assistant can be disabled without interrupting inventory CRUD.
+The root application stays independently deployable on Vercel. Render is a candidate for hosting the Python service. The assistant must be independently disableable without interrupting inventory CRUD.
 
 ```text
 Browser -> Next.js /api/ai/chat -> authenticated HTTPS -> FastAPI /v1/chat
