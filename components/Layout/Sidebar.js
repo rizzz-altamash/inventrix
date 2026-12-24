@@ -55,6 +55,13 @@ const navigation = [
     description: 'Product Categories'
   },
   { 
+    name: 'Team',
+    href: '/team',
+    icon: UsersIcon,
+    permission: 'organization_admin',
+    description: 'Requests and staff access'
+  },
+  {
     name: 'Reports', 
     href: '/reports', 
     icon: ChartBarIcon, 
@@ -74,6 +81,9 @@ export default function Sidebar({ session, collapsed, onToggleCollapse }) {
   const pathname = usePathname();
 
   const hasPermission = (permission) => {
+    if (permission === 'organization_admin') {
+      return session?.user?.organizationAccount && session.user.role === 'admin';
+    }
     return session?.user?.role === 'admin' || 
            session?.user?.permissions?.includes(permission);
   };

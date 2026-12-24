@@ -77,6 +77,7 @@ const ProductDetailModal = ({ product, isOpen, onClose, onEdit }) => {
             <Button
               variant="outline"
               size="sm"
+              disabled={!onEdit}
               onClick={() => onEdit(product)}
               className="flex items-center"
             >

@@ -350,6 +350,8 @@ const MovementCard = ({ movement }) => {
 };
 
 export default function InventoryPage() {
+  const { data } = useSession();
+  const canManage = data?.user?.role === 'admin' || data?.user?.permissions?.includes('manage_inventory');
   const { products, movements, loading, failed, refetch } = useInventoryContext();
   const [selectedProduct, setSelectedProduct] = useState(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -517,6 +519,7 @@ export default function InventoryPage() {
                         </td>
                         <td className="px-6 py-4">
                           <Button
+                            disabled={!canManage}
                             size="sm"
                             onClick={() => handleStockUpdate(product)}
                           >

@@ -1,10 +1,18 @@
 # Implementation status
 
-**2026-12-24 — Phase 0C.2D.1 stabilization complete locally — Activation deferred**
+**2026-12-24 — Phase 0C.2E team management complete locally — Activation deferred**
 
 The owner describes Vercel as a test deployment with approximately one or two test users and two or three products. Counts and Atlas tier were not checked remotely. Keep development free of paid services. No AI service, vector index, supplier migration or assistant UI exists yet.
 
-## Phase 0C.2D.1 handover
+## Phase 0C.2E handover
+
+- Added [Team](../app/team/page.js), [staff endpoints](../app/api/organizations/team/route.js), [code rotation](../app/api/organizations/join-code/rotate/route.js), [team logic](../lib/team.js) and [tests](../tests/security/team.test.mjs). Updated sidebar, dashboard code card, product, inventory and activity controls, onboarding, registration, organization handlers, mailer and regression fixtures. No new dependencies or project file deletions.
+- Admins see a pending count and can review, change grants, suspend or reactivate staff in one organization. The code can be regenerated after confirmation. Verified joins notify eligible administrators. Approval and rejection notify the applicant. Notification failures do not roll back a decision.
+- Security suite passed 74/74 with zero skips. Full source ESLint and Git whitespace checks passed. Fixture rendering checked auth and role visibility. Isolated Next.js build generated 37/37 pages with mocked fonts and eager database connection disabled in the temporary copy. All 14 loopback HTTP checks passed, including anonymous denial for Team GET, Team POST and rotation. Worker checks passed. Node module type, Browserslist age and temporary build cache warnings remain.
+- No real mail, live data, account changes, environment edits or deployment. Interactive browser behavior, SMTP delivery, database concurrency and index enforcement remain unverified. Email retries and a rejected-request reopening policy remain open. Keep onboarding disabled pending validation.
+- Next proposed milestone is 0C.2F. Obtain approval before database work.
+
+## Historical Phase 0C.2D.1 handover
 
 - Added [workspace checks](../lib/workspace.js), [session-aware fetch](../hooks/useWorkspaceFetch.js), [retry UI](../components/LoadError.jsx), [access page](../app/unauthorized/page.js), [summary CSV](../lib/dashboardCsv.js), [cache retirement](../public/retire-api-cache.js) and [regression tests](../tests/security/stabilization.test.mjs). Updated authorization, organization and inventory routes, client pages, providers, search, PWA configuration and tracked worker. No new dependencies or project file deletions.
 - Stock movements and stock counts now commit together. Product edits detect stale counts. Inventory failures show retry instead of zero organization stock. Activity failures no longer display sample entries. The activity list paginates the latest 100 locally. User search stays inline. Dashboard export uses scoped summaries. A mismatch between browser and session context rejects the request and reloads the page.
@@ -80,7 +88,7 @@ Verification passed. An in-memory Python check resolved all 43 local Markdown li
 
 ## Before the next implementation
 
-1. Plan 0C.2E administrator reviews, membership controls, notifications and recovery for unavailable joining codes. Obtain separate approval for implementation.
+1. Plan 0C.2F isolated database verification, transaction tests and legacy index review. Obtain separate approval before implementation.
 2. Test database-level isolation and indexes in 0C.2F. In 0C.3 isolate browser caches and offline queues. Keep real-data AI access blocked until authorization and isolation are verified.
 3. Resolve supplier cardinality, currency, stock history and contract semantics before enabling the corresponding tools. Review PDF licensing, provider privacy and storage before real uploads.
 4. During future scaffolding, account for the root ignore rule `.env*` when introducing placeholder templates. Do not edit live environment files.

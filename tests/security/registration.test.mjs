@@ -80,6 +80,8 @@ beforeEach(async t => {
     organizations.push(doc);
     return { insertedId: doc._id };
   });
+  t.mock.method(Membership.collection, 'distinct', async () => [orgId]);
+  t.mock.method(User.collection, 'find', () => ({ toArray: async () => [{ email: 'admin@example.invalid' }] }));
   t.mock.method(Membership.collection, 'insertOne', async (doc, options) => {
     assert.ok(options.session.fixture);
     if (insertFailure) throw new Error('fixture failure');
@@ -173,6 +175,9 @@ test('staff verification produces only pending membership for the matching organ
   assert.equal(account.onboarding.joinCodeHash, hashJoinCode(code));
   const token = deliveries[0].html.match(/#token=([0-9a-f]{64})/)[1];
   assert.equal((await call('verify', { token, password })).status, 200);
+  assert.equal(deliveries.length, 2);
+  assert.equal(deliveries[1].to.address, 'admin@example.invalid');
+  assert.match(deliveries[1].html, /example.invalid\/team/);
   assert.equal(organizations.length, 0);
   assert.equal(members[0].role, 'staff');
   assert.equal(members[0].status, 'pending');

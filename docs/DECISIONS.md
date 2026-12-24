@@ -24,20 +24,20 @@ Before adoption, verify current official releases, Windows and hosting compatibi
 
 - O01 resolved in principle. Each business needs isolated users, data and documents. Public signup requests staff membership. The target organization's administrator must approve before access. First-admin provisioning, organization discovery and handling existing accounts still require design.
 - O04 approved policy. Staff may view and manage inventory and selling prices, with configurable category and export permissions. Reserve purchasing costs, margins, financial reports, supplier contracts, uploads and user management for admins. Future staff assistant access is limited to authorized stock and application help. Staff contact visibility and history retention remain open.
-- Proposed approval notification policy for review in 0C.2. Display pending requests in an authenticated admin dashboard. Optionally notify organization admins once per new request with a link to that dashboard. Require authenticated authorization for the decision. No approval notification has been implemented.
+- Proposed approval notification policy for review in 0C.2. Display pending requests in an authenticated admin dashboard. Optionally notify organization admins once per new request with a link to that dashboard. Require authenticated authorization for the decision. Implemented locally in 0C.2E.
 
 ## 0C.2A decisions
 
 Use shared collections with organization ownership on [Atlas M0](https://www.mongodb.com/pricing). Respect the owner's zero-cost constraint. No paid upgrades. [MongoDB's shared collection approach](https://www.mongodb.com/docs/atlas/build-multi-tenant-arch/) requires application-enforced isolation on every query. The free tier has finite storage and throughput shared across organizations.
 
-Use separate membership records, one selected organization per session and configurable INR and Asia/Kolkata defaults. The verified creator becomes the first administrator of a new organization. Staff use joining codes, email verification and admin approval. Dashboard and email notifications are planned. The review workflow remains pending. Preserve existing test records until the owner approves their disposition.
+Use separate membership records, one selected organization per session and configurable INR and Asia/Kolkata defaults. The verified creator becomes the first administrator of a new organization. Staff use joining codes, email verification and admin approval. Dashboard and email notifications and the review workflow were added in 0C.2E. Preserve existing test records until the owner approves their disposition.
 
 ## 0C.2B implementation decisions
 
 - Stage organization onboarding behind a server-only opt-in. Remove unrestricted public registration. Keep existing test sign-in working and deny new organization sessions access to legacy shared routes until each operation has a tenant boundary.
 - Require the original password and a single-use emailed token. Keep the token in the link fragment until the user confirms. A verification transaction provisions one organization administrator or one pending staff membership. This verifies the account email only. A separately supplied business contact email is unverified.
 - Use one expiring database selector per login. Organization switching cannot change another device's selection. Database-backed rate limits and the existing SMTP service avoid new providers.
-- Before rollout, confirm unique and TTL indexes, transaction support, mail delivery, scoped APIs and offline isolation. The confirmation UI was added in 0C.2D. Notify reviewing administrators in 0C.2E.
+- Before rollout, confirm unique and TTL indexes, transaction support, mail delivery, scoped APIs and offline isolation. The confirmation UI was added in 0C.2D. Reviewing administrators are notified in 0C.2E.
 
 ## 0C.2C implementation decisions
 
@@ -57,6 +57,13 @@ Use separate membership records, one selected organization per session and confi
 - Stock movements require transactions. Reject insufficient outgoing stock, oversized transfers and non-positive or fractional quantities. Preserve manual count edits with an expected-stock comparison. An old client editing stock must refresh before saving.
 - Use the current dashboard API to generate a summary CSV. Show the action for administrators and users with export_data. Keep user search results inline until a directory exists. Use an access-restricted page for permission redirects.
 - Retire only the old API response cache on worker activation. Preserve legacy offline queues and defer account-specific offline storage to 0C.3.
+
+## 0C.2E implementation decisions
+
+- Manage staff in the selected organization only. Keep view_inventory as the baseline for approved staff. Inventory management is initially selected. Category management and export are optional. No administrator promotion, account deletion or financial permissions are available here.
+- Use versioned transitions for approval, rejection, editing grants, suspension and reactivation. Rejecting a request is final in this UI. Suspension preserves grants and does not deactivate other memberships.
+- Send post-commit notifications using existing SMTP. Respect the organization notification setting and individual administrator preferences. Links open Team without granting approval. A rejection reason is shared with the applicant. Email is best effort and the dashboard remains authoritative.
+- Regeneration is explicit and can recover an unavailable code. Previous codes and related unverified signups become invalid. Verified pending requests and existing memberships remain intact. Do not automatically rotate codes.
 
 ## Open decisions
 

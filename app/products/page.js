@@ -118,6 +118,7 @@ const ProductCard = ({ product, onEdit, onDelete, onView }) => {
         <Button
           variant="ghost"
           size="sm"
+          disabled={!onEdit}
           onClick={() => onEdit(product)}
           className="flex-1"
         >
@@ -127,6 +128,7 @@ const ProductCard = ({ product, onEdit, onDelete, onView }) => {
         <Button
           variant="ghost"
           size="sm"
+          disabled={!onDelete}
           onClick={() => onDelete(product)}
           className="text-red-600 hover:text-red-700 hover:bg-red-50"
         >
@@ -402,6 +404,8 @@ const ProductModal = ({ product, isOpen, onClose, onSave, categories }) => {
 };
 
 export default function ProductsPage() {
+  const { data } = useSession();
+  const canManage = data?.user?.role === 'admin' || data?.user?.permissions?.includes('manage_inventory');
   const workspaceFetch = useWorkspaceFetch();
   const { products, loading, failed, refetch } = useInventoryContext();
   const [categories, setCategories] = useState([]);
@@ -511,7 +515,7 @@ export default function ProductsPage() {
               Manage your inventory products and stock levels
             </p>
           </div>
-          <Button onClick={handleAddProduct} className="mt-4 lg:mt-0">
+          <Button disabled={!canManage} onClick={handleAddProduct} className="mt-4 lg:mt-0">
             <PlusIcon className="h-5 w-5 mr-2" />
             Add Product
           </Button>
@@ -557,8 +561,8 @@ export default function ProductsPage() {
                 <ProductCard
                   key={product._id}
                   product={product}
-                  onEdit={handleEditProduct}
-                  onDelete={handleDeleteProduct}
+                  onEdit={canManage ? handleEditProduct : null}
+                  onDelete={canManage ? handleDeleteProduct : null}
                   onView={handleViewProduct}
                 />
               ))}
@@ -607,7 +611,7 @@ export default function ProductsPage() {
                 ? 'Try adjusting your search or filter criteria'
                 : 'Get started by adding your first product'}
             </p>
-            <Button onClick={handleAddProduct}>
+            <Button disabled={!canManage} onClick={handleAddProduct}>
               <PlusIcon className="h-5 w-5 mr-2" />
               Add Your First Product
             </Button>
@@ -631,7 +635,7 @@ export default function ProductsPage() {
             product={productToView}
             isOpen={isDetailModalOpen}
             onClose={handleCloseDetailModal}
-            onEdit={handleEditFromDetail}
+            onEdit={canManage ? handleEditFromDetail : null}
           />
         </AnimatePresence>
       </div>

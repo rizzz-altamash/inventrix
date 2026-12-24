@@ -185,23 +185,23 @@ test('pre-fix cookies are rejected', async t => {
 });
 
 test('legacy sessions cannot call organization endpoints', async () => {
-  for (const action of ['mine', 'current', 'join', 'switch', 'code']) {
+  for (const action of ['mine', 'current', 'join', 'switch', 'code', 'review', 'team', 'rotate']) {
     assert.equal((await handleOrganization(action, {})).status, 401);
   }
 });
 
 test('organization POST handlers reject foreign origins and unexpected authority fields', async t => {
-  t.mock.method(authOptions.callbacks, 'session', async () => ({
-    user: { id, organizationAccount: true, selectionId: 'fixture', role: null }
-  }));
+  const user = { id, organizationAccount: true, selectionId: 'fixture', membershipId: id, organizationId: id, role: 'admin' };
+  t.mock.method(authOptions.callbacks, 'session', async () => ({ user }));
   const post = origin => new Request('http://localhost:3000', {
     method: 'POST', headers: { origin, 'content-type': 'application/json' },
     body: JSON.stringify({ organizationId: id, joinCode: 'code', role: 'admin' })
   });
-  for (const action of ['switch', 'join', 'code']) {
+  for (const action of ['switch', 'join', 'code', 'review', 'rotate']) {
     assert.equal((await handleOrganization(action, post('https://other.invalid'))).status, 403);
     assert.equal((await handleOrganization(action, post('http://localhost:3000'))).status, 400);
   }
+  user.organizationId = null;
   assert.equal((await handleOrganization('current', {})).status, 409);
 });
 

@@ -76,7 +76,7 @@ The backend is staged. With `ORGANIZATION_ONBOARDING_ENABLED` absent or differen
 
 ## Onboarding UI in 0C.2D
 
-[Signup](../app/auth/signup/page.js) sends only the selected mode's fields. Both account types verify the account email. [Confirmation](../app/auth/verify-email/page.js) removes the fragment from browser history and keeps the token in component state until confirmation. Staff wait for approval. The separate review notification is pending 0C.2E.
+[Signup](../app/auth/signup/page.js) sends only the selected mode's fields. Both account types verify the account email. [Confirmation](../app/auth/verify-email/page.js) removes the fragment from browser history and keeps the token in component state until confirmation. Staff wait for approval. Review notifications run after a verified pending request is saved.
 
 [Signin](../app/auth/signin/page.js) refreshes the session. [Navigation](../lib/authNavigation.js) sends unselected organization sessions to [membership selection](../app/auth/select-organization/page.js). The header opens that page for switching or requesting another membership. A confirmed switch reloads the dashboard. [Workspace mounting](../context/InventoryProvider.js) waits for authenticated access and resets search and inventory when identity or membership changes.
 
@@ -88,6 +88,20 @@ Organization workspaces skip shared Dexie inventory, backup and queue synchroniz
 - [Inventory loading](../lib/workspace.js) requires valid product and movement arrays. Organization load failures block stock views until retry. Activities show an explicit error and paginate the most recent 100 entries locally. The dashboard exports a summary from its scoped GET endpoint. Detail sections retain the API limits of ten movements, ten low-stock items and five top products.
 - [Movement writes](../app/api/inventory/movement/route.js) read scoped stock, insert history and conditionally update the product in one Mongoose transaction. The callback can retry on write conflicts. Optional display lookups and alerts run after commit. Product edits omit unchanged stock and require an expected stock count for intentional changes. Transactions require a replica set or sharded deployment even for legacy stock movements. Network retry deduplication remains separate work.
 - The built worker uses NetworkOnly for same-origin API GETs. The [activation script](../public/retire-api-cache.js) retires the previous apis cache without touching queued actions or offline inventory. A previously installed worker needs to update before these protections apply.
+
+## Team management in 0C.2E
+
+The dashboard shows a pending count and links to [Team](../app/team/page.js). The [organization handler](../lib/organizationApi.js) requires a current administrator membership resolved by the server session callback. All mutations require same-origin JSON. Responses are private and uncached.
+
+| Endpoint | Contract |
+| --- | --- |
+| GET /api/organizations/team | Filter staff by pending, approved, suspended or rejected status. Return 20 rows per page or use summary=count for a scoped count. Profiles are limited to active verified organization users. |
+| POST /api/organizations/team | Supply membershipId, version and action. Approve and permissions require staff grants. Reject accepts an optional reason. Suspend and reactivate retain the grants. |
+| POST /api/organizations/join-code/rotate | Explicit confirm=true replaces the seed and hash in one update for the selected active organization accepting requests. The administrator receives the new code. |
+
+[Team logic](../lib/team.js) matches the membership ID, organization, staff role, prior state, version and a different user from the administrator. One conditional update increments the version and records the latest reviewer and time. A failed match returns 409. Membership checks on protected requests apply new permissions or suspension.
+
+After verification commits, or after a signed-in user joins another organization, eligible target administrators receive separate [emails](../lib/mailer.js). Review requires an authenticated Team visit. Decision emails go only to the verified applicant. A failed delivery leaves the stored decision intact. There is no retry queue.
 
 ## Inventory isolation in 0C.2C
 
