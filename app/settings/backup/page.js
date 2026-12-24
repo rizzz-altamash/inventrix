@@ -1,131 +1,59 @@
-/* eslint-disable react/no-unescaped-entities */
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { useSession } from 'next-auth/react';
-import { db } from '../../../lib/db';
-import { toast } from 'react-hot-toast';
-import Layout from '../../../components/Layout/Layout';
-import Button from '../../../components/ui/Button';
-import { ArrowDownTrayIcon, ClockIcon } from '@heroicons/react/24/outline';
+import { useInventoryContext } from '@/context/InventoryContext';
+import Layout from '@/components/Layout/Layout';
+import Button from '@/components/ui/Button';
+import toast from 'react-hot-toast';
 
-const BackupSettingsPage = () => {
+export default function BackupSettingsPage() {
   const { data } = useSession();
-  if (!data?.user || data.user.organizationAccount) {
-    return <Layout>Offline backups are unavailable for organization accounts.</Layout>;
-  }
-  return <LegacyBackup />;
-};
+  const { exportData, backupAt, syncedAt, pending, loading } = useInventoryContext();
+  const [busy, setBusy] = useState(false);
+  const user = data?.user;
+  const allowed = user?.role === 'admin' || user?.permissions?.includes('export_data');
 
-const LegacyBackup = () => {
-  const [loading, setLoading] = useState(false);
-  const [lastBackup, setLastBackup] = useState(null);
-
-  const handleExport = async () => {
-    setLoading(true);
-    toast.loading('Exporting data...');
-
+  async function download(daily) {
+    if (!allowed || !exportData || busy) return;
+    setBusy(true);
     try {
-      const products = await db.products.toArray();
-      const movements = await db.movements.toArray();
-      const logs = await db.logs.toArray();
-
-      const data = {
-        products,
-        movements,
-        logs,
-        exportedAt: new Date().toISOString(),
-      };
-
-      const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+      const snapshot = await exportData(daily);
+      if (!snapshot) throw new Error('Snapshot unavailable');
+      const blob = new Blob([JSON.stringify({ ...snapshot, exportedAt: new Date().toISOString() }, null, 2)],
+        { type: 'application/json' });
+      const link = document.createElement('a');
       const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `inventory_backup_${new Date().toISOString()}.json`;
-      a.click();
-      URL.revokeObjectURL(url);
-
-      toast.dismiss();
-      toast.success('Data exported successfully!');
-    } catch (error) {
-      toast.dismiss();
-      toast.error('Failed to export data.');
-      console.error(error);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleAutoBackup = async () => {
-    const now = new Date();
-    const lastBackupTime = localStorage.getItem('lastBackupTime');
-    
-    if (lastBackupTime && (now.getTime() - new Date(lastBackupTime).getTime()) < 24 * 60 * 60 * 1000) {
-      setLastBackup(new Date(lastBackupTime));
-      return; // Already backed up today
-    }
-
-    try {
-      const products = await db.products.toArray();
-      const movements = await db.movements.toArray();
-      
-      const backupData = { products, movements, timestamp: now.toISOString() };
-      localStorage.setItem('dailyBackup', JSON.stringify(backupData));
-      localStorage.setItem('lastBackupTime', now.toISOString());
-      setLastBackup(now);
-      toast.success('Daily backup completed.');
-    } catch (error) {
-      toast.error('Automatic backup failed.');
-    }
-  };
-
-  useEffect(() => {
-    handleAutoBackup();
-    const storedLastBackup = localStorage.getItem('lastBackupTime');
-    if (storedLastBackup) {
-      setLastBackup(new Date(storedLastBackup));
-    }
-  }, []);
+      link.href = url;
+      link.download = `inventrix_${user.organizationId || 'legacy'}_${daily ? 'daily' : 'local'}_${Date.now()}.json`;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch { toast.error('Unable to export this inventory snapshot.'); }
+    finally { setBusy(false); }
+  }
 
   return (
     <Layout>
-      <div className="max-w-4xl mx-auto">
-        <h1 className="text-3xl font-bold text-gray-900 mb-2">Data Backup & Export</h1>
-        <p className="text-gray-600 mb-8">Manage your local application data.</p>
-
-        <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-8">
-          <h2 className="text-xl font-bold text-gray-900">Manual Export</h2>
-          <p className="text-gray-600 mt-1 mb-6">
-            Download a JSON file of your current local inventory data. This is useful for creating personal backups or migrating data.
-          </p>
-          <Button onClick={handleExport} disabled={loading}>
-            <ArrowDownTrayIcon className="h-5 w-5 mr-2" />
-            {loading ? 'Exporting...' : 'Export All Data'}
-          </Button>
-        </div>
-
-        <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-8 mt-8">
-          <h2 className="text-xl font-bold text-gray-900">Automated Local Backups</h2>
-          <p className="text-gray-600 mt-1">
-            The application automatically saves a backup of your data to your browser's local storage every 24 hours.
-          </p>
-          <div className="mt-6 bg-blue-50 border-l-4 border-blue-400 p-4 rounded-r-lg">
-            <div className="flex items-center">
-              <ClockIcon className="h-6 w-6 text-blue-600 mr-3" />
-              <div>
-                <p className="font-medium text-blue-800">
-                  Last Backup: {lastBackup ? lastBackup.toLocaleString() : 'Not yet performed'}
-                </p>
-                <p className="text-sm text-blue-700">
-                  This backup is stored on your device and will be used for recovery if needed.
-                </p>
-              </div>
-            </div>
-          </div>
-        </div>
+      <div className="mx-auto max-w-3xl space-y-5 text-slate-700">
+        <h1 className="text-2xl font-bold text-slate-900">Backup &amp; export</h1>
+        <p className="break-words">{user?.organizationName || 'Legacy inventory'} / {user?.name}</p>
+        <p>New snapshots on this device are encrypted. Downloaded JSON files are readable. Store them privately.</p>
+        <p>Older shared backups and unsent edits stay separate because their owner cannot be verified.
+          Keep browser data intact until any older edits have been reconciled.</p>
+        {!allowed && <p role="alert">Your administrator must enable export access to download backups.</p>}
+        <section className="space-y-3 rounded-2xl border bg-white p-6">
+          <h2 className="text-lg font-semibold">Current device inventory</h2>
+          <p>Includes the last local snapshot, plus separate pending and archived edits. Pending: {pending ?? 0}.</p>
+          <p>Local snapshot limits: 1,000 active products and 1,000 recent movements.</p>
+          <Button disabled={!allowed || !syncedAt || loading || busy} onClick={() => download(false)}>Export current snapshot</Button>
+        </section>
+        <section className="space-y-3 rounded-2xl border bg-white p-6">
+          <h2 className="text-lg font-semibold">Daily snapshot</h2>
+          <p>Saved after a successful inventory refresh at most once every 24 hours. Excludes unsynced edits.</p>
+          <p>Last backup: {backupAt ? new Date(backupAt).toLocaleString() : 'Not yet available'}</p>
+          <Button disabled={!allowed || !backupAt || busy} onClick={() => download(true)}>Download daily snapshot</Button>
+        </section>
       </div>
     </Layout>
   );
-};
-
-export default BackupSettingsPage;
+}

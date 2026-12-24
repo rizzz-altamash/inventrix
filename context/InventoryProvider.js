@@ -8,8 +8,8 @@ import { SearchProvider } from './SearchContext';
 import { InventoryProvider as Provider } from './InventoryContext';
 import useInventory from '../hooks/useInventory';
 
-function Workspace({ user, children }) {
-  const inventoryData = useInventory(Boolean(user.organizationAccount));
+function Workspace({ children }) {
+  const inventoryData = useInventory();
   return <SearchProvider><Provider value={inventoryData}>{children}</Provider></SearchProvider>;
 }
 
@@ -25,16 +25,35 @@ export default function InventoryProvider({ children }) {
     // NextAuth already refreshes other tabs on getSession(). Also discard
     // suspended pages and open forms restored from the back/forward cache.
     const restore = event => { if (event.persisted) window.location.reload(); };
+    const navigate = event => {
+      if (navigator.onLine || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+      const link = event.target.closest?.('a[href]');
+      if (!link || link.origin !== location.origin) return;
+      if (!['/dashboard', '/inventory', '/products', '/activities', '/settings/backup'].includes(link.pathname)) return;
+      // A full navigation can use the worker's precached shell without an RSC request.
+      event.preventDefault();
+      event.stopPropagation();
+      location.assign(link.pathname);
+    };
     window.addEventListener('pageshow', restore);
-    return () => window.removeEventListener('pageshow', restore);
+    document.addEventListener('click', navigate, true);
+    return () => {
+      window.removeEventListener('pageshow', restore);
+      document.removeEventListener('click', navigate, true);
+    };
   }, []);
 
   useEffect(() => {
-    if (!publicPage && status !== 'loading' && target !== '/dashboard') router.replace(target);
+    if (!publicPage && navigator.onLine && status !== 'loading' && target !== '/dashboard') router.replace(target);
   }, [publicPage, status, target, router]);
 
   if (publicPage) return children;
+  if (status !== 'loading' && target !== '/dashboard' && !navigator.onLine) {
+    return <main className="p-8 text-center">Inventory locked. Reconnect and sign in to unlock this workspace.
+      <button className="block mx-auto mt-4 text-indigo-700" onClick={() => location.reload()}>Retry</button>
+    </main>;
+  }
   if (status !== 'authenticated' || target !== '/dashboard') return <p role="status">Checking access...</p>;
   const key = [user.id, user.selectionId, user.organizationId, user.role, user.permissions].join(':');
-  return <Workspace key={key} user={user}>{children}</Workspace>;
+  return <Workspace key={key}>{children}</Workspace>;
 }

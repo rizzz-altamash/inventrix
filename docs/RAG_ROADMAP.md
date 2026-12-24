@@ -31,7 +31,7 @@ The objective is a deployed, reproducible demonstration of dynamic routing acros
 - **0C.2D.1 completed locally** - Transactional stock movements, workspace consistency checks, API cache retirement, retry screens and route repairs. Validate transactions with concurrent writes in 0C.2F and browser upgrades and multi-tab behavior in 0C.3.
 - **0C.2E completed locally, activation deferred** — Team requests, permission editing, suspension and reactivation, joining code regeneration and scoped notifications.
 - **0C.2F verified locally, remote migration deferred** — Verified database isolation, concurrent writes, registration, legacy records and index transition on a disposable replica set. See the [database guide](DATABASE_VERIFICATION.md). Obtain explicit approval before modifying any remote records or indexes.
-- **0C.3 proposed** — Partition local data, backups and queued actions by authenticated user and organization. Exclude sensitive responses from service worker caches. Test logout, account changes, offline replay and legacy data handling.
+- **0C.3 implemented locally** - Scoped Dexie inventory, encrypted backups, offline movement replay, conflict review and service worker isolation. Validate worker upgrades, shared-device sign-out and switching on target browsers before activation.
 
 ## Dependencies and release criteria
 

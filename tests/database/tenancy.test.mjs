@@ -40,7 +40,7 @@ const hooks = registerHooks({
   }
 });
 const routes = {};
-for (const name of ['products', 'products/[id]', 'categories', 'inventory/movement', 'reports',
+for (const name of ['products', 'products/[id]', 'categories', 'inventory/movement', 'inventory/offline-key', 'reports',
   'dashboard', 'search', 'organizations/team', 'organizations/join-code/rotate', 'organizations/switch']) {
   routes[name] = await import('../../app/api/' + name + '/route.js');
 }
@@ -163,6 +163,31 @@ test('isolated MongoDB replica set', { timeout: 150000 }, async t => {
   const south = await seed(b, selectB, 'South');
   as(a.account, selectA);
 
+  const unlock = async (expected, origin = process.env.NEXTAUTH_URL) => {
+    const { workspaceKey } = await import('../../lib/workspace.js');
+    const req = request({});
+    req.headers.set('X-Inventrix-Workspace', expected ?? workspaceKey((await globalThis.readFixtureSession()).user));
+    req.headers.set('Origin', origin);
+    return routes['inventory/offline-key'].POST(req);
+  };
+  await t.test('offline keys are private, stable across logins and isolated by workspace', async () => {
+    const first = await unlock();
+    assert.equal(first.status, 200);
+    assert.match(first.headers.get('cache-control'), /no-store/);
+    const keys = await first.json();
+    assert.equal(Buffer.from(keys.cache, 'base64').length, 32);
+    assert.notEqual(keys.cache, keys.queue);
+    as(a.account, await startSelection(a.account));
+    assert.deepEqual(await (await unlock()).json(), keys);
+    assert.equal((await unlock('stale')).status, 409);
+    assert.equal((await unlock(undefined, 'https://other.invalid')).status, 403);
+    as(b.account, selectB);
+    const other = await (await unlock()).json();
+    assert.notEqual(other.queue, keys.queue);
+    assert.notEqual(other.cache, keys.cache);
+    as(a.account, selectA);
+  });
+
   await t.test('two tenants share a SKU and category name but local duplicates fail', async () => {
     assert.equal((await call('verify', { token: first.token, password })).status, 400);
     await assert.rejects(Category.create({ organizationId: a.organizationId, name: 'TEA' }), { code: 11000 });
@@ -209,6 +234,26 @@ test('isolated MongoDB replica set', { timeout: 150000 }, async t => {
   });
 
   const move = quantity => post('inventory/movement', { productId: north.productId, type: 'out', quantity });
+  await t.test('concurrent and delayed offline retries apply once and reject stale absolute counts', async () => {
+    const { workspaceKey } = await import('../../lib/workspace.js');
+    const key = workspaceKey((await globalThis.readFixtureSession()).user);
+    const operation = randomUUID();
+    const send = (id, quantity, type = 'in', expectedStock) => {
+      const req = request({ productId: north.productId, type, quantity, expectedStock });
+      req.headers.set('X-Inventrix-Workspace', key);
+      req.headers.set('Idempotency-Key', id);
+      return routes['inventory/movement'].POST(req);
+    };
+    const results = await Promise.all([send(operation, 3), send(operation, 3)]);
+    assert.deepEqual(results.map(r => r.status), [200, 200]);
+    assert.equal((await (await send(operation, 3)).json()).replayed, true);
+    assert.equal((await send(operation, 5)).status, 409);
+    assert.equal((await send(randomUUID(), 10, 'adjustment', 10)).status, 409);
+    assert.equal((await Product.findById(north.productId)).currentStock, 13);
+    assert.equal(await Movement.countDocuments({ productId: north.productId }), 1);
+    assert.equal((await send(randomUUID(), 10, 'adjustment', 13)).status, 200);
+  });
+
   await t.test('competing sales serialize and overselling never commits', async () => {
     const sales = await Promise.all([move(2), move(2), move(2)]);
     assert.deepEqual(sales.map(r => r.status), [200, 200, 200]);
@@ -217,7 +262,7 @@ test('isolated MongoDB replica set', { timeout: 150000 }, async t => {
     const item = await Product.findById(north.productId);
     assert.equal(item.currentStock, 1);
     assert.equal(item.totalSold, 9);
-    const history = await Movement.find({ productId: north.productId }).sort({ previousStock: -1 });
+    const history = await Movement.find({ productId: north.productId, type: 'out' }).sort({ previousStock: -1 });
     assert.deepEqual(history.map(m => [m.previousStock, m.newStock]), [[10, 8], [8, 6], [6, 4], [4, 1]]);
     assert.equal((await Product.findById(south.productId)).currentStock, 10);
   });
@@ -269,11 +314,17 @@ test('isolated MongoDB replica set', { timeout: 150000 }, async t => {
     as(applicant.account, selection);
     const products = await (await get('products')).json();
     assert.equal(products.products[0].costPrice, undefined);
+    const readerKeys = await (await unlock()).json();
+    assert.equal(readerKeys.queue, null);
+    assert.ok(readerKeys.cache);
     assert.equal((await move(1)).status, 403);
     assert.equal((await get('reports')).status, 403);
     as(a.account, selectA);
     assert.equal((await review('suspend', 1)).status, 200);
     assert.equal(await membershipSession(applicant.account, selection), null);
+    as(applicant.account, selection);
+    assert.equal((await unlock('stale')).status, 401);
+    as(a.account, selectA);
     assert.equal((await review('reactivate', 2)).status, 200);
     assert.equal((await membershipSession(applicant.account, selection)).organizationId, a.organizationId);
     const other = { userId: applicant.account._id, organizationId: b.organizationId, status: 'approved' };

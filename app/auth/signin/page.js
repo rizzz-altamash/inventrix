@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { invalidateTabs } from '@/lib/offlineSession';
 import { getSession, signIn } from 'next-auth/react';
 import Link from 'next/link';
 import AuthLayout, { Field, Notice, Resend, primary, link } from '@/components/auth/AuthLayout';
@@ -25,6 +26,7 @@ export default function SignIn() {
         if (result?.error === 'Email verification required') setUnverified(email);
         return setError(signInMessage(result?.error));
       }
+      invalidateTabs();
       const session = await getSession();
       if (!session?.user?.id) return setError('Could not confirm your session. Please sign in again.');
       window.location.replace(destination(session.user));

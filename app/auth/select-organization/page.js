@@ -2,7 +2,9 @@
 
 import useWorkspaceFetch from '@/hooks/useWorkspaceFetch';
 import { useEffect, useState } from 'react';
-import { getSession, signOut, useSession } from 'next-auth/react';
+import { lockAndSignOut } from '@/components/auth/SessionProvider';
+import { invalidateTabs } from '@/lib/offlineSession';
+import { getSession, useSession } from 'next-auth/react';
 import Link from 'next/link';
 import AuthLayout, { JoinFields, Notice, primary, link } from '@/components/auth/AuthLayout';
 import { destination, postJSON, requestError } from '@/lib/authNavigation';
@@ -54,6 +56,7 @@ function Choices({ user }) {
         return setError(requestError(status, status === 409 ? 'You already have a membership or request.' : 'Check the joining code with your administrator.'));
       }
       if (status !== 200) return setError(requestError(status, 'Could not switch. Refresh your memberships.'));
+      invalidateTabs();
       const fresh = await getSession();
       if (fresh?.user?.selectionId !== user.selectionId || fresh.user.organizationId !== body.organizationId) {
         return window.location.replace('/auth/select-organization');
@@ -101,7 +104,7 @@ function Choices({ user }) {
       {error && <button className={link} onClick={() => window.location.reload()}>Refresh memberships</button>}
       <div className="flex justify-between gap-3">
         {user.organizationId && <Link href="/dashboard" className={link}>Back to dashboard</Link>}
-        <button disabled={busy} onClick={() => signOut({ callbackUrl: '/auth/signin' })}>Sign out</button>
+        <button disabled={busy} onClick={lockAndSignOut}>Sign out</button>
       </div>
     </AuthLayout>
   );

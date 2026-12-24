@@ -1,112 +1,48 @@
 'use client';
 
-import { useState, useEffect, useRef, useCallback } from 'react';
-import { useLiveQuery } from 'dexie-react-hooks';
-import { useInterval } from '../hooks/useInterval';
-import { db, syncToServer } from '../lib/db';
-import { toast } from 'react-hot-toast';
-import { motion, AnimatePresence } from 'framer-motion';
-import { 
-  CloudIcon, 
-  CloudArrowUpIcon, 
-  ExclamationCircleIcon,
-  WifiIcon,
-  NoSymbolIcon
-} from '@heroicons/react/24/outline';
+import { useState } from 'react';
+import { useInventoryContext } from '@/context/InventoryContext';
+import { CloudIcon, CloudArrowUpIcon, ExclamationCircleIcon, NoSymbolIcon } from '@heroicons/react/24/outline';
+import toast from 'react-hot-toast';
 
-const SyncManager = () => {
-  const [isOnline, setIsOnline] = useState(true);
-  const [isSyncing, setIsSyncing] = useState(false);
-  const syncQueue = useLiveQuery(() => db.syncQueue.toArray(), []);
-  const initialLoad = useRef(true);
-  const isSyncingRef = useRef(false);
+export default function SyncManager() {
+  const { pending = 0, syncing, offline, syncedAt, issue, failed, refetch, archive, tabOnly } = useInventoryContext();
+  const [show, setShow] = useState(false);
+  const Icon = issue || failed ? ExclamationCircleIcon : offline ? NoSymbolIcon : pending || syncing ? CloudArrowUpIcon : CloudIcon;
+  const status = issue ? 'Review required' : failed ? 'Unavailable' : offline ? 'Offline' :
+    syncing ? 'Syncing' : pending ? 'Saved locally' : syncedAt ? 'Synced' : 'Loading';
+  const color = issue || failed ? 'bg-rose-700' : offline || pending ? 'bg-amber-800' : 'bg-indigo-700';
 
-  useEffect(() => {
-    const handleOnline = () => setIsOnline(true);
-    const handleOffline = () => setIsOnline(false);
-
-    setIsOnline(navigator.onLine);
-
-    window.addEventListener('online', handleOnline);
-    window.addEventListener('offline', handleOffline);
-
-    return () => {
-      window.removeEventListener('online', handleOnline);
-      window.removeEventListener('offline', handleOffline);
-    };
-  }, []);
-
-  const handleSync = useCallback(async () => {
-    if (isSyncingRef.current) return;
-    isSyncingRef.current = true;
-    setIsSyncing(true);
-    try {
-      await syncToServer();
-    } catch (error) {
-      console.error('Sync failed', error);
-      toast.error('An error occurred during sync.');
-    } finally {
-      isSyncingRef.current = false;
-      setIsSyncing(false);
-    }
-  }, []);
-
-  useInterval(() => {
-    if (isOnline) {
-      handleSync();
-    }
-  }, 10000); // Sync every 10 seconds
-
-  const getStatus = () => {
-    if (!isOnline) {
-      return { 
-        text: `Offline (${syncQueue?.length || 0} pending)`, 
-        icon: NoSymbolIcon, 
-        color: 'bg-gray-600',
-        pulse: false
-      };
-    }
-    if (isSyncing) {
-      return { 
-        text: 'Syncing...', 
-        icon: CloudArrowUpIcon, 
-        color: 'bg-blue-500',
-        pulse: true
-      };
-    }
-    if (syncQueue && syncQueue.length > 0) {
-      return { 
-        text: `Pending (${syncQueue.length})`, 
-        icon: ExclamationCircleIcon, 
-        color: 'bg-yellow-500',
-        pulse: true
-      };
-    }
-    return { 
-      text: 'Online', 
-      icon: WifiIcon, 
-      color: 'bg-green-500',
-      pulse: false
-    };
-  };
-
-  const { text, icon: Icon, color, pulse } = getStatus();
+  async function acknowledge() {
+    if (!window.confirm('Archive this rejected update without applying it? Review current stock before submitting a replacement.')) return;
+    try { await archive(issue.id); }
+    catch { toast.error('The blocked update is still on this device.'); }
+  }
 
   return (
-    <div className="fixed bottom-4 right-4 z-50">
-      <AnimatePresence>
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: 20 }}
-          className={`flex items-center px-4 py-2 rounded-full shadow-lg text-white ${color}`}
-        >
-          <Icon className={`h-5 w-5 mr-2 ${pulse ? 'animate-pulse' : ''}`} />
-          <span className="text-sm font-medium">{text}</span>
-        </motion.div>
-      </AnimatePresence>
-    </div>
+    <aside className="fixed bottom-4 right-4 z-40 flex flex-col items-end gap-2 text-sm">
+      {show && (
+        <section className="max-h-[65vh] w-80 max-w-[90vw] space-y-3 overflow-auto rounded-2xl border border-slate-200 bg-white p-4 text-slate-800 shadow-xl">
+          <h2 className="font-semibold">Inventory sync</h2>
+          <p>Last refresh: {syncedAt ? new Date(syncedAt).toLocaleString() : 'Not yet available'}</p>
+          {pending > 0 && <p>Local changes are estimates until confirmed. Return to this account and organization to sync.</p>}
+          {tabOnly && <p>Tab storage unavailable. Keep this page open while offline.</p>}
+          {issue && <div className="space-y-2 break-words rounded-xl bg-rose-50 p-3 text-rose-900">
+            <p className="font-semibold">{issue.product} / {issue.body.type} / {issue.body.quantity}</p>
+            <p>{issue.issue} Later updates are paused for review.</p>
+            <button className="font-semibold underline" onClick={acknowledge}>Archive rejected update</button>
+          </div>}
+          <div className="flex justify-between">
+            <button className="font-semibold text-indigo-700" disabled={syncing} onClick={() => refetch()}>Refresh &amp; sync</button>
+            <button onClick={() => setShow(false)}>Close</button>
+          </div>
+        </section>
+      )}
+      <button aria-expanded={show} onClick={() => setShow(!show)}
+        className={`flex items-center gap-2 rounded-full px-4 py-2 font-medium text-white shadow-lg ${color}`}>
+        <Icon className="size-5" />
+        <span role="status">{status}{pending > 0 && ` / ${pending} pending`}</span>
+      </button>
+    </aside>
   );
-};
-
-export default SyncManager;
+}

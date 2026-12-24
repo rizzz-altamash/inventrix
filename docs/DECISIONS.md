@@ -81,3 +81,10 @@ Use separate membership records, one selected organization per session and confi
 | O06 | Which PDF license, private storage, retention policy, model data terms and spend limits are acceptable? | Provider adoption and confidential uploads |
 
 When resolving a question, record the owner-approved choice, date, rationale, affected milestones and verification evidence. Preserve previous decisions when superseding them.
+
+## 0C.3 offline decisions
+
+- Keep Dexie and the existing PWA plugin. Register from the App Router and exclude the non-public app build manifest to avoid an aborted worker install. Keep authenticated API responses out of Cache Storage.
+- Leave the old shared inventoryDB and dailyBackup untouched. No reliable ownership mapping exists. Review old devices and reconcile outstanding records before rollout. Avoid clearing browser storage.
+- Persist every stock change before sending it. Retry only within the same authorized workspace. Do not discard failed submissions or automatically overwrite a changed absolute count. Retain receipts for delayed retries. Monitor collection growth and define a retention policy before purging any receipts.
+- Permit same-tab offline reload within session lifetime. Require online authentication to obtain new keys. Protect offlinekeys with the same controls as authentication data. A compromised origin, an unlocked browser or plaintext exports remain risks.

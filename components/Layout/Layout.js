@@ -2,7 +2,8 @@
 
 import useWorkspaceFetch from '@/hooks/useWorkspaceFetch';
 import { useState, useEffect, useRef } from 'react';
-import { useSession, signOut } from 'next-auth/react';
+import { lockAndSignOut } from '@/components/auth/SessionProvider';
+import { useSession } from 'next-auth/react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { 
   Bars3Icon,
@@ -532,7 +533,7 @@ export default function Layout({ children }) {
                         <Menu.Item>
                           {({ active }) => (
                             <button
-                              onClick={() => signOut()}
+                              onClick={lockAndSignOut}
                               className={cn(
                                 'group flex w-full items-center rounded-md px-2 py-2 text-sm text-red-600',
                                 active ? 'bg-red-50' : ''
@@ -564,7 +565,7 @@ export default function Layout({ children }) {
           </main>
         </div>
       </div>
-      {session?.user && !session.user.organizationAccount && <SyncManager />}
+      <SyncManager />
     </div>
   );
 }

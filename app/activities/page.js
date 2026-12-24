@@ -2,7 +2,7 @@
 'use client';
 
 import LoadError from '@/components/LoadError';
-import useWorkspaceFetch from '@/hooks/useWorkspaceFetch';
+import { useInventoryContext } from '@/context/InventoryContext';
 import { useState, useEffect, useCallback } from 'react';
 import { useAuth } from '../../hooks/useAuth';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -85,6 +85,7 @@ const ActivityCard = ({ activity, onClick }) => {
             
             <p className="text-lg font-medium text-gray-800 truncate mb-1">
               {activity.productId?.name || 'Unknown Product'}
+              {activity.pending && <span className="ml-2 text-sm text-amber-700">Pending sync</span>}
             </p>
             
             <div className="flex items-center space-x-4 text-sm text-gray-600">
@@ -404,17 +405,13 @@ const FilterPanel = ({ isOpen, onClose, filters, onFiltersChange }) => {
 
 export default function ActivitiesPage() {
   const { session } = useAuth(['view_inventory']);
-  const workspaceFetch = useWorkspaceFetch();
-  const [failed, setFailed] = useState(false);
-  const [activities, setActivities] = useState([]);
+  const { movements: activities, loading, failed, refetch } = useInventoryContext();
   const [filteredActivities, setFilteredActivities] = useState([]);
-  const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedActivity, setSelectedActivity] = useState(null);
   const [isDetailModalOpen, setIsDetailModalOpen] = useState(false);
   const [isFilterPanelOpen, setIsFilterPanelOpen] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
-  const [activityTotal, setActivityTotal] = useState(0);
   const itemsPerPage = 20;
 
   const [filters, setFilters] = useState({
@@ -425,33 +422,8 @@ export default function ActivitiesPage() {
     dateTo: ''
   });
 
-  const fetchActivities = useCallback(async (signal) => {
-    try {
-      setFailed(false);
-      setLoading(true);
-      const params = new URLSearchParams({
-        page: '1',
-        limit: '100' // Paginate this recent activity window locally.
-      });
-
-      const response = await workspaceFetch(`/api/inventory/movement?${params}`, { signal });
-      if (!response.ok) throw new Error('Activity request failed');
-      const data = await response.json();
-      if (!Array.isArray(data.movements)) throw new Error('Invalid activities');
-      if (signal?.aborted) return;
-      setActivities(data.movements);
-      setActivityTotal(data.pagination?.total ?? data.movements.length);
-    } catch {
-      if (signal?.aborted) return;
-      setActivities([]);
-      setFailed(true);
-    } finally {
-      if (!signal?.aborted) setLoading(false);
-    }
-  }, [workspaceFetch]);
-
   const applyFilters = useCallback(() => {
-    let filtered = [...activities];
+    let filtered = [...(activities || [])];
 
     // Search filter
     if (searchTerm) {
@@ -487,12 +459,6 @@ export default function ActivitiesPage() {
 
     setFilteredActivities(filtered);
   }, [activities, searchTerm, filters]);
-
-  useEffect(() => {
-    const controller = new AbortController();
-    fetchActivities(controller.signal);
-    return () => controller.abort();
-  }, [fetchActivities]);
 
   useEffect(() => {
     setCurrentPage(1);
@@ -540,7 +506,7 @@ export default function ActivitiesPage() {
     return Object.values(filters).filter(value => value !== '').length;
   };
 
-  if (failed) return <Layout><LoadError label="activities" retry={fetchActivities} /></Layout>;
+  if (failed) return <Layout><LoadError label="activities" retry={refetch} /></Layout>;
 
   if (loading) {
     return (
@@ -565,7 +531,7 @@ export default function ActivitiesPage() {
           <div>
             <h1 className="text-3xl font-bold text-gray-900">Recent Activities</h1>
             <p className="text-gray-600 mt-1">
-              Complete history of all inventory movements and transactions
+              Recent inventory movements on this device
             </p>
           </div>
           <div className="flex space-x-3 mt-4 lg:mt-0">
@@ -711,7 +677,7 @@ export default function ActivitiesPage() {
             <>
               <div className="flex items-center justify-between">
                 <p className="text-sm text-gray-600">
-                  {activityTotal > activities.length && 'Latest 100 only. '}Showing {((currentPage - 1) * itemsPerPage) + 1} to {Math.min(currentPage * itemsPerPage, filteredActivities.length)} of {filteredActivities.length} activities
+                  Showing {((currentPage - 1) * itemsPerPage) + 1} to {Math.min(currentPage * itemsPerPage, filteredActivities.length)} of {filteredActivities.length} activities
                 </p>
               </div>
 

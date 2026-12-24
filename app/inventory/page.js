@@ -1,7 +1,6 @@
 'use client';
 
 import LoadError from '@/components/LoadError';
-import useWorkspaceFetch from '@/hooks/useWorkspaceFetch';
 import { useState, useEffect } from 'react';
 import { useSession } from 'next-auth/react';
 import { useInventoryContext } from '../../context/InventoryContext';
@@ -19,11 +18,9 @@ import Button from '../../components/ui/Button';
 import Input from '../../components/ui/Input';
 import { formatCurrency, formatDate, formatCompactCurrency } from '../../lib/utils';
 import { toast } from 'react-hot-toast';
-import { db } from '../../lib/db';
 
-const StockUpdateModal = ({ product, isOpen, onClose, onUpdate }) => {
-  const workspaceFetch = useWorkspaceFetch();
-  const { data: session } = useSession();
+const StockUpdateModal = ({ product, isOpen, onClose }) => {
+  const { saveMovement } = useInventoryContext();
   const [formData, setFormData] = useState({
     type: 'in',
     quantity: '',
@@ -36,6 +33,7 @@ const StockUpdateModal = ({ product, isOpen, onClose, onUpdate }) => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (loading) return;
     setLoading(true);
 
     const movementData = {
@@ -45,52 +43,15 @@ const StockUpdateModal = ({ product, isOpen, onClose, onUpdate }) => {
     };
 
     try {
-     if (navigator.onLine) {
-      const response = await workspaceFetch('/api/inventory/movement', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(movementData),
-      });
-
-      if (response.ok) {
-        toast.success('Stock updated successfully');
-        onUpdate();
-        onClose();
-        } else {
-          const data = await response.json();
-          throw new Error(data.message || 'Failed to update stock');
-        }
-      } else {
-        if (!session?.user || session.user.organizationAccount) {
-          throw new Error('Connect to the internet to update organization stock.');
-        }
-        // Offline: queue the update
-        await db.syncQueue.add({
-          type: 'inventory-movement',
-          payload: {
-            url: '/api/inventory/movement',
-            method: 'POST',
-            body: movementData,
-          },
-          timestamp: new Date(),
-        });
-        toast.success('Update queued and will sync when online.');
-        onUpdate(); // Optimistically update UI
-        onClose();
-      }
+      await saveMovement(movementData);
+      toast.success('Saved on this device. Check sync status for confirmation.');
+      onClose();
     } catch (error) {
-      toast.error(`Error: ${error.message}`);
-      // Optionally, add to a failed log if needed
+      toast.error(error.name === 'QuotaExceededError'
+        ? 'Device storage full. The update was not saved.'
+        : error.message || 'Could not save this update.');
     } finally {
       setLoading(false);
-        setFormData({
-          type: 'in',
-          quantity: '',
-          reason: '',
-          reference: '',
-          notes: '',
-          location: ''
-        });
     }
   };
 
@@ -296,6 +257,7 @@ const MovementCard = ({ movement }) => {
             </h4>
             <p className="text-sm text-gray-500">
               SKU: {movement.productId?.sku || 'N/A'}
+              {movement.pending && <span className="ml-2 font-medium text-amber-700">Pending sync</span>}
             </p>
           </div>
         </div>
@@ -362,9 +324,6 @@ export default function InventoryPage() {
     setIsModalOpen(true);
   };
 
-  const handleUpdateComplete = () => {
-    refetch();
-  };
 
   const filteredProducts = products?.filter(product =>
     product.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -375,7 +334,7 @@ export default function InventoryPage() {
   const lowStockProductsCount = products?.filter(p => p.currentStock <= p.minimumStock).length || 0;
   const totalValue = products?.reduce((sum, p) => sum + (p.currentStock * p.price), 0) || 0;
 
-  const sortedMovements = movements?.sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp)) || [];
+  const sortedMovements = movements?.slice().sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp)) || [];
 
   if (failed) return <Layout><LoadError retry={refetch} /></Layout>;
 
@@ -564,7 +523,6 @@ export default function InventoryPage() {
             product={selectedProduct}
             isOpen={isModalOpen}
             onClose={() => setIsModalOpen(false)}
-            onUpdate={handleUpdateComplete}
           />
         )}
       </div>

@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import mongoose from 'mongoose';
 import { validFields, validId } from '@/lib/inventoryScope';
 import { NextResponse } from 'next/server';
@@ -33,13 +34,34 @@ export async function POST(request) {
       return NextResponse.json({ message: 'Choose a movement type and a positive whole quantity.' }, { status: 400 });
     }
 
+    // A lost response can be retried from another tab or after a new login.
+    // Bind the receipt to server-resolved ownership, never a browser-supplied tenant.
+    const operationId = request.headers?.get('Idempotency-Key');
+    if (operationId && (!/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(operationId) ||
+        !request.headers.get('X-Inventrix-Workspace') ||
+        (type === 'adjustment' && !Number.isSafeInteger(body.expectedStock)))) {
+      throw new MovementError('Invalid queued movement');
+    }
+    const receipts = operationId && mongoose.connection.collection('movementreceipts');
+    const receiptId = operationId && [user.id, scope.legacy ? 'legacy' : user.organizationId, operationId].join(':');
+    const digest = operationId && createHash('sha256').update(JSON.stringify([
+      productId, type, quantity, reason, reference, notes, location, body.expectedStock
+    ])).digest('hex');
+
     // MongoDB retries write conflicts by rerunning the complete read/modify/write.
     // Keep notifications and response handling outside this callback.
-    const { movement, newStock, totalSold } = await mongoose.connection.transaction(async session => {
+    const commit = async session => {
+      if (receipts) {
+        const prior = await receipts.findOne({ _id: receiptId }, { session });
+        if (prior) return { prior };
+      }
       const filter = { ...scope.match, _id: productId };
       const product = await Product.findOne(filter, null, { session });
       if (!product) throw new MovementError('Product not found', 404);
       const previousStock = product.currentStock;
+      if (operationId && type === 'adjustment' && previousStock !== body.expectedStock) {
+        throw new MovementError('Stock changed. Review the count before adjusting.', 409);
+      }
       const newStock = type === 'adjustment' ? quantity :
         previousStock + (type === 'in' ? quantity : -quantity);
       if (newStock < 0) throw new MovementError('Insufficient stock for this operation');
@@ -50,6 +72,11 @@ export async function POST(request) {
         location: typeof location === 'string' ? { warehouse: location } : location,
         userId: user.id
       });
+      if (receipts) {
+        await receipts.insertOne({
+          _id: receiptId, digest, movementId: movement._id, newStock
+        }, { session });
+      }
       await movement.save({ session });
       const update = { currentStock: newStock, updatedBy: user.id, updatedAt: new Date() };
       if (type === 'in') update.lastRestocked = new Date();
@@ -62,7 +89,24 @@ export async function POST(request) {
       );
       if (!changed) throw new MovementError('Stock changed. Refresh and try again.', 409);
       return { movement, newStock, totalSold: update.totalSold };
-    }, { readPreference: 'primary' });
+    };
+
+    let result;
+    try {
+      result = await mongoose.connection.transaction(commit, { readPreference: 'primary' });
+    } catch (error) {
+      if (!receipts || error.code !== 11000) throw error;
+      const prior = await receipts.findOne({ _id: receiptId });
+      if (!prior) throw error;
+      result = { prior };
+    }
+    if (result.prior) {
+      if (result.prior.digest !== digest) throw new MovementError('Conflicting movement ID.', 409);
+      return NextResponse.json({
+        operationId, replayed: true, newStock: result.prior.newStock, movementId: result.prior.movementId
+      });
+    }
+    const { movement, newStock, totalSold } = result;
 
     // A failed optional lookup must not turn a committed movement into a retry.
     try {
@@ -83,12 +127,13 @@ export async function POST(request) {
       // A notification failure must not prompt a retry of an applied movement.
       console.error('Stock alert processing failed');
     }
-    const result = movement.toObject();
-    if (!admin) delete result.cost;
+    const saved = movement.toObject();
+    if (!admin) delete saved.cost;
 
     return NextResponse.json({
       message: 'Stock updated successfully',
-      movement: result,
+      movement: saved,
+      ...(operationId && { operationId, movementId: saved._id }),
       newStock,
       totalSold
     });

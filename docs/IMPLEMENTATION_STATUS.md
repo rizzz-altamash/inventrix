@@ -1,10 +1,18 @@
 # Implementation status
 
-**2026-12-24 — Phase 0C.2F database verification complete locally — Activation deferred**
+**2026-12-24 - Phase 0C.3 offline isolation implemented locally - Activation deferred**
 
 The owner describes Vercel as a test deployment with approximately one or two test users and two or three products. Counts and Atlas tier were not checked remotely. Keep development free of paid services. No AI service, vector index, supplier migration or assistant UI exists yet.
 
-## Phase 0C.2F handover
+## Phase 0C.3 handover
+
+- Continued with owner approval. Updated Dexie, workspace fetch, session handling, inventory and activities, sync controls, backups, the PWA build, offline key issuance and movement receipts. See [architecture](ARCHITECTURE.md) and [decisions](DECISIONS.md). No new packages, project file deletions, live environment edits, remote writes or deployment.
+- Passed npm run test:security (74/74), npm run test:db (14/14 including the parent on a disposable MongoDB replica set), npm run test:offline (headless Chrome with temporary storage), full source ESLint and diff whitespace checks. [Browser scenarios](../tests/browser/scenarios.mjs) cover live updates, two Dexie connections, identity changes, expired unlock, lost responses, conflict archival, encryption, daily export and preservation of the old queue. Use Node 24 and Chromium with INVENTRIX_BROWSER if auto-detection fails.
+- An isolated Next production build generated 38 static pages with placeholder settings, mocked fonts and eager database connection disabled in the copy. Fifteen HTTP checks and generated worker checks passed. Webpack cache, browser data age and Node module type warnings remain. Generate the worker through a production build for deployment.
+- An additional one-off Chrome test against this build found missing worker registration and a 404 during precaching. After fixes, a synthetic signed-in user loaded inventory, disconnected, reloaded, added two units to ten, reloaded with twelve and one pending, then reconnected. The fixture recorded one POST and the UI showed Synced. The UI smoke used mock APIs. Database tests exercised the real route separately.
+- No Atlas, SMTP, existing worker upgrade, real multi-tab sign-in changes or mobile browser verification. Use a disposable browser profile to test offline reload after initial sync, interrupted replay, rejection, sign-out, role revocation and switching before activation. Review legacy unsent edits separately. Keep onboarding disabled.
+
+## Historical Phase 0C.2F handover
 
 - Added npm run test:db, the [disposable launcher](../tests/database/replica.mjs), [integration suite](../tests/database/tenancy.test.mjs), [read-only index review](../scripts/inventory-index-review.mjs) and [migration and rollback guide](DATABASE_VERIFICATION.md). No runtime code, indexes on existing databases, dependency versions or environment files were changed.
 - Ran MongoDB Community 8.0.16 on a temporary single-member replica set using Node 24.22.1. The Windows ZIP executable had no Authenticode signature. Two independent HTTPS downloads from the official archive matched in SHA-256, size and ZIP CRC. The full archive checksum was not verified. The portable executable remains outside the repository for reruns. No MongoDB system service was installed.
@@ -96,7 +104,7 @@ Verification passed. An in-memory Python check resolved all 43 local Markdown li
 
 ## Before the next implementation
 
-1. Plan 0C.3 offline isolation and browser verification. Obtain approval before implementation.
+1. Propose a shared-device and installed-worker upgrade rehearsal using isolated fixtures. Obtain approval before the next phase.
 2. Obtain separate authorization for Atlas catalog review and any migration. Keep real-data AI access blocked until authorization and isolation are verified.
 3. Resolve supplier cardinality, currency, stock history and contract semantics before enabling the corresponding tools. Review PDF licensing, provider privacy and storage before real uploads.
 4. During future scaffolding, account for the root ignore rule `.env*` when introducing placeholder templates. Do not edit live environment files.
