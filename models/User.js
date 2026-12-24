@@ -47,8 +47,21 @@ const UserSchema = new mongoose.Schema({
   passwordResetToken: String,
   passwordResetExpires: Date,
   emailVerified: { type: Boolean, default: false },
-  emailVerificationToken: String,
-   preferences: {
+  // Missing for the original test accounts. Never infer organization rights from global roles.
+  organizationAccount: { type: Boolean, default: false },
+  onboarding: {
+    type: new mongoose.Schema({
+      mode: { type: String, enum: ['create_organization', 'join_organization'], required: true },
+      organizationName: String,
+      businessEmail: String,
+      joinCodeHash: String,
+      tokenHash: { type: String, required: true },
+      expiresAt: { type: Date, required: true },
+      sentAt: { type: Date, required: true }
+    }, { _id: false }),
+    select: false
+  },
+  preferences: {
     receiveLowStockAlerts: { type: Boolean, default: true },
   },
   createdAt: { type: Date, default: Date.now },
@@ -58,5 +71,6 @@ const UserSchema = new mongoose.Schema({
 // Indexes for performance
 UserSchema.index({ role: 1 });
 UserSchema.index({ isActive: 1 });
+UserSchema.index({ 'onboarding.tokenHash': 1 }, { sparse: true });
 
 export default mongoose.models.User || mongoose.model('User', UserSchema);

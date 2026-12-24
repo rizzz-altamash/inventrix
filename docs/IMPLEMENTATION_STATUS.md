@@ -1,10 +1,18 @@
 # Implementation status
 
-**2026-12-24 — Phase 0C.2A complete locally — Review pending**
+**2026-12-24 — Phase 0C.2B backend complete locally — Activation deferred**
 
 The owner describes Vercel as a test deployment with approximately one or two test users and two or three products. Counts and Atlas tier were not checked remotely. Keep development free of paid services. No AI service, vector index, supplier migration or assistant UI exists yet.
 
-## Phase 0C.2A handover
+## Phase 0C.2B handover
+
+- Added verification, resend, current organization, membership list, join and switch handlers. Replaced the open registration handler. User onboarding state, mail, authentication, access resolution, authorization and legacy admin search were updated. See the [endpoint contracts](ARCHITECTURE.md).
+- Added registration, verification, provisioning, rate limit, membership session and organization API helpers. No dependencies added. The security script now runs all four suites including [registration](../tests/security/registration.test.mjs) and [membership authentication](../tests/security/membershipAuth.test.mjs).
+- On Node 24.22.1, `npm run test:security` passed 39/39 tests with zero skips. Targeted ESLint passed. Node warned about detecting ES module syntax in the untyped root package. Tests use process-local fixtures, mocked MongoDB and SMTP and simulated transaction rollback.
+- No live database, SMTP, browser, build, deployment or environment file changes. Real transaction concurrency, unique index enforcement and mail delivery remain unverified. Registration returns 503 by default. Existing test accounts retain legacy login. The old signup form is incompatible with the new contract and the verification page is pending.
+- Next proposed milestone is 0C.2C. Keep onboarding disabled on shared deployments pending API, UI and offline isolation work. No rollout or migration is authorized.
+
+## Historical Phase 0C.2A handover
 
 - Added Organization and Membership models, membership policy, join-code generation and hashing, and server-side organization scope resolution. Extended the package test command with [organization tests](../tests/security/organization.test.mjs). No new dependencies.
 - On Node 24.22.1, the initial run had one assertion failure caused by Mongoose error formatting. After checking error types and field names, `npm run test:security` passed 21/21 tests (12 existing and 9 new). Warnings covered missing NEXTAUTH_URL in the isolated test and Node detecting ES modules in the untyped root package.
@@ -46,7 +54,7 @@ Verification passed. An in-memory Python check resolved all 43 local Markdown li
 
 ## Before the next implementation
 
-1. Plan 0C.2B registration, verification, first-admin provisioning and active membership selection. Decide how to handle existing test accounts before switching access policies. Obtain separate approval for any live changes.
+1. Plan 0C.2C with isolated fixtures for two businesses. Decide how to handle existing test accounts before switching access policies. Obtain separate approval for any live changes.
 2. Scope every read, write, lookup, aggregation, reference and notification by organization. In 0C.3 isolate browser caches and offline queues. Keep real-data AI access blocked until authorization and isolation are verified.
 3. Resolve supplier cardinality, currency, stock history and contract semantics before enabling the corresponding tools. Review PDF licensing, provider privacy and storage before real uploads.
 4. During future scaffolding, account for the root ignore rule `.env*` when introducing placeholder templates. Do not edit live environment files.

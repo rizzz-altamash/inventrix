@@ -5,6 +5,7 @@ import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 
 const require = createRequire(import.meta.url);
+process.env.NEXTAUTH_URL = 'http://localhost:3000';
 const { getServerSession } = require('next-auth/next');
 const { encode } = require('next-auth/jwt');
 const secret = randomUUID();
@@ -94,6 +95,7 @@ const hooks = registerHooks({
     let key = name;
     if (name.startsWith('@/')) key = name.slice(2);
     if (name.startsWith('.')) key = new URL(name, parent).href.slice(root.href.length);
+    key = key.replace(/\.js$/, '');
     if (Object.hasOwn(mocks, key)) {
       const source = Object.keys(mocks[key]).map(field => {
         const prefix = field === 'default' ? 'export default ' : 'export const ' + field + ' = ';
@@ -112,6 +114,8 @@ const hooks = registerHooks({
   }
 });
 const { authOptions } = await import('../../lib/auth.js');
+const { authorize } = await import('../../lib/authorization.js');
+const { handleOrganization } = await import('../../lib/organizationApi.js');
 const routes = {};
 for (const name of ['reports', 'products', 'products/[id]', 'categories',
   'categories/[id]', 'dashboard', 'search', 'inventory/movement', 'user-preferences']) {
@@ -165,6 +169,45 @@ test('pre-fix cookies are rejected', async t => {
   cookie = await encode({ secret, token: { sub: id } });
   assert.equal((await routes.reports.GET()).status, 401);
   assert.deepEqual(log.mock.calls[0].arguments, ['Authentication error', 'JWT_SESSION_ERROR']);
+});
+
+test('legacy sessions cannot call organization endpoints', async () => {
+  for (const action of ['mine', 'current', 'join', 'switch']) {
+    assert.equal((await handleOrganization(action, {})).status, 401);
+  }
+});
+
+test('organization POST handlers reject foreign origins and unexpected authority fields', async t => {
+  t.mock.method(authOptions.callbacks, 'session', async () => ({
+    user: { id, organizationAccount: true, selectionId: 'fixture', role: null }
+  }));
+  const post = origin => new Request('http://localhost:3000', {
+    method: 'POST', headers: { origin, 'content-type': 'application/json' },
+    body: JSON.stringify({ organizationId: id, joinCode: 'code', role: 'admin' })
+  });
+  for (const action of ['switch', 'join']) {
+    assert.equal((await handleOrganization(action, post('https://other.invalid'))).status, 403);
+    assert.equal((await handleOrganization(action, post('http://localhost:3000'))).status, 400);
+  }
+  assert.equal((await handleOrganization('current', {})).status, 409);
+});
+
+test('NextAuth refresh ignores client-provided selection, organization and role', async () => {
+  const token = { sub: id, selectionId: 'server-issued' };
+  assert.deepEqual(await authOptions.callbacks.jwt({
+    token, trigger: 'update',
+    session: { selectionId: 'other', organizationId: id, role: 'admin' }
+  }), token);
+});
+
+test('organization admins are blocked from every legacy permission during staging', async t => {
+  t.mock.method(authOptions.callbacks, 'session', async () => ({
+    user: { id, organizationAccount: true, role: 'admin' }
+  }));
+  for (const permission of ['admin', 'manage_inventory', 'view_inventory', 'own_preferences']) {
+    assert.equal((await authorize(permission)).denied.status, 403);
+  }
+  assert.equal(reads, 0);
 });
 
 test('financial reports require an active admin, even with a stale staff grant', async () => {

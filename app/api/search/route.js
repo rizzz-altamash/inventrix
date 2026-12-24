@@ -71,6 +71,7 @@ export async function GET(request) {
     // Search Users (Admin only)
     if (user.role === 'admin') {
       const users = await User.find({
+        organizationAccount: { $ne: true },
         $or: [
           { name: searchRegex },
           { email: searchRegex }

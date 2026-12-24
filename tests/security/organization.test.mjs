@@ -65,6 +65,9 @@ function fixtures(t) {
     value instanceof mongoose.Types.ObjectId ? value.equals(row[key]) : row[key] === value)) ?? null;
   t.mock.method(User, 'exists', async query => match([account], query));
   t.mock.method(Organization, 'exists', async query => match(organizations, query));
+  t.mock.method(Organization, 'findOne', query => ({
+    select: () => ({ lean: async () => match(organizations, query) })
+  }));
   t.mock.method(Membership, 'findOne', query => ({
     select: () => ({ lean: async () => match(members, query) })
   }));

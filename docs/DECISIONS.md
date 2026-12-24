@@ -32,6 +32,13 @@ Use shared collections with organization ownership on [Atlas M0](https://www.mon
 
 Use separate membership records, one selected organization per session and configurable INR and Asia/Kolkata defaults. The verified creator becomes the first administrator of a new organization. Staff use joining codes, email verification and admin approval. Dashboard and email notifications are planned. These onboarding flows remain pending. Preserve existing test records until the owner approves their disposition.
 
+## 0C.2B implementation decisions
+
+- Stage organization onboarding behind a server-only opt-in. Remove unrestricted public registration. Keep existing test sign-in working and deny new organization sessions access to legacy shared routes until each operation has a tenant boundary.
+- Require the original password and a single-use emailed token. Keep the token in the link fragment until the user confirms. A verification transaction provisions one organization administrator or one pending staff membership. This verifies the account email only. A separately supplied business contact email is unverified.
+- Use one expiring database selector per login. Organization switching cannot change another device's selection. Database-backed rate limits and the existing SMTP service avoid new providers.
+- Before rollout, confirm unique and TTL indexes, transaction support, mail delivery, scoped APIs and offline isolation. Add the confirmation UI in 0C.2D and notify reviewing administrators in 0C.2E.
+
 ## Open decisions
 
 | ID | Question | Needed before |

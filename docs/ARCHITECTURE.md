@@ -51,7 +51,27 @@ Organization isolation is pending. Registration, inventory, user search, alerts,
 
 [Join codes](../lib/organizationCode.js) use 16 random bytes. Keep plaintext only for issuance. A valid hash lookup can identify an active organization accepting requests. It grants no membership.
 
-[Access resolution](../lib/organizationAccess.js) expects an authenticated server subject and a selected organization. It checks active verified identity, approved membership and active organization. Resolve on each request and on organization switches. Use the returned scope with canAccess and organizationFilter. Filters produce BSON identifiers for queries and aggregation. Reconstructed browser objects are rejected. These helpers are not yet wired into application routes.
+[Access resolution](../lib/organizationAccess.js) expects an authenticated server subject and a selected organization. It checks active verified identity, approved membership and active organization. Resolve on each request and on organization switches. Use the returned scope with canAccess and organizationFilter. Filters produce BSON identifiers for queries and aggregation. Reconstructed browser objects are rejected. Membership sessions now use this resolver. Inventory handlers still require tenant filters.
+
+## Registration and membership sessions in 0C.2B
+
+The backend is staged. With `ORGANIZATION_ONBOARDING_ENABLED` absent or different from `true`, registration, verification and resend return HTTP 503. New organization sign-ins and sessions are disabled. Existing test accounts retain legacy sign-in. The previous unrestricted signup path was retired. The existing form lacks the required mode, and the confirmation page is pending 0C.2D. Keep the flag off on Vercel.
+
+| Endpoint | Contract |
+| --- | --- |
+| POST /api/auth/register | Strict JSON with name, email, password and mode. Use `create_organization` with organizationName and businessEmail, or `join_organization` with joinCode and optional department. Passwords require at least eight characters and at most 72 UTF-8 bytes. Eligible and duplicate emails receive a generic 202 response. |
+| POST /api/auth/resend-verification | Email only. Eligible unverified accounts rotate their digest after a 60-second cooldown. A generic 202 does not guarantee delivery. |
+| POST /api/auth/verify-email | Token and registration password. The future page reads the link fragment and requires confirmation. Owner verification returns the initial joining code once. Staff verification returns pending status. Never cache these responses or log tokens. |
+| GET /api/organizations/mine | Approved, active organizations for the signed-in organization account. |
+| GET /api/organizations/current | Selected organization, membership and grants, or 409 if selection is required. |
+| POST /api/organizations/switch | Same-origin JSON with organizationId. Revalidate destination membership, update only the current login, then refresh the client session. |
+| POST /api/organizations/join | Same-origin JSON with joinCode and optional department. An existing organization account can request another pending membership. |
+
+[Registration](../lib/registration.js) stores a pending intent and token digest in the user document. [Email delivery](../lib/mailer.js) uses the configured NEXTAUTH_URL and existing SMTP transport. The verification token expires after 30 minutes. [Provisioning](../lib/organizationOnboarding.js) runs in a MongoDB transaction with the conditional token claim. A new owner receives an approved administrator membership in a new organization only. Staff joining codes are checked again at confirmation. Failure aborts the claim and related writes.
+
+[Rate limits](../lib/authRateLimit.js) use shared hourly counters with TTL cleanup. Registration and resend each allow five attempts per email and 100 total per hour. Verification allows ten per token and 300 total per hour. Signed-in joining allows ten attempts per account per hour. These initial ceilings need workload review before rollout.
+
+[Membership sessions](../lib/membershipSession.js) bind a server-generated selector to one login for up to 24 hours. A single approved active organization is selected automatically. Multiple choices yield an identity-only session until selection. Each refresh checks the account, selector, organization and membership. Changes from client session updates cannot set the selection. Legacy business APIs reject organization sessions, including administrators, until 0C.2C. Legacy user search excludes organization accounts. Offline caches remain a separate 0C.3 concern.
 
 ## Proposed assistant
 
