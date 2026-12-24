@@ -1,0 +1,90 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { generateKeyPairSync } from 'node:crypto';
+import { spawn } from 'node:child_process';
+import { createInterface } from 'node:readline';
+import { fileURLToPath } from 'node:url';
+import mongoose from 'mongoose';
+import { startReplica } from '../database/replica.mjs';
+import { issueToolGrant } from '../../lib/aiGateway.js';
+import { workspaceKey } from '../../lib/workspace.js';
+import Product from '../../models/Product.js';
+import Movement from '../../models/InventoryMovement.js';
+import Membership from '../../models/Membership.js';
+import Organization from '../../models/Organization.js';
+import User from '../../models/User.js';
+
+const id = () => new mongoose.Types.ObjectId();
+
+test('signed operations use the owned disposable replica only', { timeout: 60000 }, async t => {
+  const stop = await startReplica();
+  t.after(stop);
+  const organizationId = id(), other = id(), productId = id(), userId = id(), membershipId = id();
+  await User.collection.insertOne({ _id: userId, emailVerified: true, isActive: true });
+  await Organization.collection.insertOne({ _id: organizationId, status: 'active' });
+  await Membership.collection.insertOne({
+    _id: membershipId, organizationId, userId, status: 'approved', role: 'admin', permissions: []
+  });
+  const base = {
+    organizationId, status: 'active', minimumStock: 8, maximumStock: 100,
+    price: 25, costPrice: 12, supplier: { contactEmail: 'private@example.invalid' }
+  };
+  await Product.collection.insertMany([
+    { ...base, _id: productId, name: 'Alpha', sku: 'A', currentStock: 8, brand: 'Example' },
+    { ...base, name: 'Beta', sku: 'B', currentStock: 0 },
+    { ...base, name: 'Gamma', sku: 'C', currentStock: 11 },
+    { ...base, name: 'Retired', sku: 'D', currentStock: 0, status: 'inactive' },
+    { ...base, organizationId: other, name: 'Foreign', sku: 'A', currentStock: 99 },
+    { ...base, organizationId: other, name: 'Foreign', sku: 'F', currentStock: 1 },
+    { ...base, organizationId: [organizationId, other], name: 'Mixed', sku: 'M', currentStock: 1 },
+    { ...base, status: ['active'], name: 'Malformed', sku: 'N', currentStock: 1 },
+    { sku: 'LEGACY', status: 'active', currentStock: 0, minimumStock: 8 }
+  ]);
+  const movement = {
+    organizationId, productId, timestamp: new Date(Date.now() - 60000),
+    type: 'out', quantity: 3, previousStock: 11, newStock: 8,
+    cost: { totalCost: 36 }, notes: 'private', userId
+  };
+  await Movement.collection.insertMany([
+    movement, { ...movement, _id: id(), organizationId: other, quantity: 90 },
+    { ...movement, _id: id(), timestamp: new Date(Date.now() - 9 * 86400000) },
+    { ...movement, _id: id(), productId: id() }
+  ]);
+
+  const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
+  const user = {
+    id: String(userId), organizationAccount: true, organizationId: String(organizationId),
+    selectionId: 'fixture', membershipId: String(membershipId), role: 'admin', permissions: []
+  };
+  const origin = 'https://fixture.invalid';
+  const request = new Request(origin, { headers: { origin, 'X-Inventrix-Workspace': workspaceKey(user) } });
+  const config = {
+    origin, session: async () => ({ user }), limit: async () => true,
+    signingKey: privateKey.export({ type: 'pkcs8', format: 'pem' })
+  };
+  const cwd = fileURLToPath(new URL('../../ai-backend/', import.meta.url));
+  const python = process.platform === 'win32' ? '.venv/Scripts/python.exe' : '.venv/bin/python';
+  const child = spawn(cwd + python, ['-m', 'tests.inventory_replica'], {
+    cwd, windowsHide: true, stdio: ['pipe', 'pipe', 'inherit'],
+    env: { PATH: process.env.PATH, SYSTEMROOT: process.env.SYSTEMROOT }
+  });
+  t.after(() => { if (child.exitCode === null) child.kill(); });
+  const closed = new Promise((resolve, reject) => {
+    child.once('error', reject);
+    child.once('close', resolve);
+  });
+  const send = value => child.stdin.write(JSON.stringify(value) + '\n');
+  send({
+    port: mongoose.connection.port, replica: mongoose.connection.client.options.replicaSet,
+    publicKey: publicKey.export({ type: 'spki', format: 'pem' })
+  });
+  let count = 0;
+  for await (const line of createInterface({ input: child.stdout })) {
+    const grant = await issueToolGrant(request, config, JSON.parse(line));
+    assert.ok(grant.token, 'Expected authorized fixture');
+    send(grant.token);
+    count++;
+  }
+  assert.equal(await closed, 0);
+  assert.equal(count, 9);
+});

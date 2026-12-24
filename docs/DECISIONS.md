@@ -23,6 +23,11 @@ Use uv 0.14.0 with standard CPython 3.14.11 x64 and a project-local environment.
 - D08. Use a dedicated RS256 key pair and fixed token type, issuer, audience and action for a bodyless access check. The gateway requires a verified organization session and inventory visibility. Legacy sessions are excluded. The assertion grants only access:check. No browser role, model input, session cookie or identity header can extend it.
 - D09. Limit assertions to 30 seconds with a unique ID. Reject reused IDs within one FastAPI process and fail closed at capacity. Recheck access after the call. Restart and multiple workers require a shared atomic replay store before deployment. A successful check conveys no ongoing access. Require a fresh decision before every protected retrieval and design operation binding before adding tools.
 
+## Phase 1C implementation decisions
+
+- D10. Issue a distinct five-second, one-use inventory grant per validated call. Sign the exact tool, normalized arguments and current role after a fresh workspace check. Keep the grant inside trusted services. Restrict staff to stock and low-stock lists. Restrict other initial tools to administrators. Omit financial, supplier, user and free-text movement fields for both roles.
+- D11. Use the dashboard active-product rule, including equality at minimum stock. Return server retrieval time and explicit partial coverage. Withhold aggregate totals above 1,000 products. Show only recorded movements for active SKUs. O03 remains open for sales, historical reconstruction, currency and valuation.
+
 ## Proposed implementation choices
 
 PyMongo Async, the Google Gen AI SDK, Qdrant Client, LangGraph and selective LangChain components remain candidates. Evaluate `gemini-3.1-flash-lite` and `gemini-embedding-2` before locking models. Vercel and Render are hosting targets.

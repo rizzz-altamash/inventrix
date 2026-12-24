@@ -4,6 +4,8 @@
 
 ## Synthetic dataset
 
+The Phase 1C [replica check](../tests/ai/inventory.test.mjs) and [Python assertions](../ai-backend/tests/inventory_replica.py) provide deterministic regression coverage for the five inventory tools. The fixture has three eligible products with 19 units, two low-stock products and one zero-stock product. These checks are separate from the labeled query benchmark below.
+
 Plan 150 distinct cases. Assign one primary category per case and add secondary tags for overlapping behaviors. Include English and Hinglish phrasing, exact SKUs, aliases, missing fields and date boundaries.
 
 | Primary category | Planned cases |

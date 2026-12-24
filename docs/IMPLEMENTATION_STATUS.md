@@ -1,8 +1,14 @@
 # Implementation status
 
-**2026-12-25 - Phase 1B signed access check verified locally. Activation pending.**
+**2026-12-25 - Phase 1C internal read tools verified on synthetic inventory. Activation pending.**
 
 The owner describes Vercel as a test deployment with approximately one or two test users and two or three products. Counts and Atlas tier were not checked remotely. Keep development free of paid services. No agent, vector index, supplier migration or assistant UI exists yet.
+
+## 2026-12-25 - Phase 1C handover
+
+- Owner requested Phase 1C. Added [five typed tools](../ai-backend/app/tools/inventory.py), per-call grant issuance and verification, [unit tests](../ai-backend/tests/test_inventory.py) and [disposable integration](../tests/ai/inventory.test.mjs). Locked PyMongo 4.20.3 and dnspython 2.9.2. No npm dependency changes. See [manual checks](../ai-backend/README.md).
+- Passed 50/50 Python tests with warnings as errors, 81/81 Node security tests, 8/8 opt-in gateway tests (seven overlap), one disposable MongoDB integration test, targeted ESLint, offline locked sync and package compatibility checks. The existing Node module-type warning remains. Nine signed requests generated ten monitored Python find commands. The integration used synthetic session and rate-limit callbacks, real membership queries and synthetic inventory on a local replica. It covered tenant collisions, legacy and malformed ownership, active status, equality, zero stock, partial lists, field exclusions and scoped movements. Timeout failures were simulated.
+- No HTTP tool route, real-data account, Atlas, app build, browser or model run. The fixture has no database authentication. Production read-only permissions and distributed replay protection remain unverified. No sales or valuation calculations. The 150-case benchmark remains proposed.
 
 ## 2026-12-25 - Phase 1B handover
 
@@ -136,7 +142,7 @@ Verification passed. An in-memory Python check resolved all 43 local Markdown li
 
 ## Before the next implementation
 
-1. Obtain approval for Phase 1C read-only inventory tools with synthetic fixtures, fresh operation-specific grants and authorization checks before reads.
+1. Obtain approval for Phase 1D synthetic supplier identity, product relationships, aliases and agreement applicability.
 2. Obtain separate authorization for Atlas catalog review and any migration. Keep real-data AI access blocked until authorization and isolation are verified.
 3. Resolve supplier cardinality, currency, stock history and contract semantics before enabling the corresponding tools. Review PDF licensing, provider privacy and storage before real uploads.
 4. Keep the placeholder exception limited to the service example. Do not edit live environment files.

@@ -1,8 +1,46 @@
 # Inventrix AI service
 
-Phase 1B adds a signed access check to the Phase 1A probes. No inventory,
-chat, model, or database integration is enabled in Python. Keep the service
-on loopback with one worker for local testing.
+Phase 1C adds internal inventory tools exercised on a disposable MongoDB
+replica. The HTTP service still exposes only probes, development documentation
+and the signed access check. Keep it on loopback with one worker.
+
+## Inventory tool verification
+
+From the repository root in Git Bash after the locked Python sync, run
+the following with a trusted MongoDB Community executable. Use the local
+portable path below if available. See the [database guide](../docs/DATABASE_VERIFICATION.md).
+
+```bash
+ai-backend/.venv/Scripts/python.exe -m pytest ai-backend/tests -q -W error
+npm run test:security
+INVENTRIX_TEST_AI=1 node --test tests/security/aiGateway.test.mjs
+INVENTRIX_MONGOD="$(cygpath -m "$TEMP")/inventrix-mongo-8.0.16/mongod.exe" node --test tests/ai/inventory.test.mjs
+```
+
+The last command starts a disposable replica and a Python child. The Node
+harness inserts synthetic records, resolves fixture memberships and sends
+short-lived grants over a private pipe. Python uses a single asynchronous
+client and asserts that the monitored operations are ten finds for nine
+calls. The fixture has no database authentication. Never pass a live URI.
+
+The [gateway](../lib/aiGateway.js) signs validated calls. The
+[dispatcher](app/tools/inventory.py) accepts only a signed token, the trusted
+verifier and a server-injected async database. No arbitrary query input is
+accepted. SKU arguments are normalized to uppercase and limited to 64 ASCII
+letters, digits or hyphens. List limits default to 20 and permit 1 to 50.
+
+| Tool | Arguments | Eligibility |
+| --- | --- | --- |
+| get_product_stock | sku | Approved inventory readers |
+| get_low_stock_products | optional limit | Approved inventory readers |
+| get_product_details | sku | Admin |
+| get_inventory_summary | None | Admin |
+| get_inventory_movements | sku, days (1–31), optional limit | Admin |
+
+All reads use active products only. The summary returns no totals above
+1,000 products. Check the status field for partial coverage and missing
+products. Movement windows use elapsed UTC days and exclude the upper
+bound. These are recorded stock changes. Sales and valuation remain deferred.
 
 ## Windows setup in Git Bash
 

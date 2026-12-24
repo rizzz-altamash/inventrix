@@ -127,6 +127,14 @@ The [gateway](../lib/aiGateway.js) handles same-origin POST /api/ai/access with 
 
 FastAPI checks POST /v1/access against a pinned RSA public key, validates strict identity and operation claims and consumes the assertion ID once per running worker. It has no independent live revocation lookup. Restart clears replay state. A disabled gateway or verifier returns 503. Health and readiness remain local process checks. See [local verification](../ai-backend/README.md).
 
+## Phase 1C internal inventory tools
+
+The [gateway helper](../lib/aiGateway.js) checks the supplied server session, active membership, workspace and rate limit for each tool request. It signs a strict Zod call as an inventrix-tool+jwt assertion. Python [verifies](../ai-backend/app/security/access.py) the separate token type, operation scope, five-second lifetime and replay ID. A Phase 1B access assertion cannot authorize a tool. A revocation after issuance can still race the read. Any future user-facing gateway must revalidate before delivery.
+
+The [typed contracts](../ai-backend/app/tools/contracts.py) and [dispatcher](../ai-backend/app/tools/inventory.py) apply the role policy before using a server-supplied PyMongo async database. Queries use BSON organization ownership, fixed projections, limited results, a 1,200 ms server query limit and a two-second operation deadline. Movement lookup additionally checks active product ownership and binds both IDs. See [tool contracts and tests](../ai-backend/README.md).
+
+The disposable harness is the only integration caller. No HTTP inventory endpoint, live connection pool, model or browser integration is configured. A dedicated least-privilege database account, shared replay tracking and live authorization checks remain prerequisites for real-data activation.
+
 ## Proposed assistant
 
 The root application stays independently deployable on Vercel. Render is a candidate for hosting the Python service. The assistant must be independently disableable without interrupting inventory CRUD.

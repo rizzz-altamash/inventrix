@@ -9,21 +9,32 @@ from cryptography.hazmat.primitives.serialization import load_pem_public_key
 from fastapi import HTTPException
 from pydantic import BaseModel, ConfigDict, StringConstraints
 
+from ..tools.contracts import ToolCall
+
 ObjectId = Annotated[str, StringConstraints(pattern=r"^[a-f0-9]{24}$")]
 
 
-class AccessClaims(BaseModel):
+class ServiceClaims(BaseModel):
     model_config = ConfigDict(strict=True, extra="forbid", frozen=True)
     iss: Literal["inventrix-web"]
     aud: Literal["inventrix-ai"]
     sub: ObjectId
     org: ObjectId
     membership: ObjectId
-    scope: Literal["access:check"]
-    action: Literal["POST /v1/access"]
     iat: int
     exp: int
     jti: str
+
+
+class AccessClaims(ServiceClaims):
+    scope: Literal["access:check"]
+    action: Literal["POST /v1/access"]
+
+
+class ToolClaims(ServiceClaims):
+    scope: Literal["inventory:read"]
+    role: Literal["admin", "staff"]
+    call: ToolCall
 
 
 class AccessVerifier:
@@ -38,21 +49,27 @@ class AccessVerifier:
         self.lock = Lock()
 
     def verify(self, token: str) -> AccessClaims:
+        return self._verify(token, AccessClaims, "inventrix-access+jwt", 30)
+
+    def verify_tool(self, token: str) -> ToolClaims:
+        return self._verify(token, ToolClaims, "inventrix-tool+jwt", 5)
+
+    def _verify[T: ServiceClaims](self, token: str, schema: type[T], typ: str, ttl: int) -> T:
         try:
             if not 0 < len(token) <= 4096:
                 raise ValueError
             decoded = jwt.decode_complete(
                 token, self.key, algorithms=["RS256"],
                 issuer="inventrix-web", audience="inventrix-ai",
-                options={"require": list(AccessClaims.model_fields), "strict_aud": True},
+                options={"require": list(schema.model_fields), "strict_aud": True},
             )
-            if decoded["header"] != {"alg": "RS256", "typ": "inventrix-access+jwt"}:
+            if decoded["header"] != {"alg": "RS256", "typ": typ}:
                 raise ValueError
-            claims = AccessClaims.model_validate(decoded["payload"])
+            claims = schema.model_validate(decoded["payload"])
             identifier = UUID(claims.jti)
             if identifier.version != 4 or str(identifier) != claims.jti:
                 raise ValueError
-            if not 0 < claims.exp - claims.iat <= 30:
+            if not 0 < claims.exp - claims.iat <= ttl:
                 raise ValueError
         except (jwt.InvalidTokenError, ValueError, TypeError, OverflowError):
             raise HTTPException(401) from None

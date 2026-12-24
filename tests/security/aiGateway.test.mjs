@@ -8,7 +8,7 @@ import User from '../../models/User.js';
 import Membership from '../../models/Membership.js';
 import Organization from '../../models/Organization.js';
 import { workspaceKey } from '../../lib/workspace.js';
-import { handleAccess } from '../../lib/aiGateway.js';
+import { handleAccess, issueToolGrant } from '../../lib/aiGateway.js';
 
 const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
 const origin = 'https://web.invalid';
@@ -39,6 +39,32 @@ beforeEach(t => {
     session: async () => ({ user }), limit: async () => true,
     send: async (url, opts) => { calls.push([url, opts]); return new Response(null, { status: 204 }); }
   };
+});
+
+test('tool grant binds normalized arguments and checks membership on every call', async () => {
+  const call = { tool: 'get_product_stock', sku: ' abc-2 ' };
+  const { token } = await issueToolGrant(request(), config, call);
+  const claims = JSON.parse(Buffer.from(token.split('.')[1], 'base64url'));
+  assert.deepEqual(claims.call, { tool: call.tool, sku: 'ABC-2' });
+  assert.equal(claims.exp - claims.iat, 5);
+  assert.equal(claims.role, 'staff');
+  assert.equal(claims.org, user.organizationId);
+  approved = false;
+  assert.equal((await issueToolGrant(request(), config, call)).denied, 403);
+});
+
+test('tool grants reject unsupported arguments, role escalation and stale workspaces', async () => {
+  const call = { tool: 'get_low_stock_products' };
+  for (const bad of [{ ...call, limit: 51 }, { ...call, role: 'admin' },
+    { ...call, organizationId: user.organizationId }, { tool: 'delete_product' },
+    { tool: 'get_product_stock', sku: { $ne: null } }]) {
+    assert.equal((await issueToolGrant(request(), config, bad)).denied, 400);
+  }
+  const summary = { tool: 'get_inventory_summary' };
+  assert.equal((await issueToolGrant(request(), config, summary)).denied, 403);
+  assert.equal((await issueToolGrant(request({ 'X-Inventrix-Workspace': 'old' }), config, call)).denied, 409);
+  config.limit = async () => false;
+  assert.equal((await issueToolGrant(request(), config, call)).denied, 429);
 });
 
 test('gateway signs only the verified access check and strips credentials', async () => {
