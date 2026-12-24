@@ -90,6 +90,16 @@
       "preferred": true
     }
   ],
+  "product_catalogs": [
+    {
+      "supplier_id": "000000000000000000000066",
+      "document_id": "000000000000000000000130",
+      "version": 1,
+      "state": "published",
+      "effective_from": "2026-01-01",
+      "products": ["0000000000000000000000ca", "0000000000000000000000ce"]
+    }
+  ],
   "agreements": [
     {
       "supplier_id": "000000000000000000000065",

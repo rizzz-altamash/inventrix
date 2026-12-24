@@ -35,7 +35,19 @@ Phase 1D [supplier tests](../ai-backend/tests/test_suppliers.py) exercise the id
 | E | Pending relationship only. |
 | F | Both suppliers retained. Northstar's A-only agreement is inapplicable. Riverbend is marked preferred. |
 
-The shared alias “Shared Trading” has two candidates. Neither is selected automatically. Regression tests cover restricted documents, invalid references, overlapping agreements and tenant boundaries. No delivery value, page citation, retrieval metric or end-to-end answer has been verified yet.
+The shared alias “Shared Trading” has two candidates. Neither is selected automatically. Regression tests cover restricted documents, invalid references, overlapping agreements and tenant boundaries.
+
+The [Phase 1E tests](../ai-backend/tests/test_ingestion.py) verified physical page attribution and text across 17 pages and 17 chunks. The five controlled files provide the following evidence.
+
+| Source | Page | Evidence |
+| --- | ---: | --- |
+| [Northstar v1](../ai-backend/tests/fixtures/pdfs/northstar-v1.pdf) | 4 | Six calendar days, outside the current evaluation date |
+| [Northstar v2](../ai-backend/tests/fixtures/pdfs/northstar-v2.pdf) | 4 | Ten calendar days |
+| [Riverbend v1](../ai-backend/tests/fixtures/pdfs/riverbend-v1.pdf) | 2 | Seven calendar days |
+| [Cedar v1](../ai-backend/tests/fixtures/pdfs/cedar-v1.pdf) | 6 | Five to ten calendar days |
+| [Riverbend catalog](../ai-backend/tests/fixtures/pdfs/riverbend-catalog-v1.pdf) | 1 | B and F have carton sizes of 24 and 12 pieces respectively |
+
+All delivery sections retain the custom-order exception. Catalog pack sizes must never substitute for inventory counts. Semantic retrieval, generated citations and the combined hybrid answer remain unevaluated.
 
 At a fixed evaluation time, use active products A, B and C with stock/minimum pairs 5/10, 8/8 and 4/12. Assign each a distinct verified supplier. Give A a ten-calendar-day agreement on page 4, B a seven-day agreement on page 2 and C a 5–10 day range on page 6. Grant the fixture user access to all three.
 

@@ -1,13 +1,35 @@
 # Inventrix AI service
 
-Phase 1D adds a synthetic supplier catalog alongside the internal inventory
-tools. The HTTP service still exposes only probes, development documentation
+Phase 1E adds local PDF ingestion for synthetic supplier documents.
+The HTTP service still exposes only probes, development documentation
 and the signed access check. Keep it on loopback with one worker.
+
+## PDF ingestion verification
+
+After the locked sync, run these commands from the repository root in Git Bash.
+
+```bash
+ai-backend/.venv/Scripts/python.exe -m pytest ai-backend/tests/test_ingestion.py -q -W error
+ai-backend/.venv/Scripts/python.exe -m pytest ai-backend/tests -q -W error
+```
+
+The five [PDF fixtures](tests/fixtures/pdfs) are synthetic. The optional
+`ai-backend/.venv/Scripts/python.exe ai-backend/tests/build_supplier_pdfs.py`
+command regenerates and overwrites only those five files with ReportLab.
+Use the [tests](tests/test_ingestion.py) as examples of ingest, scoped evidence
+lookup, retry, re-indexing and deletion. No credentials or servers are needed.
+
+Each Registry instance owns one local snapshot. It keeps original bytes and
+chunks in memory. Deleting a version drops the in-memory copy and blocks
+re-ingestion of that version for the instance lifetime. It leaves the source
+fixtures intact. A restart loses all state. Use only the supplied synthetic
+layout. OCR, arbitrary table detection, durable storage, embeddings and
+network uploads are outside this phase.
 
 ## Supplier fixture verification
 
 Run from the repository root in Git Bash. The [catalog](tests/fixtures/supplier_catalog.json)
-contains six products, three suppliers and four agreement versions. No server,
+contains six products, three suppliers, four agreement versions and a product catalog. No server,
 database or credentials are required.
 
 ```bash

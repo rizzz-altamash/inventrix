@@ -33,9 +33,14 @@ Use uv 0.14.0 with standard CPython 3.14.11 x64 and a project-local environment.
 - D12. Keep the supplier model synthetic. A single organization snapshot owns suppliers, product identities, explicit links and agreement versions. A unique name or alias remains a candidate for human verification. Keep all verified relationships visible to the fixture resolver, including non-preferred alternatives. Conflicting preferences require review.
 - D13. Use date-only, half-open applicability intervals and document-level grants in fixtures. Require one eligible published version per supplier and product for an unambiguous reference. Multiple eligible versions or documents return a conflict. These conventions leave O02 and O05 open for business approval before permanent adoption.
 
+## Phase 1E implementation decisions
+
+- D14. Use [pypdf](https://pypi.org/project/pypdf/) 7.4.2 (BSD-3-Clause) for controlled text extraction and [ReportLab](https://pypi.org/project/reportlab/) 5.2.0 (BSD) for development fixtures. Keep actual uploads disabled. O06 remains open for storage, retention and confidential processing.
+- D15. Keep the index local and in memory. Verify the entire replacement before publication. Preserve numbered clauses, page-local citations, exceptions and table headers. Use character limits with repeated structural labels initially. Recheck token limits and retrieval quality before adopting an embedding configuration.
+
 ## Proposed implementation choices
 
-PyMongo Async, the Google Gen AI SDK, Qdrant Client, LangGraph and selective LangChain components remain candidates. Evaluate `gemini-3.1-flash-lite` and `gemini-embedding-2` before locking models. Vercel and Render are hosting targets.
+The Google Gen AI SDK, Qdrant Client, LangGraph and selective LangChain components remain candidates. Evaluate `gemini-3.1-flash-lite` and `gemini-embedding-2` before locking models. Vercel and Render are hosting targets.
 
 Before adoption, verify current official releases, Windows and hosting compatibility, model lifecycle, data handling and pricing. Record the selected configuration and validation results. Recheck [Gemini models](https://ai.google.dev/gemini-api/docs/models), [pricing](https://ai.google.dev/gemini-api/docs/pricing), [PyMongo Async](https://www.mongodb.com/docs/languages/python/pymongo-driver/current/reference/migration/), [Qdrant search](https://qdrant.tech/documentation/concepts/search/) and [PyMuPDF licensing](https://pypi.org/project/PyMuPDF/).
 

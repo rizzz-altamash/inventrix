@@ -146,7 +146,19 @@ The [resolver](../ai-backend/app/suppliers/resolution.py) accepts a synthetic ad
 3. Consider only allowed, published agreements for the verified supplier, applicable product and explicit business date. Start is inclusive and the optional end is exclusive. Draft, superseded and deleted versions are excluded even for past dates.
 4. Return the document ID and version for a single eligible match. Multiple matches require review. Missing and restricted agreements share the same no-evidence outcome. A verified link alone does not establish contract coverage.
 
-The fixture has no public endpoint, supplier database, original PDFs, indexed chunks or contract term extraction. See the [separate transition review](DATABASE_VERIFICATION.md).
+The resolver has no public endpoint or supplier database. See the [separate transition review](DATABASE_VERIFICATION.md).
+
+## Phase 1E synthetic PDF ingestion
+
+The [in-memory registry](../ai-backend/app/ingestion/registry.py) takes one validated organization catalog. Every operation checks the fixture administrator, organization, document allowlist and exact version. The catalog determines supplier, document type, version, products and dates. A supplier catalog cannot establish an agreement. The PDF's visible labels must match the fixture metadata. They confer no permissions.
+
+1. Compare a SHA-256 content digest within one registry. Repeated identical inputs are idempotent. Reject reuse under another reference or a change to an indexed version.
+2. Extract text with [pypdf in a subprocess](../ai-backend/app/ingestion/pdf_worker.py). Bound input to 2 MiB, 24 physical pages, 12,000 characters per page and eight seconds. Reject malformed, encrypted, blank or unsupported pages. Parser limits and a subprocess do not provide an OS memory sandbox.
+3. [Chunk](../ai-backend/app/ingestion/extraction.py) one numbered section per page. Preserve whole clauses when possible. Repeat section and clause labels for continuations and repeat pipe-delimited headers without splitting table rows. Cap each chunk at 800 characters and each file at 256 chunks. Character counts are independent of provider token counts.
+4. Record the source version, organization, supplier, product scope, dates, admin access, digest, physical page, section and ordinal. Chunk IDs include the source identity, digest, chunker revision, page and ordinal. Treat all extracted text as untrusted evidence.
+5. Stage and verify the complete local batch under a lock before replacement. Failed initial indexing permits retry. Failed re-indexing preserves the last verified batch. Deletion removes the batch and marks its private snapshot version deleted. Read only published, authorized and applicable versions by SKU and business date. Conflicts withhold evidence.
+
+This is a controlled fixture pipeline. The original files, registry and index lifecycle for real uploads still require separate design and approval. No vector index or live upload service is active.
 
 ## Proposed assistant
 

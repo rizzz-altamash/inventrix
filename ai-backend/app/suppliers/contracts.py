@@ -29,7 +29,7 @@ class Link(StrictModel):
     preferred: bool = False
 
 
-class Agreement(StrictModel):
+class DocumentVersion(StrictModel):
     supplier_id: ObjectId
     document_id: ObjectId
     version: int = Field(ge=1)
@@ -49,12 +49,21 @@ class Agreement(StrictModel):
         return self
 
 
+class Agreement(DocumentVersion):
+    kind: Literal["agreement"] = "agreement"
+
+
+class ProductCatalog(DocumentVersion):
+    kind: Literal["catalog"] = "catalog"
+
+
 class Catalog(StrictModel):
     organization_id: ObjectId
     suppliers: tuple[Supplier, ...] = Field(max_length=1000)
     products: tuple[Product, ...] = Field(max_length=1000)
     links: tuple[Link, ...] = Field(max_length=5000)
     agreements: tuple[Agreement, ...] = Field(max_length=5000)
+    product_catalogs: tuple[ProductCatalog, ...] = Field(default=(), max_length=5000)
 
     @model_validator(mode="after")
     def validate_references(self) -> Self:
@@ -76,12 +85,13 @@ class Catalog(StrictModel):
 
         owners = {}
         versions = set()
-        for row in self.agreements:
+        for row in (*self.agreements, *self.product_catalogs):
             key = (row.document_id, row.version)
             if key in versions or row.supplier_id not in suppliers:
                 raise ValueError("Duplicate version or unresolved supplier")
-            if owners.setdefault(row.document_id, row.supplier_id) != row.supplier_id:
-                raise ValueError("A document cannot change supplier across versions")
+            owner = (row.supplier_id, row.kind)
+            if owners.setdefault(row.document_id, owner) != owner:
+                raise ValueError("A document cannot change supplier or kind across versions")
             if row.products != "all" and not set(row.products) <= products:
                 raise ValueError("Unresolved agreement product")
             versions.add(key)
