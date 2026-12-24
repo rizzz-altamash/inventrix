@@ -1,5 +1,6 @@
 'use client';
 
+import AccessScreen from '@/components/auth/AccessScreen';
 import { destination } from '@/lib/authNavigation';
 import { useSession } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
@@ -67,17 +68,7 @@ export default function Home() {
     }
   }, [session, status, router]);
 
-  if (status === 'loading') {
-    return (
-      <div className="min-h-screen bg-gradient-to-br from-slate-900 via-purple-900 to-slate-900 flex items-center justify-center">
-        <div className="animate-spin rounded-full h-32 w-32 border-b-2 border-white"></div>
-      </div>
-    );
-  }
-
-  if (session) {
-    return null; // Will redirect to dashboard
-  }
+  if (status === 'loading' || session) return <AccessScreen />;
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-900 via-purple-900 to-slate-900">

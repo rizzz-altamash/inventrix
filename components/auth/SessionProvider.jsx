@@ -1,5 +1,6 @@
 'use client';
 
+import AccessScreen from '@/components/auth/AccessScreen';
 import { SessionProvider, signOut, useSession } from 'next-auth/react';
 import { useEffect, useState } from 'react';
 import { epoch, forgetTab, invalidateTabs, logoutPending, readTab } from '@/lib/offlineSession';
@@ -26,11 +27,13 @@ function Lifetime({ children }) {
       window.location.reload();
     };
     const timer = setTimeout(expire, Math.max(0, remaining));
-    const refresh = () => {
+    const refresh = event => {
       if (Date.parse(data.expires) <= Date.now()) return expire();
       if (navigator.onLine && !document.hidden) {
         if (data.offline) window.location.reload();
-        else update();
+        // NextAuth handles visibility in the background. Explicit update()
+        // sets status to loading and would unmount the entire workspace.
+        else if (event.type === 'online') void update();
       }
     };
     window.addEventListener('online', refresh);
@@ -47,7 +50,13 @@ function Lifetime({ children }) {
 export default function AuthSessionProvider({ children }) {
   const [initial, setInitial] = useState(null);
   const [locked, setLocked] = useState(false);
+  const [online, setOnline] = useState(false);
   useEffect(() => {
+    // NextAuth v4's refetchWhenOffline only controls polling, not focus.
+    const connectivity = () => setOnline(navigator.onLine);
+    connectivity();
+    window.addEventListener('online', connectivity);
+    window.addEventListener('offline', connectivity);
     // next-pwa's Pages Router entry does not run in the App Router.
     if (process.env.NODE_ENV === 'production' && 'serviceWorker' in navigator) {
       navigator.serviceWorker.register('/sw.js').catch(() => {
@@ -70,6 +79,8 @@ export default function AuthSessionProvider({ children }) {
     const tab = !navigator.onLine && readTab();
     setInitial({ session: tab ? { user: tab.user, expires: tab.expires, offline: true } : undefined });
     return () => {
+      window.removeEventListener('online', connectivity);
+      window.removeEventListener('offline', connectivity);
       window.removeEventListener('inventrix-lock', lock);
       window.removeEventListener('storage', changed);
     };
@@ -99,9 +110,9 @@ export default function AuthSessionProvider({ children }) {
   }, [locked]);
 
   if (locked) return <main className="p-8 text-center">Inventory locked. Sign-out will finish when connected.</main>;
-  if (!initial) return <p role="status">Checking session...</p>;
+  if (!initial) return <AccessScreen />;
   return (
-    <SessionProvider session={initial.session} refetchOnWindowFocus={false} refetchWhenOffline={false}>
+    <SessionProvider session={initial.session} refetchOnWindowFocus={online && !initial.session?.offline} refetchWhenOffline={false}>
       <Lifetime>{children}</Lifetime>
     </SessionProvider>
   );

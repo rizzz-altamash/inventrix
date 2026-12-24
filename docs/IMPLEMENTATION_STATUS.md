@@ -4,6 +4,15 @@
 
 The owner describes Vercel as a test deployment with approximately one or two test users and two or three products. Counts and Atlas tier were not checked remotely. Keep development free of paid services. No AI service, vector index, supplier migration or assistant UI exists yet.
 
+## 2026-12-25 - Access screen
+
+- Shared branded loading UI for session startup, protected routes, home redirect, organization selection and reports. No artificial wait or new dependency. Checked server-rendered UI in Chromium at 390 x 780 and 1280 x 720. Targeted ESLint and 74 security tests passed.
+
+## 2026-12-25 - Browser focus regression
+
+- [Session provider](../components/auth/SessionProvider.jsx) uses NextAuth background focus refresh while online. Explicit session updates are reserved for reconnect. Initial access, expiry, workspace changes and offline recovery retain their checks.
+- An isolated Chrome run with synthetic sessions preserved a stock form draft during a 2.25-second focus check and offline tab switch. Revoked access redirected to sign-in. Isolated build, JSX lint, 74 security tests and whitespace checks passed. Manual repeat: type a quantity, switch tabs and return before submitting.
+
 ## Phase 0C.3A handover
 
 - Owner approved reliability verification. Updated the inventory hook, tab invalidation, storage warning, stock form reset and [browser regressions](../tests/browser/scenarios.mjs). No dependencies, project file deletions, live data, environment file changes or deployment.

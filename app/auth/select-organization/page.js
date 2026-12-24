@@ -1,5 +1,6 @@
 'use client';
 
+import AccessScreen from '@/components/auth/AccessScreen';
 import useWorkspaceFetch from '@/hooks/useWorkspaceFetch';
 import { useEffect, useState } from 'react';
 import { lockAndSignOut } from '@/components/auth/SessionProvider';
@@ -16,7 +17,7 @@ export default function SelectOrganization() {
     if (status !== 'loading' && !user?.organizationAccount) window.location.replace(destination(user));
   }, [status, user]);
 
-  if (!user?.organizationAccount) return <AuthLayout title="Checking your session..." />;
+  if (!user?.organizationAccount) return <AccessScreen />;
   return <Choices key={user.selectionId + user.organizationId} user={user} />;
 }
 

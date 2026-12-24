@@ -1,5 +1,6 @@
 'use client';
 
+import AccessScreen from '@/components/auth/AccessScreen';
 import { useEffect } from 'react';
 import { useSession } from 'next-auth/react';
 import { usePathname, useRouter } from 'next/navigation';
@@ -53,7 +54,7 @@ export default function InventoryProvider({ children }) {
       <button className="block mx-auto mt-4 text-indigo-700" onClick={() => location.reload()}>Retry</button>
     </main>;
   }
-  if (status !== 'authenticated' || target !== '/dashboard') return <p role="status">Checking access...</p>;
+  if (status !== 'authenticated' || target !== '/dashboard') return <AccessScreen />;
   const key = [user.id, user.selectionId, user.organizationId, user.role, user.permissions].join(':');
   return <Workspace key={key}>{children}</Workspace>;
 }

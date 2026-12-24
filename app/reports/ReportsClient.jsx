@@ -1,5 +1,6 @@
 "use client";
 
+import AccessScreen from '@/components/auth/AccessScreen';
 import useWorkspaceFetch from '@/hooks/useWorkspaceFetch';
 import { useSession } from 'next-auth/react';
 import { useState, useEffect, useCallback } from 'react';
@@ -112,7 +113,7 @@ const CustomizedStockDot = (props) => {
 
 export default function ReportsClient() {
   const { data: session, status } = useSession();
-  if (status === 'loading') return <p role="status">Checking report access...</p>;
+  if (status === 'loading') return <AccessScreen message="Checking report access..." />;
   if (!session) return <p role="alert">Sign in to access reports.</p>;
   if (session.user.role !== 'admin') {
     return <p role="alert">Financial reports are available to administrators only.</p>;
