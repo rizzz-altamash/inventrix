@@ -23,7 +23,7 @@ The repository root contains a JavaScript Next.js App Router application. [Packa
 | [InventoryMovement](../models/InventoryMovement.js) | Product and user references, optional approver, movement type, reason, quantity, previous and new stock, timestamp and optional cost. |
 | [User](../models/User.js) | Role, permissions, active status, preferences and sensitive authentication fields. Exclude this collection from assistant inventory access. |
 
-No tenant key, canonical supplier reference or document registry was found in these schemas. Collection names, live indexes, record quality and deployed configuration require separate verification.
+Inventory schemas now include an organization key. A canonical supplier reference and document registry remain pending. Collection names, live indexes, record quality and deployed configuration require separate verification.
 
 ### Findings at the 0A audit
 
@@ -110,12 +110,12 @@ After verification commits, or after a signed-in user joins another organization
 | Operation | Ownership boundary |
 | --- | --- |
 | Products and categories | Scope lists, counts, duplicate checks, references, updates and deletes. Product deletion applies the same ownership filter to movement cleanup. |
-| Movements | Resolve and update the product with both identifiers. Assign the same ownership to the movement. The two writes remain separate operations. |
+| Movements | Resolve and update the product with both identifiers. Assign the same ownership to the movement. The movement insert and conditional stock update share one transaction. |
 | Dashboard and reports | Filter source documents, aggregation inputs, category joins and populated references. Financial reports require admin access. |
 | Search and attribution | Match current approved member IDs before retrieving organization users. Admin search displays membership role and department. Legacy searches exclude organization accounts. |
 | Stock alerts | Select low-stock rows and eligible opted-in memberships in the same business. Require active verified organization users. Legacy notifications retain account preferences and exclude organization users. |
 
-Compound indexes are declared with automatic indexing disabled for inventory models. Atlas index enforcement must be verified separately. Signup remains disabled by default. Existing client caches, backups and queued movements require 0C.3 isolation before shared-device use.
+Compound indexes are declared with automatic indexing disabled for inventory models. The [database suite](../tests/database/tenancy.test.mjs) verified scoped uniqueness, real aggregation and population, membership lifecycle, concurrent sales and transaction rollback on a disposable MongoDB 8.0.16 replica set. The launcher uses a new temporary data directory and checks the local process and replica set identity. The [index review helper](../scripts/inventory-index-review.mjs) accepts an authorized database handle and performs only metadata reads, counts and duplicate scans. Atlas index enforcement must be verified separately using the [transition guide](DATABASE_VERIFICATION.md). Signup remains disabled by default. Existing client caches, backups and queued movements require 0C.3 isolation before shared-device use.
 
 ## Proposed assistant
 

@@ -65,6 +65,12 @@ Use separate membership records, one selected organization per session and confi
 - Send post-commit notifications using existing SMTP. Respect the organization notification setting and individual administrator preferences. Links open Team without granting approval. A rejection reason is shared with the applicant. Email is best effort and the dashboard remains authoritative.
 - Regeneration is explicit and can recover an unavailable code. Previous codes and related unverified signups become invalid. Verified pending requests and existing memberships remain intact. Do not automatically rotate codes.
 
+## 0C.2F verification decisions
+
+- Preserve test accounts and unassigned inventory in the legacy namespace until the owner decides otherwise. Do not assign an arbitrary organization, delete rows or infer ownership. Isolate all verification writes in a disposable replica set with synthetic identities.
+- Rehearse replacement indexes alongside the old global constraints. Global indexes still prevent cross-tenant reuse until removed. Once different tenants reuse a key, the old unique index can fail to rebuild. Verify the original comparison rules again before rollback.
+- Keep the [catalog review](../scripts/inventory-index-review.mjs) read-only. No cloud migration command is wired to the application or its environment. Follow the [transition and rollback guide](DATABASE_VERIFICATION.md) under separate authorization. Keep activation deferred pending review of the actual catalog and browser isolation.
+
 ## Open decisions
 
 | ID | Question | Needed before |

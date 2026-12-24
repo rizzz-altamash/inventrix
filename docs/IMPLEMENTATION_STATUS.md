@@ -1,10 +1,18 @@
 # Implementation status
 
-**2026-12-24 — Phase 0C.2E team management complete locally — Activation deferred**
+**2026-12-24 — Phase 0C.2F database verification complete locally — Activation deferred**
 
 The owner describes Vercel as a test deployment with approximately one or two test users and two or three products. Counts and Atlas tier were not checked remotely. Keep development free of paid services. No AI service, vector index, supplier migration or assistant UI exists yet.
 
-## Phase 0C.2E handover
+## Phase 0C.2F handover
+
+- Added npm run test:db, the [disposable launcher](../tests/database/replica.mjs), [integration suite](../tests/database/tenancy.test.mjs), [read-only index review](../scripts/inventory-index-review.mjs) and [migration and rollback guide](DATABASE_VERIFICATION.md). No runtime code, indexes on existing databases, dependency versions or environment files were changed.
+- Ran MongoDB Community 8.0.16 on a temporary single-member replica set using Node 24.22.1. The Windows ZIP executable had no Authenticode signature. Two independent HTTPS downloads from the official archive matched in SHA-256, size and ZIP CRC. The full archive checksum was not verified. The portable executable remains outside the repository for reruns. No MongoDB system service was installed.
+- Final database suite passed 12/12 including the parent test and eleven scenarios. Security suite passed 74/74. Full source ESLint and Git whitespace checks passed. Node still warns about implicit module type. A strict rollback assertion initially expected an acknowledged abort. The server had already ended the transaction after validation error 121. The test also accepts abort error 251 and checks that no history or stock changes persisted.
+- Verified unique and TTL definitions, old index conflicts, replacement and rollback boundaries, malformed fixtures, tenant and legacy isolation, reports, search, concurrent sales and verification, approval, suspension, switching and rotation. Synthetic SMTP and HTTP session boundaries were used. No Atlas, real email, browser, cloud index change or deployment was involved.
+- Preserve all current test records. The actual Atlas catalog and data remain unverified. Onboarding remains disabled by default. Next proposed milestone is 0C.3 browser and offline isolation.
+
+## Historical Phase 0C.2E handover
 
 - Added [Team](../app/team/page.js), [staff endpoints](../app/api/organizations/team/route.js), [code rotation](../app/api/organizations/join-code/rotate/route.js), [team logic](../lib/team.js) and [tests](../tests/security/team.test.mjs). Updated sidebar, dashboard code card, product, inventory and activity controls, onboarding, registration, organization handlers, mailer and regression fixtures. No new dependencies or project file deletions.
 - Admins see a pending count and can review, change grants, suspend or reactivate staff in one organization. The code can be regenerated after confirmation. Verified joins notify eligible administrators. Approval and rejection notify the applicant. Notification failures do not roll back a decision.
@@ -88,8 +96,8 @@ Verification passed. An in-memory Python check resolved all 43 local Markdown li
 
 ## Before the next implementation
 
-1. Plan 0C.2F isolated database verification, transaction tests and legacy index review. Obtain separate approval before implementation.
-2. Test database-level isolation and indexes in 0C.2F. In 0C.3 isolate browser caches and offline queues. Keep real-data AI access blocked until authorization and isolation are verified.
+1. Plan 0C.3 offline isolation and browser verification. Obtain approval before implementation.
+2. Obtain separate authorization for Atlas catalog review and any migration. Keep real-data AI access blocked until authorization and isolation are verified.
 3. Resolve supplier cardinality, currency, stock history and contract semantics before enabling the corresponding tools. Review PDF licensing, provider privacy and storage before real uploads.
 4. During future scaffolding, account for the root ignore rule `.env*` when introducing placeholder templates. Do not edit live environment files.
 

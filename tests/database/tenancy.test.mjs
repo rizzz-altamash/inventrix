@@ -1,0 +1,310 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { registerHooks } from 'node:module';
+import { randomUUID } from 'node:crypto';
+import mongoose from 'mongoose';
+import nodemailer from 'nodemailer';
+import { startReplica } from './replica.mjs';
+import { reviewInventoryIndexes } from '../../scripts/inventory-index-review.mjs';
+import User from '../../models/User.js';
+import Product from '../../models/Product.js';
+import Category from '../../models/Category.js';
+import Movement from '../../models/InventoryMovement.js';
+import Membership from '../../models/Membership.js';
+import Organization from '../../models/Organization.js';
+import { handleRegistration } from '../../lib/registration.js';
+import { membershipSession, startSelection } from '../../lib/membershipSession.js';
+
+process.env.NEXTAUTH_URL = 'https://fixture.invalid';
+process.env.NEXTAUTH_SECRET = randomUUID();
+process.env.ORGANIZATION_ONBOARDING_ENABLED = 'true';
+
+// Resolve the Next.js aliases in Node. Replace only the HTTP session boundary
+// and eager auth bootstrap. All model reads, writes and aggregations use MongoDB.
+const root = new URL('../../', import.meta.url);
+const hooks = registerHooks({
+  resolve(name, ctx, next) {
+    if (!['app/', 'lib/'].some(dir => ctx.parentURL?.startsWith(new URL(dir, root).href))) return next(name, ctx);
+    if (name === 'next/server') return next('next/server.js', ctx);
+    if (name === 'next-auth/next' || /^\.\/auth(\.js)?$/.test(name)) {
+      const source = name === 'next-auth/next'
+        ? 'export const getServerSession = () => globalThis.readFixtureSession()'
+        : 'export const authOptions = {}';
+      return { shortCircuit: true, url: 'data:text/javascript,' + encodeURIComponent(source) };
+    }
+    if (name.startsWith('.') || name.startsWith('@/')) {
+      const url = name.startsWith('@/') ? new URL(name.slice(2), root) : new URL(name, ctx.parentURL);
+      return { shortCircuit: true, url: url.href + (name.endsWith('.js') ? '' : '.js') };
+    }
+    return next(name, ctx);
+  }
+});
+const routes = {};
+for (const name of ['products', 'products/[id]', 'categories', 'inventory/movement', 'reports',
+  'dashboard', 'search', 'organizations/team', 'organizations/join-code/rotate', 'organizations/switch']) {
+  routes[name] = await import('../../app/api/' + name + '/route.js');
+}
+hooks.deregister();
+
+const request = (body, query = '') => new Request('https://fixture.invalid/' + query, body ? {
+  method: 'POST', headers: { origin: process.env.NEXTAUTH_URL, 'content-type': 'application/json' },
+  body: JSON.stringify(body)
+} : {});
+const call = (action, body) => handleRegistration(action, request(body), async () => {});
+const post = (path, body) => routes[path].POST(request(body));
+const get = (path, query) => routes[path].GET(request(null, query));
+const as = (account, selection) => {
+  globalThis.readFixtureSession = async () => ({ user: await membershipSession(account, selection) });
+};
+const mails = [];
+const password = randomUUID();
+async function register(name, joinCode) {
+  const email = name + '@example.invalid';
+  const intent = joinCode ? { mode: 'join_organization', joinCode } :
+    { mode: 'create_organization', organizationName: name, businessEmail: email };
+  assert.equal((await call('register', { name, email, password, ...intent })).status, 202);
+  const token = mails.find(m => m.to.address === email).html.match(/#token=([0-9a-f]{64})/)[1];
+  return { token, email };
+}
+async function verify({ token, email }) {
+  const response = await call('verify', { token, password });
+  assert.equal(response.status, 200);
+  const account = await User.findOne({ email }).lean();
+  assert.equal(account.emailVerified, true);
+  return { account, ...await response.json() };
+}
+
+test('isolated MongoDB replica set', { timeout: 150000 }, async t => {
+  const stop = await startReplica();
+  t.after(stop);
+  t.mock.method(nodemailer, 'createTransport', () => ({ async sendMail(mail) { mails.push(mail); } }));
+  const db = mongoose.connection.db;
+  for (const model of Object.values(mongoose.models)) {
+    await model.createCollection();
+    if (![Product, Category].includes(model)) await model.createIndexes();
+  }
+
+  await t.test('legacy global indexes block reuse until scoped replacements are built', async () => {
+    for (const [model, field] of [[Product, 'sku'], [Category, 'name']]) {
+      const key = { [field]: 1 };
+      const name = 'fixture_global_' + field;
+      await model.collection.createIndex(key, { unique: true, name });
+      await model.collection.insertOne({ [field]: 'LEGACY', status: 'active' });
+      await model.createIndexes();
+      const summary = (await reviewInventoryIndexes(db))[model.collection.name];
+      assert.deepEqual(summary.globalUnique, [name]);
+      assert.equal(summary.scopedUnique, true);
+      assert.equal(summary.legacyRows, 1);
+      const item = { [field]: 'LEGACY', organizationId: new mongoose.Types.ObjectId() };
+      await assert.rejects(model.collection.insertOne(item), { code: 11000 });
+      // All index operations in this file target only this process's disposable replica.
+      await model.collection.dropIndex(name);
+      await model.collection.createIndex(key, { unique: true, name });
+      await model.collection.dropIndex(name);
+      await model.collection.insertOne(item);
+      await assert.rejects(model.collection.insertOne({ [field]: 'LEGACY' }), { code: 11000 });
+      await assert.rejects(model.collection.createIndex(key, { unique: true, name }), { code: 11000 });
+    }
+    for (const summary of Object.values(await reviewInventoryIndexes(db))) {
+      assert.deepEqual(summary.globalUnique, []);
+      assert.equal(summary.scopedDuplicates, 0);
+      assert.equal(summary.globalDuplicates, 1);
+    }
+  });
+
+  await t.test('preflight flags malformed ownership, conflicting indexes and duplicate groups', async () => {
+    const scratch = db.client.db('inventrix_preflight_fixture');
+    const categories = scratch.collection('categories');
+    await categories.insertMany([{ name: 'Tea' }, { name: 'tea' }, { name: ' ', organizationId: null }]);
+    await categories.createIndex({ organizationId: 1, name: 1 }, { unique: true });
+    await scratch.collection('products').insertMany([
+      { sku: 'ONE' }, { sku: 'ONE' }, { sku: 'invalid', organizationId: 'untyped' }
+    ]);
+    const report = await reviewInventoryIndexes(scratch);
+    assert.equal(report.categories.scopedUnique, false);
+    assert.equal(report.categories.conflictingDefinitions.length, 1);
+    for (const collection of Object.values(report)) {
+      assert.equal(collection.invalidOwnership, 1);
+      assert.equal(collection.invalidKeys, 1);
+      assert.equal(collection.scopedDuplicates, 1);
+    }
+  });
+
+  await t.test('identity, membership, selection, rate limit and movement indexes exist', async () => {
+    const indexes = async model => model.collection.indexes();
+    for (const [model, key] of [[User, { email: 1 }], [Membership, { organizationId: 1, userId: 1 }],
+      [Organization, { joinCodeHash: 1 }], [Organization, { slug: 1 }]]) {
+      assert.ok((await indexes(model)).some(i => i.unique && JSON.stringify(i.key) === JSON.stringify(key)));
+    }
+    for (const model of [mongoose.models.OrganizationSelection, mongoose.models.AuthBucket]) {
+      assert.ok((await indexes(model)).some(i => i.key.expiresAt === 1 && i.expireAfterSeconds === 0));
+    }
+    assert.ok((await indexes(Movement)).some(i => i.key.organizationId === 1 && i.key.timestamp === -1));
+  });
+
+  const first = await register('north');
+  const a = await verify(first);
+  const b = await verify(await register('south'));
+  const selectA = await startSelection(a.account);
+  const selectB = await startSelection(b.account);
+  const product = (category, name) => ({
+    category, sku: 'shared-01', name, price: 10, costPrice: 4, minimumStock: 0, currentStock: 10
+  });
+  async function seed(owner, selection, label) {
+    as(owner.account, selection);
+    const category = await post('categories', { name: label === 'North' ? 'Tea' : 'tea' });
+    assert.equal(category.status, 201);
+    const categoryId = (await category.json())._id;
+    const created = await post('products', product(categoryId, label));
+    assert.equal(created.status, 201);
+    return { categoryId, productId: (await created.json())._id };
+  }
+  const north = await seed(a, selectA, 'North');
+  const south = await seed(b, selectB, 'South');
+  as(a.account, selectA);
+
+  await t.test('two tenants share a SKU and category name but local duplicates fail', async () => {
+    assert.equal((await call('verify', { token: first.token, password })).status, 400);
+    await assert.rejects(Category.create({ organizationId: a.organizationId, name: 'TEA' }), { code: 11000 });
+    await assert.rejects(Product.create({ ...product(north.categoryId, 'Duplicate'), organizationId: a.organizationId }),
+      { code: 11000 });
+    assert.equal((await post('products', { ...product(south.categoryId, 'Foreign'), sku: 'OTHER' })).status, 404);
+    assert.equal((await routes['products/[id]'].GET(request(), { params: { id: south.productId } })).status, 404);
+    assert.equal((await post('inventory/movement', { productId: south.productId, type: 'out', quantity: 1 })).status, 404);
+  });
+
+  await t.test('list, search, populated references, dashboard and reports exclude other tenants', async () => {
+    const products = await (await get('products')).json();
+    assert.equal(products.pagination.total, 1);
+    assert.equal(products.products[0].category.name, 'Tea');
+    assert.equal((await (await get('search', '?q=South')).json()).results.length, 0);
+    const dashboard = await (await get('dashboard')).json();
+    assert.equal(dashboard.stats.totalValue, 100);
+    assert.equal(dashboard.categoryDistribution[0].name, 'Tea');
+    assert.equal((await (await get('reports')).json()).keyMetrics.totalValue, 100);
+  });
+
+  await t.test('legacy inventory stays unassigned and cannot link to scoped resources', async () => {
+    const legacyUser = await User.create({ name: 'Legacy', email: 'legacy@example.invalid', password: randomUUID(), role: 'admin' });
+    globalThis.readFixtureSession = () => ({ user: { id: String(legacyUser._id), role: 'admin' } });
+    try {
+      const legacy = await (await get('products')).json();
+      assert.equal(legacy.products.length, 1);
+      assert.equal(legacy.products[0].sku, 'LEGACY');
+      assert.ok(legacy.products.every(item => !item.organizationId));
+      assert.equal((await post('products', product(north.categoryId, 'Invalid'))).status, 404);
+      assert.equal((await post('inventory/movement', { productId: north.productId, type: 'in', quantity: 1 })).status, 404);
+      const category = await post('categories', { name: 'Tea' });
+      assert.equal(category.status, 201);
+      const created = await post('products', product((await category.json())._id, 'Legacy item'));
+      assert.equal(created.status, 201);
+      const legacyItem = await created.json();
+      assert.equal(Object.hasOwn(legacyItem, 'organizationId'), false);
+      assert.equal((await post('inventory/movement', { productId: legacyItem._id, type: 'in', quantity: 1 })).status, 200);
+      assert.equal(await Movement.countDocuments({ productId: legacyItem._id, organizationId: { $exists: false } }), 1);
+      assert.equal((await User.findById(legacyUser._id)).organizationAccount, false);
+    } finally { as(a.account, selectA); }
+    assert.equal((await (await get('products')).json()).pagination.total, 1);
+    assert.equal((await (await get('inventory/movement')).json()).pagination.total, 0);
+  });
+
+  const move = quantity => post('inventory/movement', { productId: north.productId, type: 'out', quantity });
+  await t.test('competing sales serialize and overselling never commits', async () => {
+    const sales = await Promise.all([move(2), move(2), move(2)]);
+    assert.deepEqual(sales.map(r => r.status), [200, 200, 200]);
+    const last = await Promise.all([move(3), move(3)]);
+    assert.deepEqual(last.map(r => r.status).sort(), [200, 400]);
+    const item = await Product.findById(north.productId);
+    assert.equal(item.currentStock, 1);
+    assert.equal(item.totalSold, 9);
+    const history = await Movement.find({ productId: north.productId }).sort({ previousStock: -1 });
+    assert.deepEqual(history.map(m => [m.previousStock, m.newStock]), [[10, 8], [8, 6], [6, 4], [4, 1]]);
+    assert.equal((await Product.findById(south.productId)).currentStock, 10);
+  });
+
+  await t.test('a database rejection after history insertion rolls back the movement', async t => {
+    const client = mongoose.connection.getClient();
+    const events = [];
+    const succeeded = event => {
+      if (['insert', 'abortTransaction'].includes(event.commandName)) events.push(event.commandName);
+    };
+    const failed = event => {
+      if (event.commandName === 'findAndModify') events.push(event.failure.code);
+      // The validation failure may already have ended the server transaction.
+      if (event.commandName === 'abortTransaction' && event.failure.code === 251) {
+        events.push('abortTransaction');
+      }
+    };
+    client.on('commandSucceeded', succeeded);
+    client.on('commandFailed', failed);
+    const log = t.mock.method(console, 'error', () => {});
+    const before = await Movement.countDocuments();
+    await db.command({ collMod: Product.collection.name, validator: { currentStock: { $gt: 0 } } });
+    try {
+      const response = await move(1);
+      assert.equal(response.status, 500);
+      assert.deepEqual(events, ['insert', 121, 'abortTransaction']);
+      assert.equal(log.mock.callCount(), 1);
+      assert.equal(await Movement.countDocuments(), before);
+      assert.equal((await Product.findById(north.productId)).currentStock, 1);
+    } finally {
+      client.off('commandSucceeded', succeeded);
+      client.off('commandFailed', failed);
+      await db.command({ collMod: Product.collection.name, validator: {} });
+    }
+  });
+
+  await t.test('verified staff need approval, lose access on suspension and can switch after approval', async () => {
+    const applicant = await verify(await register('employee', a.joinCode));
+    assert.equal(applicant.status, 'pending');
+    await assert.rejects(startSelection(applicant.account), /Awaiting/);
+    assert.ok(mails.some(m => m.to.address === a.account.email && m.html.includes('/team')));
+    const [entry] = (await (await get('organizations/team')).json()).members;
+    const review = (action, version, extra = {}) => post('organizations/team',
+      { membershipId: entry.membershipId, version, action, ...extra });
+    const decisions = await Promise.all([review('approve', 0, { permissions: ['view_inventory'] }),
+      review('approve', 0, { permissions: ['view_inventory'] })]);
+    assert.deepEqual(decisions.map(r => r.status).sort(), [200, 409]);
+    const selection = await startSelection(applicant.account);
+    as(applicant.account, selection);
+    const products = await (await get('products')).json();
+    assert.equal(products.products[0].costPrice, undefined);
+    assert.equal((await move(1)).status, 403);
+    assert.equal((await get('reports')).status, 403);
+    as(a.account, selectA);
+    assert.equal((await review('suspend', 1)).status, 200);
+    assert.equal(await membershipSession(applicant.account, selection), null);
+    assert.equal((await review('reactivate', 2)).status, 200);
+    assert.equal((await membershipSession(applicant.account, selection)).organizationId, a.organizationId);
+    const other = { userId: applicant.account._id, organizationId: b.organizationId, status: 'approved' };
+    await Membership.create(other);
+    await assert.rejects(Membership.create(other), { code: 11000 });
+    as(applicant.account, await startSelection(applicant.account));
+    assert.equal((await get('products')).status, 403);
+    assert.equal((await post('organizations/switch', { organizationId: b.organizationId })).status, 200);
+    assert.equal((await (await get('products')).json()).products[0].name, 'South');
+    as(a.account, selectA);
+  });
+
+  await t.test('concurrent verification claims create only one business and administrator', async () => {
+    const pending = await register('race');
+    const claim = () => call('verify', { token: pending.token, password });
+    const responses = await Promise.all([claim(), claim()]);
+    assert.deepEqual(responses.map(r => r.status).sort(), [200, 400]);
+    const user = await User.findOne({ email: pending.email });
+    assert.equal(await Organization.countDocuments({ ownerId: user._id }), 1);
+    assert.equal(await Membership.countDocuments({ userId: user._id, status: 'approved', role: 'admin' }), 1);
+  });
+
+  await t.test('code rotation invalidates an unverified registration without consuming its claim', async () => {
+    const waiting = await register('waiting', a.joinCode);
+    const response = await post('organizations/join-code/rotate', { confirm: true });
+    assert.equal(response.status, 200);
+    assert.notEqual((await response.json()).joinCode, a.joinCode);
+    assert.equal((await call('verify', { token: waiting.token, password })).status, 400);
+    const account = await User.findOne({ email: waiting.email }).select('+onboarding');
+    assert.equal(account.emailVerified, false);
+    assert.ok(account.onboarding.tokenHash);
+    assert.equal(await Membership.countDocuments({ userId: account._id }), 0);
+  });
+});
