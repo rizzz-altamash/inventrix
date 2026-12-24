@@ -5,7 +5,7 @@ import Product from '@/models/Product';
 
 export async function GET(request) {
   try {
-    const { scope, denied } = await authorize('admin');
+    const { scope, denied } = await authorize('admin', request);
     if (denied) return denied;
     const products = await Product.find(scope.match).populate(scope.reference('category', 'name color')).lean();
 

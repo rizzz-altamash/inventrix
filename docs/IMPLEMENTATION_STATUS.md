@@ -1,10 +1,18 @@
 # Implementation status
 
-**2026-12-24 — Phase 0C.2D onboarding frontend complete locally — Activation deferred**
+**2026-12-24 — Phase 0C.2D.1 stabilization complete locally — Activation deferred**
 
 The owner describes Vercel as a test deployment with approximately one or two test users and two or three products. Counts and Atlas tier were not checked remotely. Keep development free of paid services. No AI service, vector index, supplier migration or assistant UI exists yet.
 
-## Phase 0C.2D handover
+## Phase 0C.2D.1 handover
+
+- Added [workspace checks](../lib/workspace.js), [session-aware fetch](../hooks/useWorkspaceFetch.js), [retry UI](../components/LoadError.jsx), [access page](../app/unauthorized/page.js), [summary CSV](../lib/dashboardCsv.js), [cache retirement](../public/retire-api-cache.js) and [regression tests](../tests/security/stabilization.test.mjs). Updated authorization, organization and inventory routes, client pages, providers, search, PWA configuration and tracked worker. No new dependencies or project file deletions.
+- Stock movements and stock counts now commit together. Product edits detect stale counts. Inventory failures show retry instead of zero organization stock. Activity failures no longer display sample entries. The activity list paginates the latest 100 locally. User search stays inline. Dashboard export uses scoped summaries. A mismatch between browser and session context rejects the request and reloads the page.
+- Updated test fixtures to preserve Mongoose query chaining and use a session class instead of a cloned plain object. Final Node security suite passed 65/65 with zero skips. Full source ESLint and Git whitespace checks passed. The transaction test verifies shared session identity and error propagation with mocked collections.
+- An isolated Next.js production build generated 34/34 pages with a placeholder MongoDB URI, disabled eager client connection in the temporary copy and mocked Google Fonts. Verified generated NetworkOnly routing and activation import. Ten loopback HTTP checks passed including auth pages, access page, worker helper, disabled signup and anonymous access denial. Non-blocking Node module type, browser data age and temporary Webpack cache warnings remain.
+- Real database concurrency and rollback, browser worker activation, live multi-tab interaction and SMTP remain untested. Stock movements now require transaction support, including legacy accounts. No environment files, remote services or deployment changed. Keep activation deferred pending database and browser validation. Next proposed phase is 0C.2E, subject to owner approval.
+
+## Historical Phase 0C.2D handover
 
 - Updated signup and signin. Added [shared controls](../components/auth/AuthLayout.jsx), verification and selection pages, [navigation helpers](../lib/authNavigation.js), [header switcher](../components/organizations/OrganizationSwitcher.jsx) and [dashboard code reveal](../components/organizations/JoiningCode.jsx). Both registrations verify the account email. Staff await approval.
 - Added the [admin code endpoint](../app/api/organizations/join-code/route.js). Updated Organization, provisioning, code derivation and organization API handling. Existing hash-only codes remain unchanged. Secret rotation needs a code reissue plan.

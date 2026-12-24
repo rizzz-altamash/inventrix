@@ -61,6 +61,7 @@ function matches(row, filter) {
 }
 
 beforeEach(t => {
+  t.mock.method(mongoose.connection, 'transaction', fn => fn({}));
   globalThis.fixtureSession = { user: {
     id: String(user), organizationId: String(a), organizationAccount: true, role: 'admin'
   } };
@@ -191,7 +192,7 @@ test('search restricts products, categories and the member directory to the acti
   assert.equal(result.results.find(row => row.type === 'user').role, 'admin');
 });
 
-test('ownership is server-assigned and uniqueness checks allow another tenant’s SKU', async () => {
+test('ownership is server-assigned and uniqueness checks allow another tenantâ€™s SKU', async () => {
   const body = { sku: 'B', name: 'Local product', price: 2, costPrice: 1, category: String(ca) };
   assert.equal((await routes.products.POST(req(body))).status, 201);
   assert.ok(writes[0].organizationId.equals(a));
@@ -243,4 +244,64 @@ test('a staff movement records ownership and updates only the scoped product', a
   assert.ok(writes[0].userId.equals(user));
   assert.ok(writes[1].filter.organizationId.equals(a));
   assert.ok(writes[1].filter._id.equals(pa));
+});
+
+test('an old workspace header rejects reads and writes before operations', async () => {
+  const request = req({ productId: String(pa), type: 'out', quantity: 1 });
+  request.headers = new Headers({ 'X-Inventrix-Workspace': 'stale' });
+  for (const handler of [routes.products.GET, routes['inventory/movement'].POST]) {
+    const result = await handler(request);
+    assert.equal(result.status, 409);
+    assert.equal(result.headers.get('X-Inventrix-Refresh'), '1');
+  }
+  assert.deepEqual(writes, []);
+});
+
+test('invalid quantities, overdraws and oversized transfers never write stock', async () => {
+  for (const [type, quantity] of [['in', -1], ['in', 0], ['out', 1.5], ['in', '3x'],
+    ['transfer', 3], ['out', 3], ['in', Number.MAX_SAFE_INTEGER]]) {
+    const response = await routes['inventory/movement'].POST(req({ productId: String(pa), type, quantity }));
+    assert.equal(response.status, 400);
+  }
+  assert.deepEqual(writes, []);
+});
+
+test('stock read, movement and conditional stock update share the transaction and abort on conflict', async () => {
+  // Mongoose clones plain option objects. Real ClientSession objects retain identity.
+  class FixtureSession {}
+  const session = new FixtureSession();
+  let aborted = false;
+  mongoose.connection.transaction.mock.mockImplementation(async fn => {
+    try { return await fn(session); }
+    catch (error) { aborted = true; throw error; }
+  });
+  const sessions = [];
+  Product.collection.findOne.mock.mockImplementation(async (filter, options) => {
+    sessions.push(options.session);
+    return tables.Product[0];
+  });
+  Movement.collection.insertOne.mock.mockImplementation(async (row, options) => {
+    sessions.push(options.session);
+    assert.equal(row.previousStock, 2);
+    assert.equal(row.newStock, 1);
+    return { insertedId: row._id };
+  });
+  Product.collection.findOneAndUpdate.mock.mockImplementation(async (filter, update, options) => {
+    sessions.push(options.session);
+    assert.equal(filter.currentStock, 2);
+    assert.equal(update.$set.totalSold, 1);
+    return null;
+  });
+  const response = await routes['inventory/movement'].POST(req({ productId: String(pa), type: 'out', quantity: 1 }));
+  assert.equal(response.status, 409);
+  assert.equal(aborted, true);
+  assert.equal(sessions.length, 3);
+  for (const actual of sessions) assert.equal(actual, session);
+});
+
+test('editing a product cannot overwrite a newer stock count', async () => {
+  const response = await products.PUT(req({ currentStock: 20, expectedStock: 1 }), ctx(pa));
+  assert.equal(response.status, 409);
+  assert.equal(writes[0].filter.currentStock, 1);
+  assert.equal((await products.PUT(req({ currentStock: 20 }), ctx(pa))).status, 409);
 });

@@ -1,6 +1,8 @@
 /* eslint-disable react/no-unescaped-entities */
 'use client';
 
+import LoadError from '@/components/LoadError';
+import useWorkspaceFetch from '@/hooks/useWorkspaceFetch';
 import { useState, useEffect, useCallback } from 'react';
 import { useAuth } from '../../hooks/useAuth';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -402,6 +404,8 @@ const FilterPanel = ({ isOpen, onClose, filters, onFiltersChange }) => {
 
 export default function ActivitiesPage() {
   const { session } = useAuth(['view_inventory']);
+  const workspaceFetch = useWorkspaceFetch();
+  const [failed, setFailed] = useState(false);
   const [activities, setActivities] = useState([]);
   const [filteredActivities, setFilteredActivities] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -410,7 +414,7 @@ export default function ActivitiesPage() {
   const [isDetailModalOpen, setIsDetailModalOpen] = useState(false);
   const [isFilterPanelOpen, setIsFilterPanelOpen] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
-  const [totalPages, setTotalPages] = useState(1);
+  const [activityTotal, setActivityTotal] = useState(0);
   const itemsPerPage = 20;
 
   const [filters, setFilters] = useState({
@@ -421,57 +425,30 @@ export default function ActivitiesPage() {
     dateTo: ''
   });
 
-  const fetchActivities = useCallback(async () => {
+  const fetchActivities = useCallback(async (signal) => {
     try {
+      setFailed(false);
       setLoading(true);
       const params = new URLSearchParams({
-        page: currentPage.toString(),
-        limit: '100' // Fetch more for client-side filtering
+        page: '1',
+        limit: '100' // Paginate this recent activity window locally.
       });
 
-      const response = await fetch(`/api/inventory/movement?${params}`);
-      if (response.ok) {
-        const data = await response.json();
-        setActivities(data.movements || []);
-        setTotalPages(Math.ceil((data.pagination?.total || 0) / itemsPerPage));
-      } else {
-        toast.error('Failed to fetch activities');
-        // Fallback with sample data
-        setActivities([
-          {
-            _id: 'sample-1',
-            type: 'in',
-            quantity: 50,
-            previousStock: 20,
-            newStock: 70,
-            reason: 'purchase',
-            reference: 'PO-001',
-            notes: 'Regular stock replenishment',
-            timestamp: new Date(),
-            productId: { name: 'MacBook Pro 16"', sku: 'MBP-16-001' },
-            userId: { name: 'Admin' }
-          },
-          {
-            _id: 'sample-2',
-            type: 'out',
-            quantity: -25,
-            previousStock: 70,
-            newStock: 45,
-            reason: 'sale',
-            reference: 'SALE-001',
-            notes: 'Customer order fulfillment',
-            timestamp: new Date(Date.now() - 3600000),
-            productId: { name: 'iPhone 15 Pro', sku: 'IPH-15-001' },
-            userId: { name: 'Staff User' }
-          }
-        ]);
-      }
-      setLoading(false);
-    } catch (error) {
-      toast.error('Error loading activities');
-      setLoading(false);
+      const response = await workspaceFetch(`/api/inventory/movement?${params}`, { signal });
+      if (!response.ok) throw new Error('Activity request failed');
+      const data = await response.json();
+      if (!Array.isArray(data.movements)) throw new Error('Invalid activities');
+      if (signal?.aborted) return;
+      setActivities(data.movements);
+      setActivityTotal(data.pagination?.total ?? data.movements.length);
+    } catch {
+      if (signal?.aborted) return;
+      setActivities([]);
+      setFailed(true);
+    } finally {
+      if (!signal?.aborted) setLoading(false);
     }
-  }, [currentPage]);
+  }, [workspaceFetch]);
 
   const applyFilters = useCallback(() => {
     let filtered = [...activities];
@@ -512,10 +489,13 @@ export default function ActivitiesPage() {
   }, [activities, searchTerm, filters]);
 
   useEffect(() => {
-    fetchActivities();
+    const controller = new AbortController();
+    fetchActivities(controller.signal);
+    return () => controller.abort();
   }, [fetchActivities]);
 
   useEffect(() => {
+    setCurrentPage(1);
     applyFilters();
   }, [applyFilters]);
 
@@ -559,6 +539,8 @@ export default function ActivitiesPage() {
   const getActiveFiltersCount = () => {
     return Object.values(filters).filter(value => value !== '').length;
   };
+
+  if (failed) return <Layout><LoadError label="activities" retry={fetchActivities} /></Layout>;
 
   if (loading) {
     return (
@@ -728,7 +710,7 @@ export default function ActivitiesPage() {
             <>
               <div className="flex items-center justify-between">
                 <p className="text-sm text-gray-600">
-                  Showing {((currentPage - 1) * itemsPerPage) + 1} to {Math.min(currentPage * itemsPerPage, filteredActivities.length)} of {filteredActivities.length} activities
+                  {activityTotal > activities.length && 'Latest 100 only. '}Showing {((currentPage - 1) * itemsPerPage) + 1} to {Math.min(currentPage * itemsPerPage, filteredActivities.length)} of {filteredActivities.length} activities
                 </p>
               </div>
 

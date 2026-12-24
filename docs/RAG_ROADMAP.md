@@ -28,6 +28,7 @@ The objective is a deployed, reproducible demonstration of dynamic routing acros
 - **0C.2B complete locally, activation deferred** — Registration, verification, first administrator, membership-aware sessions and organization APIs. Keep signup disabled during the transition. Test real transactions and indexes in an isolated environment before rollout.
 - **0C.2C completed locally** — Scoped inventory queries, references, aggregations, search, preferences and stock alerts. Application tests cover synthetic organizations and legacy access. Database-level verification and index migration remain pending.
 - **0C.2D completed locally, activation deferred** — Signup, email verification, signin, organization switching, administrator code reveal and initial offline safeguards.
+- **0C.2D.1 completed locally** - Transactional stock movements, workspace consistency checks, API cache retirement, retry screens and route repairs. Validate transactions with concurrent writes in 0C.2F and browser upgrades and multi-tab behavior in 0C.3.
 - **0C.2E proposed** — Admin reviews, membership controls, code reissue planning and scoped notification emails.
 - **0C.2F proposed** — Test database-level isolation, indexes and legacy test-record handling. Obtain explicit approval before modifying any remote records or indexes.
 - **0C.3 proposed** — Partition local data, backups and queued actions by authenticated user and organization. Exclude sensitive responses from service worker caches. Test logout, account changes, offline replay and legacy data handling.

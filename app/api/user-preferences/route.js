@@ -5,7 +5,7 @@ import User from '../../../models/User';
 
 export async function POST(request) {
   try {
-    const { scope, denied, user } = await authorize('own_preferences');
+    const { scope, denied, user } = await authorize('own_preferences', request);
     if (denied) return denied;
 
     const { receiveLowStockAlerts } = await request.json();

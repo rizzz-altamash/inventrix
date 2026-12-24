@@ -22,6 +22,14 @@ export default function InventoryProvider({ children }) {
   const target = destination(user);
 
   useEffect(() => {
+    // NextAuth already refreshes other tabs on getSession(). Also discard
+    // suspended pages and open forms restored from the back/forward cache.
+    const restore = event => { if (event.persisted) window.location.reload(); };
+    window.addEventListener('pageshow', restore);
+    return () => window.removeEventListener('pageshow', restore);
+  }, []);
+
+  useEffect(() => {
     if (!publicPage && status !== 'loading' && target !== '/dashboard') router.replace(target);
   }, [publicPage, status, target, router]);
 

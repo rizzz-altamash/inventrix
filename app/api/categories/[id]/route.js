@@ -6,7 +6,7 @@ import Product from '../../../../models/Product';
 
 export async function PUT(request, { params }) {
   try {
-    const { scope, denied } = await authorize('manage_categories');
+    const { scope, denied } = await authorize('manage_categories', request);
     if (denied) return denied;
 
     const { id } = await params;
@@ -53,7 +53,7 @@ export async function PUT(request, { params }) {
 
 export async function DELETE(request, { params }) {
   try {
-    const { scope, denied } = await authorize('manage_categories');
+    const { scope, denied } = await authorize('manage_categories', request);
     if (denied) return denied;
 
     const { id } = await params;

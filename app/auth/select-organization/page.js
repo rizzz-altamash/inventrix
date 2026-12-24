@@ -1,5 +1,6 @@
 'use client';
 
+import useWorkspaceFetch from '@/hooks/useWorkspaceFetch';
 import { useEffect, useState } from 'react';
 import { getSession, signOut, useSession } from 'next-auth/react';
 import Link from 'next/link';
@@ -14,20 +15,22 @@ export default function SelectOrganization() {
   }, [status, user]);
 
   if (!user?.organizationAccount) return <AuthLayout title="Checking your session..." />;
-  return <Choices key={user.selectionId} user={user} />;
+  return <Choices key={user.selectionId + user.organizationId} user={user} />;
 }
 
 function Choices({ user }) {
+  const workspaceFetch = useWorkspaceFetch();
   const [items, setItems] = useState(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [uncertain, setUncertain] = useState(false);
   const [pending, setPending] = useState(false);
 
   useEffect(() => {
     const controller = new AbortController();
     async function load() {
       try {
-        const response = await fetch('/api/organizations/mine', { cache: 'no-store', signal: controller.signal });
+        const response = await workspaceFetch('/api/organizations/mine', { cache: 'no-store', signal: controller.signal });
         if (!response.ok) return setError(requestError(response.status, 'Could not load organizations.'));
         const data = await response.json();
         setItems(data.organizations);
@@ -37,7 +40,7 @@ function Choices({ user }) {
     }
     load();
     return () => controller.abort();
-  }, []);
+  }, [workspaceFetch]);
 
   async function submit(action, body) {
     if (busy) return;
@@ -45,7 +48,7 @@ function Choices({ user }) {
     setBusy(true);
     setError('');
     try {
-      const { status, data } = await postJSON('/api/organizations/' + action, body);
+      const { status, data } = await postJSON('/api/organizations/' + action, body, workspaceFetch);
       if (action === 'join') {
         if (status === 201 && data.status === 'pending') return setPending(true);
         return setError(requestError(status, status === 409 ? 'You already have a membership or request.' : 'Check the joining code with your administrator.'));
@@ -56,9 +59,18 @@ function Choices({ user }) {
         return window.location.replace('/auth/select-organization');
       }
       window.location.replace('/dashboard');
-    } catch { setError('Could not confirm your request. Refresh and check your memberships.'); }
+    } catch {
+      if (action === 'switch') setUncertain(true);
+      setError('Could not confirm your request. Refresh and check your memberships.');
+    }
     finally { setBusy(false); }
   }
+
+  if (uncertain) return (
+    <AuthLayout title="Check your organization" subtitle="The switch could not be confirmed.">
+      <button className={primary} onClick={() => window.location.reload()}>Refresh memberships</button>
+    </AuthLayout>
+  );
 
   return (
     <AuthLayout title="Choose an organization" subtitle="Select an approved membership to open your dashboard.">

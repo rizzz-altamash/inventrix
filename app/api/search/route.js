@@ -8,7 +8,7 @@ import User from '../../../models/User';
 
 export async function GET(request) {
   try {
-    const { scope, denied, admin } = await authorize('view_inventory');
+    const { scope, denied, admin } = await authorize('view_inventory', request);
     if (denied) return denied;
 
     const { searchParams } = new URL(request.url);

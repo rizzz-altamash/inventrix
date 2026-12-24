@@ -6,7 +6,7 @@ import Product from '../../../models/Product';
 
 export async function GET(request) {
   try {
-    const { scope, denied } = await authorize('view_inventory');
+    const { scope, denied } = await authorize('view_inventory', request);
     if (denied) return denied;
 
     const categories = await Category.find(scope.match)
@@ -38,7 +38,7 @@ export async function GET(request) {
 
 export async function POST(request) {
   try {
-    const { scope, denied } = await authorize('manage_categories');
+    const { scope, denied } = await authorize('manage_categories', request);
     if (denied) return denied;
 
     const body = await request.json();

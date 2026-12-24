@@ -1,11 +1,13 @@
 'use client';
 
+import useWorkspaceFetch from '@/hooks/useWorkspaceFetch';
 import { useState, useEffect } from 'react';
 import { useSession } from 'next-auth/react';
 import Layout from '../../../components/Layout/Layout';
 import toast from 'react-hot-toast';
 
 export default function NotificationSettings() {
+  const workspaceFetch = useWorkspaceFetch();
   const { data: session } = useSession();
   const [receiveLowStockAlerts, setReceiveLowStockAlerts] = useState(true);
   const [isLoading, setIsLoading] = useState(false);
@@ -19,7 +21,7 @@ export default function NotificationSettings() {
   const handleSave = async () => {
     setIsLoading(true);
     try {
-      const response = await fetch('/api/user-preferences', {
+      const response = await workspaceFetch('/api/user-preferences', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

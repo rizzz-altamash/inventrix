@@ -1,3 +1,4 @@
+import mongoose from 'mongoose';
 import { validFields, validId } from '@/lib/inventoryScope';
 import { NextResponse } from 'next/server';
 import { authorize } from '@/lib/authorization';
@@ -5,9 +6,16 @@ import Product from '../../../../models/Product';
 import InventoryMovement from '../../../../models/InventoryMovement';
 import checkStockLevels from '../../../../lib/stockAlerter';
 
+class MovementError extends Error {
+  constructor(message, status = 400) {
+    super(message);
+    this.status = status;
+  }
+}
+
 export async function POST(request) {
   try {
-    const { scope, denied, user, admin } = await authorize('manage_inventory');
+    const { scope, denied, user, admin } = await authorize('manage_inventory', request);
     if (denied) return denied;
 
     if (!scope.legacy && request.headers?.get('X-Legacy-Queue') === '1') {
@@ -20,89 +28,53 @@ export async function POST(request) {
     }
     const { productId, type, quantity, reason, reference, notes, location } = body;
 
-    // Validate input
-    if (!productId || !type || !quantity) {
-      return NextResponse.json(
-        { message: 'Product ID, type, and quantity are required' },
-        { status: 400 }
+    if (!['in', 'out', 'transfer', 'adjustment'].includes(type) ||
+        !Number.isSafeInteger(quantity) || quantity < 1) {
+      return NextResponse.json({ message: 'Choose a movement type and a positive whole quantity.' }, { status: 400 });
+    }
+
+    // MongoDB retries write conflicts by rerunning the complete read/modify/write.
+    // Keep notifications and response handling outside this callback.
+    const { movement, newStock, totalSold } = await mongoose.connection.transaction(async session => {
+      const filter = { ...scope.match, _id: productId };
+      const product = await Product.findOne(filter, null, { session });
+      if (!product) throw new MovementError('Product not found', 404);
+      const previousStock = product.currentStock;
+      const newStock = type === 'adjustment' ? quantity :
+        previousStock + (type === 'in' ? quantity : -quantity);
+      if (newStock < 0) throw new MovementError('Insufficient stock for this operation');
+      if (!Number.isSafeInteger(newStock)) throw new MovementError('Invalid stock level');
+
+      const movement = scope.create(InventoryMovement, {
+        productId, type, quantity, previousStock, newStock, reason, reference, notes,
+        location: typeof location === 'string' ? { warehouse: location } : location,
+        userId: user.id
+      });
+      await movement.save({ session });
+      const update = { currentStock: newStock, updatedBy: user.id, updatedAt: new Date() };
+      if (type === 'in') update.lastRestocked = new Date();
+      if (type === 'out') {
+        update.totalSold = (product.totalSold || 0) + quantity;
+        update.lastSold = new Date();
+      }
+      const changed = await Product.findOneAndUpdate(
+        { ...filter, currentStock: previousStock }, update, { session, runValidators: true }
       );
+      if (!changed) throw new MovementError('Stock changed. Refresh and try again.', 409);
+      return { movement, newStock, totalSold: update.totalSold };
+    }, { readPreference: 'primary' });
+
+    // A failed optional lookup must not turn a committed movement into a retry.
+    try {
+      // The transaction has ended. Use a fresh read for optional references.
+      movement.$session(null);
+      await movement.populate([
+        scope.reference('productId', 'name sku'),
+        await scope.userReference('userId')
+      ]);
+    } catch {
+      console.error('Movement details unavailable');
     }
-
-    const product = await Product.findOne({ ...scope.match, _id: productId });
-    if (!product) {
-      return NextResponse.json({ message: 'Product not found' }, { status: 404 });
-    }
-
-    const previousStock = product.currentStock;
-    let newStock;
-
-    // Calculate new stock based on movement type
-    switch (type) {
-      case 'in':
-        newStock = previousStock + parseInt(quantity);
-        break;
-      case 'out':
-        newStock = Math.max(0, previousStock - parseInt(quantity));
-        if (previousStock < parseInt(quantity)) {
-          return NextResponse.json(
-            { message: 'Insufficient stock for this operation' },
-            { status: 400 }
-          );
-        }
-        break;
-      case 'adjustment':
-        newStock = parseInt(quantity);
-        break;
-      case 'transfer':
-        newStock = Math.max(0, previousStock - parseInt(quantity));
-        break;
-      default:
-        return NextResponse.json(
-          { message: 'Invalid movement type' },
-          { status: 400 }
-        );
-    }
-
-    // Create movement record
-    const movement = scope.create(InventoryMovement, {
-      productId,
-      type,
-      quantity: parseInt(quantity),
-      previousStock,
-      newStock,
-      reason,
-      reference,
-      notes,
-      location,
-      userId: user.id
-    });
-
-    await movement.save();
-
-    // Prepare update object for product
-    const updateData = {
-      currentStock: newStock,
-      updatedBy: user.id,
-      updatedAt: new Date()
-    };
-
-    // Add specific updates based on movement type
-    if (type === 'in') {
-      updateData.lastRestocked = new Date();
-    } else if (type === 'out') {
-      // Update totalSold and lastSold for outbound movements (sales)
-      updateData.totalSold = (product.totalSold || 0) + parseInt(quantity);
-      updateData.lastSold = new Date();
-    }
-
-    // Update product with all the changes
-    await Product.findOneAndUpdate({ ...scope.match, _id: productId }, updateData);
-
-    // Populate the movement for response
-    await movement.populate([
-      scope.reference('productId', 'name sku'),
-      await scope.userReference('userId')
-    ]);
 
     // Check stock levels and send alerts if necessary
     try {
@@ -118,9 +90,15 @@ export async function POST(request) {
       message: 'Stock updated successfully',
       movement: result,
       newStock,
-      totalSold: updateData.totalSold // Include totalSold in response
+      totalSold
     });
-  } catch {
+  } catch (error) {
+    if (error instanceof MovementError) {
+      return NextResponse.json({ message: error.message }, { status: error.status });
+    }
+    if (error instanceof mongoose.Error.ValidationError) {
+      return NextResponse.json({ message: 'Invalid movement details' }, { status: 400 });
+    }
     console.error('Error in POST /api/inventory/movement');
     return NextResponse.json(
       { message: 'Internal server error' },
@@ -131,7 +109,7 @@ export async function POST(request) {
 
 export async function GET(request) {
   try {
-    const { scope, denied, admin } = await authorize('view_inventory');
+    const { scope, denied, admin } = await authorize('view_inventory', request);
     if (denied) return denied;
 
     const { searchParams } = new URL(request.url);

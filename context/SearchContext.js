@@ -1,5 +1,6 @@
 'use client';
 
+import useWorkspaceFetch from '@/hooks/useWorkspaceFetch';
 import { createContext, useContext, useState, useCallback, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { toast } from 'react-hot-toast';
@@ -15,6 +16,7 @@ export const useSearch = () => {
 };
 
 export const SearchProvider = ({ children }) => {
+  const workspaceFetch = useWorkspaceFetch();
   const [searchTerm, setSearchTerm] = useState('');
   const [searchResults, setSearchResults] = useState([]);
   const [isSearching, setIsSearching] = useState(false);
@@ -42,7 +44,7 @@ export const SearchProvider = ({ children }) => {
     setShowResults(true);
 
     try {
-      const response = await fetch(`/api/search?q=${encodeURIComponent(query.trim())}&limit=10`, { signal: controller.signal, cache: 'no-store' });
+      const response = await workspaceFetch(`/api/search?q=${encodeURIComponent(query.trim())}&limit=10`, { signal: controller.signal, cache: 'no-store' });
       
       if (response.ok) {
         const data = await response.json();
@@ -57,7 +59,7 @@ export const SearchProvider = ({ children }) => {
     } finally {
       if (!controller.signal.aborted) setIsSearching(false);
     }
-  }, []);
+  }, [workspaceFetch]);
 
   // Handle search input change with debouncing
   const handleSearchChange = useCallback((value) => {
@@ -95,9 +97,10 @@ export const SearchProvider = ({ children }) => {
         router.push(`/products?category=${result.id}`);
         break;
       case 'user':
-        if (result.id === 'admin') {
-          router.push(`/users?highlight=${result.id}`);
-        }
+        // User directory pages are not available yet. Keep the matching profile visible.
+        setSearchTerm(result.title);
+        setSearchResults([result]);
+        setShowResults(true);
         break;
       default:
         router.push('/products');

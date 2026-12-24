@@ -1,7 +1,9 @@
 'use client';
 
+import LoadError from '@/components/LoadError';
+import useWorkspaceFetch from '@/hooks/useWorkspaceFetch';
 import { useSession } from 'next-auth/react';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useInventoryContext } from '../../context/InventoryContext';
 import { motion, AnimatePresence } from 'framer-motion';
 import { 
@@ -136,6 +138,7 @@ const ProductCard = ({ product, onEdit, onDelete, onView }) => {
 };
 
 const ProductModal = ({ product, isOpen, onClose, onSave, categories }) => {
+  const workspaceFetch = useWorkspaceFetch();
   const { data: session } = useSession();
   const canEditCost = !product || session?.user?.role === 'admin';
   const [formData, setFormData] = useState({
@@ -165,7 +168,7 @@ const ProductModal = ({ product, isOpen, onClose, onSave, categories }) => {
         category: product.category?._id || '',
         price: product.price || '',
         costPrice: product.costPrice ?? '',
-        currentStock: product.currentStock || '',
+        currentStock: product.currentStock ?? '',
         minimumStock: product.minimumStock || '',
         maximumStock: product.maximumStock || '',
         supplier: {
@@ -203,8 +206,12 @@ const ProductModal = ({ product, isOpen, onClose, onSave, categories }) => {
       const url = product ? `/api/products/${product._id}` : '/api/products';
       
       const payload = { ...formData };
+      if (product) {
+        if (Number(payload.currentStock) === product.currentStock) delete payload.currentStock;
+        else payload.expectedStock = product.currentStock;
+      }
       if (!canEditCost) delete payload.costPrice;
-      const response = await fetch(url, {
+      const response = await workspaceFetch(url, {
         method,
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload)
@@ -395,7 +402,8 @@ const ProductModal = ({ product, isOpen, onClose, onSave, categories }) => {
 };
 
 export default function ProductsPage() {
-  const { products, loading, refetch } = useInventoryContext();
+  const workspaceFetch = useWorkspaceFetch();
+  const { products, loading, failed, refetch } = useInventoryContext();
   const [categories, setCategories] = useState([]);
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('');
@@ -405,10 +413,6 @@ export default function ProductsPage() {
   const [productToView, setProductToView] = useState(null);
   const [currentPage, setCurrentPage] = useState(1);
   const [productsPerPage] = useState(12);
-
-  useEffect(() => {
-    fetchCategories();
-  }, []);
 
   const filteredProducts = products?.filter(product => {
     const searchTermLower = searchTerm.toLowerCase();
@@ -423,15 +427,20 @@ export default function ProductsPage() {
   const currentProducts = filteredProducts.slice(indexOfFirstProduct, indexOfLastProduct);
   const totalPages = Math.ceil(filteredProducts.length / productsPerPage);
 
-  const fetchCategories = async () => {
+  const fetchCategories = useCallback(async () => {
     try {
-      const response = await fetch('/api/categories');
+      const response = await workspaceFetch('/api/categories');
+      if (!response.ok) throw new Error('Categories unavailable');
       const data = await response.json();
-      setCategories(data);
+      if (Array.isArray(data)) setCategories(data);
     } catch (error) {
       console.error('Failed to fetch categories');
     }
-  };
+  }, [workspaceFetch]);
+
+  useEffect(() => {
+    fetchCategories();
+  }, [fetchCategories]);
 
   const handleAddProduct = () => {
     setSelectedProduct(null);
@@ -447,7 +456,7 @@ export default function ProductsPage() {
     if (!confirm('Are you sure you want to delete this product?')) return;
 
     try {
-      const response = await fetch(`/api/products/${product._id}`, {
+      const response = await workspaceFetch(`/api/products/${product._id}`, {
         method: 'DELETE'
       });
 
@@ -478,6 +487,8 @@ export default function ProductsPage() {
     setSelectedProduct(product);
     setIsModalOpen(true);
   };
+
+  if (failed) return <Layout><LoadError retry={refetch} /></Layout>;
 
   if (loading) {
     return (

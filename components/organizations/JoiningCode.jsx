@@ -1,10 +1,12 @@
 'use client';
 
+import useWorkspaceFetch from '@/hooks/useWorkspaceFetch';
 import { useState } from 'react';
 import { CodeCopy, Notice, link } from '@/components/auth/AuthLayout';
 import { postJSON, requestError } from '@/lib/authNavigation';
 
 export default function JoiningCode({ user }) {
+  const workspaceFetch = useWorkspaceFetch();
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -15,7 +17,7 @@ export default function JoiningCode({ user }) {
     setBusy(true);
     setError('');
     try {
-      const { status, data } = await postJSON('/api/organizations/join-code', {});
+      const { status, data } = await postJSON('/api/organizations/join-code', {}, workspaceFetch);
       if (status === 200 && data.organizationId === user.organizationId) setCode(data.joinCode);
       else setError(requestError(status, 'Joining code unavailable for this organization.'));
     } catch { setError('Could not retrieve the code. Check your connection.'); }

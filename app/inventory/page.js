@@ -1,5 +1,7 @@
 'use client';
 
+import LoadError from '@/components/LoadError';
+import useWorkspaceFetch from '@/hooks/useWorkspaceFetch';
 import { useState, useEffect } from 'react';
 import { useSession } from 'next-auth/react';
 import { useInventoryContext } from '../../context/InventoryContext';
@@ -20,6 +22,7 @@ import { toast } from 'react-hot-toast';
 import { db } from '../../lib/db';
 
 const StockUpdateModal = ({ product, isOpen, onClose, onUpdate }) => {
+  const workspaceFetch = useWorkspaceFetch();
   const { data: session } = useSession();
   const [formData, setFormData] = useState({
     type: 'in',
@@ -38,12 +41,12 @@ const StockUpdateModal = ({ product, isOpen, onClose, onUpdate }) => {
     const movementData = {
       productId: product._id,
       ...formData,
-      quantity: parseInt(formData.quantity),
+      quantity: Number(formData.quantity),
     };
 
     try {
      if (navigator.onLine) {
-      const response = await fetch('/api/inventory/movement', {
+      const response = await workspaceFetch('/api/inventory/movement', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(movementData),
@@ -95,7 +98,7 @@ const StockUpdateModal = ({ product, isOpen, onClose, onUpdate }) => {
     const quantity = parseInt(formData.quantity) || 0;
     if (formData.type === 'in') {
       return product.currentStock + quantity;
-    } else if (formData.type === 'out') {
+    } else if (formData.type === 'out' || formData.type === 'transfer') {
       return Math.max(0, product.currentStock - quantity);
     } else if (formData.type === 'adjustment') {
       return quantity;
@@ -347,7 +350,7 @@ const MovementCard = ({ movement }) => {
 };
 
 export default function InventoryPage() {
-  const { products, movements, loading, refetch } = useInventoryContext();
+  const { products, movements, loading, failed, refetch } = useInventoryContext();
   const [selectedProduct, setSelectedProduct] = useState(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
@@ -371,6 +374,8 @@ export default function InventoryPage() {
   const totalValue = products?.reduce((sum, p) => sum + (p.currentStock * p.price), 0) || 0;
 
   const sortedMovements = movements?.sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp)) || [];
+
+  if (failed) return <Layout><LoadError retry={refetch} /></Layout>;
 
   if (loading) {
     return (

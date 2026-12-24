@@ -51,6 +51,13 @@ Use separate membership records, one selected organization per session and confi
 - Existing hash-only codes and a changed server secret cannot reproduce a matching code. Preserve existing hashes. Plan explicit code rotation or reissue before changing the secret. No automatic backfill or rotation.
 - Keep organization inventory online-only and retain legacy offline data. Use the existing server-authorized selector and refresh the session after switching. Do not activate onboarding on shared deployments before review, database and browser isolation checks.
 
+## 0C.2D.1 implementation decisions
+
+- Fail closed on inconsistent workspace context. Keep the browser header optional for compatibility and never use it to assign identity or ownership. Refresh stale tabs without automatically replaying a rejected write.
+- Stock movements require transactions. Reject insufficient outgoing stock, oversized transfers and non-positive or fractional quantities. Preserve manual count edits with an expected-stock comparison. An old client editing stock must refresh before saving.
+- Use the current dashboard API to generate a summary CSV. Show the action for administrators and users with export_data. Keep user search results inline until a directory exists. Use an access-restricted page for permission redirects.
+- Retire only the old API response cache on worker activation. Preserve legacy offline queues and defer account-specific offline storage to 0C.3.
+
 ## Open decisions
 
 | ID | Question | Needed before |

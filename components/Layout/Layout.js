@@ -1,5 +1,6 @@
 'use client';
 
+import useWorkspaceFetch from '@/hooks/useWorkspaceFetch';
 import { useState, useEffect, useRef } from 'react';
 import { useSession, signOut } from 'next-auth/react';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -190,6 +191,7 @@ const SearchDropdown = () => {
 };
 
 export default function Layout({ children }) {
+  const workspaceFetch = useWorkspaceFetch();
   const { data: session } = useSession();
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -256,7 +258,7 @@ export default function Layout({ children }) {
   const handleSaveNotificationSettings = async () => {
     setIsLoading(true);
     try {
-      const response = await fetch('/api/user-preferences', {
+      const response = await workspaceFetch('/api/user-preferences', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

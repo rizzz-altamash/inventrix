@@ -7,7 +7,7 @@ import InventoryMovement from '../../../../models/InventoryMovement';
 // GET single product
 export async function GET(request, { params }) {
   try {
-    const { scope, denied, admin } = await authorize('view_inventory');
+    const { scope, denied, admin } = await authorize('view_inventory', request);
     if (denied) return denied;
 
     const { id } = await params;
@@ -35,7 +35,7 @@ export async function GET(request, { params }) {
 // UPDATE product
 export async function PUT(request, { params }) {
   try {
-    const { scope, denied, user, admin } = await authorize('manage_inventory');
+    const { scope, denied, user, admin } = await authorize('manage_inventory', request);
     if (denied) return denied;
 
     const { id } = await params;
@@ -68,8 +68,23 @@ export async function PUT(request, { params }) {
       }
     }
 
+    const filter = { ...scope.match, _id: id };
+    if ('currentStock' in body) {
+      if (!Number.isSafeInteger(body.expectedStock) || body.expectedStock < 0) {
+        return NextResponse.json({ message: 'Refresh before changing stock.' }, { status: 409 });
+      }
+      if (typeof body.currentStock === 'string' && /^\d+$/.test(body.currentStock)) {
+        body.currentStock = Number(body.currentStock);
+      }
+      if (!Number.isSafeInteger(body.currentStock) || body.currentStock < 0) {
+        return NextResponse.json({ message: 'Stock must be a non-negative whole number.' }, { status: 400 });
+      }
+      filter.currentStock = body.expectedStock;
+    }
+    delete body.expectedStock;
+    delete body.totalSold;
     const product = await Product.findOneAndUpdate(
-      { ...scope.match, _id: id },
+      filter,
       {
         ...body,
         updatedBy: user.id,
@@ -78,6 +93,9 @@ export async function PUT(request, { params }) {
       { new: true, runValidators: true }
     ).select(admin ? '' : '-costPrice').populate(scope.reference('category', 'name color'));
 
+    if (!product && 'currentStock' in filter) {
+      return NextResponse.json({ message: 'Stock changed. Refresh before editing.' }, { status: 409 });
+    }
     if (!product) {
       return NextResponse.json({ message: 'Product not found' }, { status: 404 });
     }
@@ -97,7 +115,7 @@ export async function DELETE(request, context) {
   const id = (await context.params).id;
 
   try {
-    const { scope, denied } = await authorize('manage_inventory');
+    const { scope, denied } = await authorize('manage_inventory', request);
     if (denied) return denied;
 
     // Check if product exists

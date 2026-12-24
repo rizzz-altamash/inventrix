@@ -1,3 +1,4 @@
+import mongoose from 'mongoose';
 import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
 import { createRequire, registerHooks } from 'node:module';
@@ -62,13 +63,16 @@ const Product = {
   },
   findOneAndUpdate(key, update) {
     changes.push({ key, update });
-    return this.findOne(key);
+    const { currentStock, ...filter } = key;
+    if (currentStock !== undefined) assert.equal(currentStock, 5);
+    return this.findOne(filter);
   }
 };
 
 class Movement {
   constructor(fields) { this.$locals = {}; Object.assign(this, fields); }
   async save() {}
+  $session() {}
   async populate() {}
   toObject() { return { ...this, cost: { unitCost: 42 } }; }
 }
@@ -136,7 +140,8 @@ const context = { params: Promise.resolve({ id: productId }) };
 const request = body => ({ json: async () => body });
 const move = () => routes['inventory/movement'].POST(request({ productId, type: 'in', quantity: 2 }));
 
-beforeEach(async () => {
+beforeEach(async t => {
+  t.mock.method(mongoose.connection, 'transaction', fn => fn({}));
   account = { _id: id, role: 'staff', permissions: ['view_inventory', 'manage_inventory'], isActive: true };
   cookie = await authOptions.jwt.encode({ secret, token: { sub: id } });
   reads = 0;

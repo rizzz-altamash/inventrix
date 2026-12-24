@@ -1,7 +1,8 @@
 "use client";
 
+import useWorkspaceFetch from '@/hooks/useWorkspaceFetch';
 import { useSession } from 'next-auth/react';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import {
   ComposedChart, Bar, Line, Dot, LineChart, BarChart, Cell,
   XAxis, YAxis, CartesianGrid, Tooltip, Legend,
@@ -120,19 +121,18 @@ export default function ReportsClient() {
 }
 
 function FinancialReports() {
+  const workspaceFetch = useWorkspaceFetch();
   const [accessError, setAccessError] = useState('');
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [showLowStockPopup, setShowLowStockPopup] = useState(false);
 
-  useEffect(() => { fetchData(); }, []);
-
-  const fetchData = async () => {
+  const fetchData = useCallback(async () => {
     try {
       setLoading(true);
       setAccessError('');
       setData(null);
-      const res = await fetch('/api/reports', { cache: 'no-store' });
+      const res = await workspaceFetch('/api/reports', { cache: 'no-store' });
       if (res.status === 401 || res.status === 403) {
         setAccessError(res.status === 401
           ? 'Sign in to access reports.'
@@ -148,7 +148,11 @@ function FinancialReports() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [workspaceFetch]);
+
+  useEffect(() => {
+    fetchData();
+  }, [fetchData]);
 
   if (loading) {
     return (

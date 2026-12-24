@@ -1,6 +1,7 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import useWorkspaceFetch from '@/hooks/useWorkspaceFetch';
+import { useState, useEffect, useCallback } from 'react';
 import { useAuth } from '../../hooks/useAuth';
 import { motion, AnimatePresence } from 'framer-motion';
 import { 
@@ -91,6 +92,7 @@ const CategoryCard = ({ category, onEdit, onDelete }) => {
 };
 
 const CategoryModal = ({ category, isOpen, onClose, onSave }) => {
+  const workspaceFetch = useWorkspaceFetch();
   const [formData, setFormData] = useState({
     name: '',
     description: '',
@@ -141,7 +143,7 @@ const CategoryModal = ({ category, isOpen, onClose, onSave }) => {
       const method = category ? 'PUT' : 'POST';
       const url = category ? `/api/categories/${category._id}` : '/api/categories';
       
-      const response = await fetch(url, {
+      const response = await workspaceFetch(url, {
         method,
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(formData)
@@ -282,19 +284,16 @@ const CategoryModal = ({ category, isOpen, onClose, onSave }) => {
 };
 
 export default function CategoriesPage() {
+  const workspaceFetch = useWorkspaceFetch();
   const { session } = useAuth(['manage_categories']); // Categories manage करने के लिए permission
   const [categories, setCategories] = useState([]);
   const [selectedCategory, setSelectedCategory] = useState(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    fetchCategories();
-  }, []);
-
-  const fetchCategories = async () => {
+  const fetchCategories = useCallback(async () => {
     try {
-      const response = await fetch('/api/categories');
+      const response = await workspaceFetch('/api/categories');
       if (response.ok) {
         const data = await response.json();
         setCategories(data);
@@ -306,7 +305,11 @@ export default function CategoriesPage() {
       toast.error('Error loading categories');
       setLoading(false);
     }
-  };
+  }, [workspaceFetch]);
+
+  useEffect(() => {
+    fetchCategories();
+  }, [fetchCategories]);
 
   const handleAddCategory = () => {
     setSelectedCategory(null);
@@ -324,7 +327,7 @@ export default function CategoriesPage() {
     }
 
     try {
-      const response = await fetch(`/api/categories/${category._id}`, {
+      const response = await workspaceFetch(`/api/categories/${category._id}`, {
         method: 'DELETE'
       });
 

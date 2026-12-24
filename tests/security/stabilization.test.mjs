@@ -1,0 +1,58 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { readFileSync } from 'node:fs';
+import { runInNewContext } from 'node:vm';
+import { workspaceKey, workspaceChanged, loadInventory } from '../../lib/workspace.js';
+import { dashboardCsv } from '../../lib/dashboardCsv.js';
+
+test('stale tabs detect account, organization and permission changes', () => {
+  const member = { id: 'one', organizationAccount: true, organizationId: 'A',
+    role: 'staff', permissions: ['view_inventory'] };
+  const request = { headers: new Headers({ 'X-Inventrix-Workspace': workspaceKey(member) }) };
+  assert.equal(workspaceChanged(request, member), false);
+  for (const change of [{ id: 'two' }, { organizationId: 'B' }, { organizationId: null },
+    { organizationAccount: false }, { role: 'admin' }, { permissions: [] }]) {
+    assert.equal(workspaceChanged(request, { ...member, ...change }), true);
+  }
+});
+
+test('partial failures and malformed responses do not masquerade as empty inventory', async () => {
+  const signal = new AbortController().signal;
+  let history = new Response(null, { status: 503 });
+  const request = async (url, options) => {
+    assert.equal(options.signal, signal);
+    return url.includes('products') ? Response.json({ products: [{ name: 'Fixture' }] }) : history;
+  };
+  await assert.rejects(loadInventory(request, signal), /request failed/);
+  history = Response.json({});
+  await assert.rejects(loadInventory(request, signal), /Invalid inventory/);
+  history = Response.json({ movements: [] });
+  assert.deepEqual(await loadInventory(request, signal), { products: [{ name: 'Fixture' }], movements: [] });
+});
+
+test('dashboard CSV uses scoped API fields, quotes cells and neutralizes formula prefixes', () => {
+  const csv = dashboardCsv({
+    stats: { totalValue: 1200 }, categoryDistribution: [], lowStockItems: [],
+    recentActivity: [{ type: 'in', productId: { name: 'Tea, "large" box' }, quantity: 3 }],
+    topProducts: [{ name: '=fixture', currentStock: 3, totalValue: 1200, costPrice: 'private' }]
+  }, { name: 'Test' });
+  assert.ok(csv.includes('"Tea, ""large"" box"'));
+  assert.ok(csv.includes("'=fixture"));
+  assert.ok(csv.includes('"3","1200"'));
+  assert.doesNotMatch(csv, /private|undefined/);
+});
+
+test('worker upgrade retires only the legacy API cache', async () => {
+  const source = file => readFileSync(new URL('../../public/' + file, import.meta.url), 'utf8');
+  let activation, completed;
+  const deleted = [];
+  runInNewContext(source('retire-api-cache.js'), {
+    self: { addEventListener(name, listener) { assert.equal(name, 'activate'); activation = listener; } },
+    caches: { async delete(key) { deleted.push(key); } }
+  });
+  activation({ waitUntil(promise) { completed = promise; } });
+  await completed;
+  assert.deepEqual(deleted, ['apis']);
+  assert.match(source('sw.js'), /retire-api-cache\.js/);
+  assert.doesNotMatch(source('sw.js'), /cacheName:\s*["']apis["']/);
+});

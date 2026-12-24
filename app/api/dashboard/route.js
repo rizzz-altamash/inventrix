@@ -6,7 +6,7 @@ import InventoryMovement from '../../../models/InventoryMovement';
 
 export async function GET(request) {
   try {
-    const { scope, denied, admin } = await authorize('view_inventory');
+    const { scope, denied, admin } = await authorize('view_inventory', request);
     if (denied) return denied;
 
     // Get basic stats

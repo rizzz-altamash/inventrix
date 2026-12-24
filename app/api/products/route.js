@@ -6,7 +6,7 @@ import Category from '../../../models/Category';
 
 export async function GET(request) {
   try {
-    const { scope, denied, admin } = await authorize('view_inventory');
+    const { scope, denied, admin } = await authorize('view_inventory', request);
     if (denied) return denied;
 
     const { searchParams } = new URL(request.url);
@@ -64,7 +64,7 @@ export async function GET(request) {
 
 export async function POST(request) {
   try {
-    const { scope, denied, user, admin } = await authorize('manage_inventory');
+    const { scope, denied, user, admin } = await authorize('manage_inventory', request);
     if (denied) return denied;
 
     const body = await request.json();

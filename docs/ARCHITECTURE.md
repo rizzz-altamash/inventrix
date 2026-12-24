@@ -29,7 +29,7 @@ No tenant key, canonical supplier reference or document registry was found in th
 
 - The JWT update callback spreads session updates into the token. Rebuild authoritative identity and permissions from trusted server data. [Registration](../app/api/auth/register/route.js) grants broad permissions and returns fields beyond a minimal public projection.
 - Reports and email handlers lack visible session checks. Protect report access and restrict email delivery to controlled server operations. Several read handlers check only the session. Review projections, search patterns, pagination and access policy.
-- Local queues lack visible user partitioning. The [tracked service worker](../public/sw.js) caches many API GET responses. Verify account switching, logout, replay ownership and cache exclusions. The new PWA configuration requires a rebuilt worker and a tested upgrade path.
+- Local queues lack visible user partitioning. Older installations can still serve cached API data until the [updated worker](../public/sw.js) takes control. Verify upgrades, account switching, logout, replay ownership and cache exclusions in a browser.
 - Movement and product writes are separate. Concurrent updates, direct product edits and [product deletion](../app/api/products/%5Bid%5D/route.js) can compromise historical reconstruction. Outbound stock increments sales regardless of reason. Transfers lack a matching destination update in this handler. Confirm zero adjustments and transfer semantics before enabling affected tools.
 - Product currency is implicit, movement cost defaults to USD and the [report UI](../app/reports/ReportsClient.jsx) displays INR. Confirm currency and valuation basis before presenting monetary totals.
 
@@ -81,6 +81,13 @@ The backend is staged. With `ORGANIZATION_ONBOARDING_ENABLED` absent or differen
 [Signin](../app/auth/signin/page.js) refreshes the session. [Navigation](../lib/authNavigation.js) sends unselected organization sessions to [membership selection](../app/auth/select-organization/page.js). The header opens that page for switching or requesting another membership. A confirmed switch reloads the dashboard. [Workspace mounting](../context/InventoryProvider.js) waits for authenticated access and resets search and inventory when identity or membership changes.
 
 Organization workspaces skip shared Dexie inventory, backup and queue synchronization. Legacy movement replay carries a marker rejected by organization sessions. The new PWA rule sends same-origin API GETs to the network. Existing workers and caches remain a rollout concern. Full offline partitioning and multi-tab tests are pending.
+
+## Stabilization in 0C.2D.1
+
+- [Workspace requests](../hooks/useWorkspaceFetch.js) send a consistency header with the rendered user, organization, role and grants. Authorization compares it with the freshly resolved session. A mismatch returns 409 with a refresh marker before business operations. Missing headers retain normal authorization for existing clients. Only server session and membership checks establish scope. NextAuth session refreshes notify other tabs. Restoring a page from the back/forward cache reloads it.
+- [Inventory loading](../lib/workspace.js) requires valid product and movement arrays. Organization load failures block stock views until retry. Activities show an explicit error and paginate the most recent 100 entries locally. The dashboard exports a summary from its scoped GET endpoint. Detail sections retain the API limits of ten movements, ten low-stock items and five top products.
+- [Movement writes](../app/api/inventory/movement/route.js) read scoped stock, insert history and conditionally update the product in one Mongoose transaction. The callback can retry on write conflicts. Optional display lookups and alerts run after commit. Product edits omit unchanged stock and require an expected stock count for intentional changes. Transactions require a replica set or sharded deployment even for legacy stock movements. Network retry deduplication remains separate work.
+- The built worker uses NetworkOnly for same-origin API GETs. The [activation script](../public/retire-api-cache.js) retires the previous apis cache without touching queued actions or offline inventory. A previously installed worker needs to update before these protections apply.
 
 ## Inventory isolation in 0C.2C
 
