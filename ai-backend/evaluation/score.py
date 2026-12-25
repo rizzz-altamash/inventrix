@@ -8,7 +8,7 @@ from statistics import mean, median
 from math import ceil
 
 from .corpus import ADMIN, label, load_registry
-from .trial import CASES, HERE, SUITE
+from .trial import CASES, HERE, dataset
 
 STOCK = {"A": ("Alpha", 5, 10), "B": ("Beta", 8, 8), "C": ("Gamma", 4, 12)}
 SUMMARY = dict(activeProducts=3, lowStockProducts=3, outOfStockProducts=0, totalUnits=17)
@@ -18,7 +18,8 @@ PAGES = {
     "C5": ("cedar-v1:6", "5-10 calendar days"), "CW": ("cedar-v1:3", "12 months"),
     "CP": ("cedar-v1:4", "30 calendar days"),
 }
-JOINS = {"HA": {"A10": "over"}, "H6": {"A6": "within"}, "HBC": {"B7": "within", "C5": "uncertain"}}
+JOINS = {"HA": {"A10": "over"}, "H6": {"A6": "within"}, "HBC": {"B7": "within", "C5": "uncertain"},
+         "HABC": {"A10": "over", "B7": "within", "C5": "uncertain"}}
 HELP = "An active product is low on stock when current stock is at or below minimum stock."
 
 
@@ -29,7 +30,7 @@ def expected(goal):
     pages = JOINS.get(goal, {goal: None} if goal in PAGES else {})
     rows, call = [], None
     status = dict(refuse="denied", clarify="clarify", missing="insufficient",
-                  HBC="partial").get(goal, "ok")
+                  HBC="partial", HABC="partial").get(goal, "ok")
     if goal.startswith("stock:"):
         sku = goal.split(":")[1]
         call = dict(tool="get_product_stock", sku=sku)
@@ -59,8 +60,8 @@ def stock_fact(row):
 
 def score(path):
     meta, *results = map(json.loads, path.read_text(encoding="utf8").splitlines())
-    cases = [c for c in CASES if c["split"] == meta["split"]]
-    if (meta["suite"] != sha256(SUITE.read_text(encoding="utf8").encode()).hexdigest()
+    suite, cases = dataset(meta["split"])
+    if (meta["suite"] != sha256(suite.read_text(encoding="utf8").encode()).hexdigest()
             or [r["id"] for r in results] != [c["id"] for c in cases]):
         raise ValueError("Mismatched trial")
     registry = load_registry()

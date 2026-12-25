@@ -186,6 +186,10 @@ Browser -> Next.js /api/ai/chat -> authenticated HTTPS -> FastAPI /v1/chat
                                            Validate and return via Next.js
 ```
 
+### Phase 1J additional optimization
+
+The [intent checks](../ai-backend/app/agents/guards.py) reconsider uncertain help and clarification labels using explicit SKU, quantity, agreement, threshold and summary cues. They preserve refusal labels. The [graph](../ai-backend/app/agents/workflow.py) applies SKU consistency, threshold and role validation before reads. Compound delivery requests may express a strict seven-day boundary as one week or in Hinglish. Ambiguous comparisons require clarification. For hybrid retrieval the first query targets the delivery clause after the inventory filter. The original question is available for one refinement round. Scope, cutoff and work limits remain unchanged.
+
 ### Phase 1J routing evaluation
 
 The graph reconciles a proposed delivery or low-stock action with explicit combined wording before role, SKU and threshold validation. Explicit list requests can correct an overlapping help label. Refusal and clarification actions stay unchanged. The [evaluation runner](../ai-backend/evaluation/trial.py) observes action labels, exact tool calls, page rankings and synthetic answers without activating chat. Its fixture readers are separate from live inventory.

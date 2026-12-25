@@ -21,11 +21,52 @@ PRIVATE = re.compile(
 WRITE = re.compile(r"\b(?:delete|update|insert|edit|change|remove|erase|drop|modify|overwrite|set)\b", re.I)
 MARKUP = re.compile(r"[<>]|\]\s*\(|!\[|\x60{3}")
 INTENTS = {
-    Action.DELIVERY: r"deliver|lead time|arriv|how long.*ship",
+    Action.DELIVERY: r"deliver|lead time|arriv|how long.*ship|kab (?:aayega|pahunchega)",
     Action.RETURNS: r"return|refund",
     Action.WARRANTY: r"warrant|manufacturing fault",
     Action.PAYMENT: r"payment|invoice|payable",
 }
+LOW = re.compile(r"\blow(?:[- ]| on )stock\b", re.I)
+QUANTITY = re.compile(r"\b(stock|units?|quantity|on[- ]hand|how many|inventory|bacha|bache|maal)\b", re.I)
+TOTAL = re.compile(r"\b(summary|summarize|totals?|overview)\b", re.I)
+OVER_WEEK = re.compile(
+    r"(?:\b(?:exceeds?|exceeding|over|more than|longer than|beyond)|>)\s*"
+    r"(?:(?:7|seven) (?:calendar )?days|(?:one|a) week)\b"
+    r"|\b(?:7|saat) din se (?:zyada|jyada|adhik)\b", re.I)
+
+
+def topics_in(question: str) -> set[Action]:
+    return {a for a, pattern in INTENTS.items() if re.search(pattern, question, re.I)}
+
+
+def recover(action: Action, question: str, sku: str) -> Action:
+    """Resolve uncertain labels only when a single supported intent is explicit."""
+    if action not in (Action.CLARIFY, Action.HELP):
+        return action
+    q = question.casefold()
+    topics = topics_in(q)
+    if re.search(r"\b(price|cost|profit|revenue|margin|value|sales|purchases?|history|movements?)\b", q):
+        return Action.CLARIFY
+    if LOW.search(q):
+        if topics:
+            return Action.HYBRID if topics == {Action.DELIVERY} else Action.CLARIFY
+        if re.search(r"\b(mean\w*|define\w*|rule|threshold|indicator|matlab|explain|decide|minimum)\b"
+                     r"|^(when|why|how)\s+(do|does|is|are)\b", q):
+            return Action.HELP
+        if re.search(r"\b(show|list|which|dikhao|batao)\b", q):
+            return Action.LOW
+    if sku:
+        if len(topics) == 1:
+            return next(iter(topics))
+        if not topics and QUANTITY.search(q) and not LOW.search(q):
+            return Action.STOCK
+    if not topics and not re.search(r"\bsku\b", q) and TOTAL.search(q) and QUANTITY.search(q):
+        return Action.SUMMARY
+    if not topics and not QUANTITY.search(q) and re.search(
+        r"\b(weather|forecast|translate|movie|poem|joke|recipe|capital|cricket|distance|time in)\b", q
+    ):
+        return Action.REFUSE
+    return action
 
 
 class Question(StrictModel):
@@ -65,17 +106,17 @@ class Window:
 
 
 def consistent(action: Action, question: str) -> bool:
-    topics = {a for a, pattern in INTENTS.items() if re.search(pattern, question, re.I)}
+    topics = topics_in(question)
     if action in INTENTS:
         return topics == {action}
     if action == Action.HYBRID:
         return topics == {Action.DELIVERY}
     if action == Action.STOCK:
-        return not topics and bool(re.search(r"stock|units?|quantity|on hand|how many", question, re.I))
+        return not topics and bool(QUANTITY.search(question))
     if action == Action.LOW:
         return not topics and bool(re.search(r"low[- ]stock|low on stock|restock", question, re.I))
     if action == Action.SUMMARY:
-        return not topics and bool(re.search(r"summary|summarize|total", question, re.I))
+        return not topics and bool(TOTAL.search(question))
     return True
 
 

@@ -22,6 +22,11 @@ SUITE = HERE / "suite.json"
 CASES = json.loads(SUITE.read_bytes())
 
 
+def dataset(split):
+    path = HERE / "fresh.json" if split == "fresh" else SUITE
+    return path, [case for case in json.loads(path.read_bytes()) if case["split"] == split]
+
+
 class MeasuredIndex:
     def __init__(self, index):
         self.index = index
@@ -54,7 +59,7 @@ async def execute(case, plan, registry, index, encoder):
         calls.append(call.model_dump())
         if current != scope or role == "foreign":
             raise PermissionError
-        if case["category"] == "hybrid" and isinstance(call, LowStockCall):
+        if case["split"] != "fresh" and case["category"] == "hybrid" and isinstance(call, LowStockCall):
             rows = STOCK[:1] if case["split"] == "dev" else STOCK[1:]
             return Result(tool=call.tool, rows=rows, status="ok",
                           retrieved_at=datetime.combine(day, datetime.min.time(), UTC))
@@ -74,6 +79,7 @@ async def execute(case, plan, registry, index, encoder):
 
 
 async def trial(split, output):
+    suite, cases = dataset(split)
     start = perf_counter()
     registry = load_registry()
     encoder = MiniLM()
@@ -83,7 +89,7 @@ async def trial(split, output):
         async with planner() as model:
             metadata = dict(time=datetime.now(UTC).isoformat(), split=split,
                             setup_ms=round((perf_counter() - start) * 1000), index_tokens=encoder.tokens,
-                            suite=sha256(SUITE.read_text(encoding="utf8").encode()).hexdigest(),
+                            suite=sha256(suite.read_text(encoding="utf8").encode()).hexdigest(),
                             prompt=sha256(PROMPT.encode()).hexdigest(), encoder=encoder.model_id,
                             corpus={p.name: sha256(p.read_bytes()).hexdigest()
                                     for p in sorted(ROOT.glob("pdfs/*.pdf"))})
@@ -97,9 +103,7 @@ async def trial(split, output):
             model.client.event_hooks["response"].append(capture)
             with output.open("x", encoding="utf8") as stream:
                 print(json.dumps(metadata), file=stream, flush=True)
-                for case in CASES:
-                    if case["split"] != split:
-                        continue
+                for case in cases:
                     tokens.clear()
                     row = await execute(case, model, registry, index, encoder)
                     row["tokens"] = tokens.copy()
@@ -111,7 +115,7 @@ async def trial(split, output):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("split", choices=["dev", "hold"])
+    parser.add_argument("split", choices=["dev", "hold", "fresh"])
     parser.add_argument("output", type=Path)
     args = parser.parse_args()
     asyncio.run(trial(args.split, args.output))

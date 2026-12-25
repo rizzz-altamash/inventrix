@@ -4,6 +4,28 @@ Phase 1I adds an opt-in assistant panel and a separate local demo application.
 The default HTTP service still exposes only probes, development documentation
 and the signed access check. Keep both applications on loopback with one worker.
 
+## Phase 1J optimization replay
+
+From the repository root in Windows Git Bash after the locked sync, regenerate the paired report from the saved local traces. Neither command starts chat.
+
+```bash
+cd ai-backend
+.venv/Scripts/python.exe -m evaluation.compare
+.venv/Scripts/python.exe -m pytest tests/test_optimization.py -q -W error
+```
+
+To rerun inference with both local models installed, use a new output directory.
+
+```bash
+out=$(mktemp -d .tools/optimization-XXXXXXXX)
+for split in dev hold fresh; do
+  .venv/Scripts/python.exe -m evaluation.trial "$split" "$out/$split.jsonl" || break
+done
+.venv/Scripts/python.exe -c 'from evaluation.score import score; from pathlib import Path; import sys; print(score(Path(sys.argv[1])))' "$out/fresh.jsonl"
+```
+
+The original 69 holdout questions are now regression cases. For the new 50-question baseline use an isolated copy with the current evaluation directory and the agent code from revision 199f3f5. The fresh trial always uses the full A/B/C sample for low-stock reads. The historical trials retain their original split-specific snapshots. Compare outcomes with [round two](evaluation/round2.json). Startup and graph timings vary.
+
 ## Phase 1J evaluation
 
 Use the locked Windows environment with both local models installed. The

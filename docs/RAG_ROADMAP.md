@@ -2,7 +2,7 @@
 
 The objective is a deployed, reproducible demonstration of dynamic routing across Qdrant and MongoDB, with measured improvements from guardrails. [Implementation status](IMPLEMENTATION_STATUS.md) records progress. Each implementation milestone requires scope approval and a review before the next one.
 
-Phases 1A through 1J have local synthetic verification. The [150-case evaluation](EVALUATION.md) missed routing, tool selection, numeric coverage and recall targets. Keep activation deferred. Permanent supplier policy and migration remain pending. Financial tools remain deferred under O03. See the [service setup](../ai-backend/README.md) and [verification record](IMPLEMENTATION_STATUS.md). Phase 1K and deployment require separate authorization.
+Phases 1A through 1J have local synthetic verification. The [additional optimization](EVALUATION.md) improved fresh exact passes from 31/50 to 44/50. Routing and numeric coverage remain below target. Keep activation deferred. Permanent supplier policy and migration remain pending. Financial tools remain deferred under O03. See the [service setup](../ai-backend/README.md) and [verification record](IMPLEMENTATION_STATUS.md). Phase 1K and deployment require separate authorization.
 
 ## Milestones and acceptance evidence
 

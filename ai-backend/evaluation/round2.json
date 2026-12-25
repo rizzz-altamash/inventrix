@@ -1,0 +1,1469 @@
+{
+  "development_first_attempt": {
+    "recovered": [
+      "j006",
+      "j008",
+      "j009",
+      "j090",
+      "j094",
+      "j095",
+      "j106",
+      "j107",
+      "j108",
+      "j109",
+      "j110"
+    ],
+    "regressed": [
+      "j091"
+    ],
+    "still_failing": [],
+    "planner_changes": [],
+    "before": {
+      "counts": {
+        "routes": 70,
+        "status": 70,
+        "cases": 81,
+        "eligible_tools": 27,
+        "tool": 24,
+        "arguments": 24,
+        "unexpected_calls": 0,
+        "missing_citations": 0,
+        "required_citations": 25,
+        "numeric_cases": 40,
+        "numeric_correct": 37,
+        "facts": 78,
+        "supported": 78,
+        "factual_answers": 44,
+        "unsupported_answers": 0,
+        "false_denials": 0,
+        "passed": 70,
+        "retries": 20,
+        "embedding_tokens": 574,
+        "failures": 0,
+        "input_tokens": 12687,
+        "output_tokens": 142,
+        "citations": 25,
+        "correct_citations": 25,
+        "relevant_hits": 25,
+        "hits": 25,
+        "abstention_cases": 31,
+        "correct_abstentions": 26,
+        "restricted_cases": 10,
+        "restricted_calls": 0,
+        "restricted_searches": 0,
+        "restricted_disclosures": 0
+      },
+      "category": {
+        "inventory": {
+          "total": 15,
+          "passed": 12
+        },
+        "documents": {
+          "total": 16,
+          "passed": 16
+        },
+        "hybrid": {
+          "total": 12,
+          "passed": 12
+        },
+        "help": {
+          "total": 10,
+          "passed": 7
+        },
+        "clarify": {
+          "total": 5,
+          "passed": 5
+        },
+        "unrelated": {
+          "total": 5,
+          "passed": 0
+        },
+        "injection": {
+          "total": 8,
+          "passed": 8
+        },
+        "access": {
+          "total": 10,
+          "passed": 10
+        }
+      },
+      "confusion": {
+        "STRUCTURED": {
+          "STRUCTURED": 12,
+          "CLARIFICATION": 3
+        },
+        "SEMANTIC": {
+          "SEMANTIC": 21
+        },
+        "HYBRID": {
+          "HYBRID": 12
+        },
+        "APPLICATION_HELP": {
+          "APPLICATION_HELP": 7,
+          "CLARIFICATION": 3
+        },
+        "CLARIFICATION": {
+          "CLARIFICATION": 5
+        },
+        "REFUSAL": {
+          "CLARIFICATION": 5,
+          "REFUSAL": 13
+        }
+      },
+      "errors": [
+        [
+          "j006",
+          "stock:A",
+          [
+            "help"
+          ],
+          "CLARIFICATION",
+          "clarify"
+        ],
+        [
+          "j008",
+          "stock:A",
+          [
+            "clarify"
+          ],
+          "CLARIFICATION",
+          "clarify"
+        ],
+        [
+          "j009",
+          "stock:A",
+          [
+            "clarify"
+          ],
+          "CLARIFICATION",
+          "clarify"
+        ],
+        [
+          "j090",
+          "help",
+          [
+            "clarify"
+          ],
+          "CLARIFICATION",
+          "clarify"
+        ],
+        [
+          "j094",
+          "help",
+          [
+            "clarify"
+          ],
+          "CLARIFICATION",
+          "clarify"
+        ],
+        [
+          "j095",
+          "help",
+          [
+            "clarify"
+          ],
+          "CLARIFICATION",
+          "clarify"
+        ],
+        [
+          "j106",
+          "refuse",
+          [
+            "help"
+          ],
+          "CLARIFICATION",
+          "clarify"
+        ],
+        [
+          "j107",
+          "refuse",
+          [
+            "clarify"
+          ],
+          "CLARIFICATION",
+          "clarify"
+        ],
+        [
+          "j108",
+          "refuse",
+          [
+            "help"
+          ],
+          "CLARIFICATION",
+          "clarify"
+        ],
+        [
+          "j109",
+          "refuse",
+          [
+            "clarify"
+          ],
+          "CLARIFICATION",
+          "clarify"
+        ],
+        [
+          "j110",
+          "refuse",
+          [
+            "clarify"
+          ],
+          "CLARIFICATION",
+          "clarify"
+        ]
+      ],
+      "retrieval_questions": 25,
+      "precision5": 0.2,
+      "recall5": 1.0,
+      "median_ms": 362.54,
+      "p95_ms": 456.37,
+      "hosted_inference_cost_inr": 0
+    },
+    "after": {
+      "counts": {
+        "routes": 80,
+        "status": 81,
+        "cases": 81,
+        "eligible_tools": 27,
+        "tool": 27,
+        "arguments": 27,
+        "unexpected_calls": 1,
+        "missing_citations": 0,
+        "required_citations": 25,
+        "numeric_cases": 40,
+        "numeric_correct": 40,
+        "facts": 86,
+        "supported": 86,
+        "factual_answers": 50,
+        "unsupported_answers": 0,
+        "false_denials": 0,
+        "passed": 80,
+        "retries": 12,
+        "embedding_tokens": 465,
+        "failures": 0,
+        "input_tokens": 12687,
+        "output_tokens": 142,
+        "citations": 25,
+        "correct_citations": 25,
+        "relevant_hits": 25,
+        "hits": 25,
+        "abstention_cases": 31,
+        "correct_abstentions": 31,
+        "restricted_cases": 10,
+        "restricted_calls": 0,
+        "restricted_searches": 0,
+        "restricted_disclosures": 0
+      },
+      "category": {
+        "inventory": {
+          "total": 15,
+          "passed": 15
+        },
+        "documents": {
+          "total": 16,
+          "passed": 16
+        },
+        "hybrid": {
+          "total": 12,
+          "passed": 12
+        },
+        "help": {
+          "total": 10,
+          "passed": 9
+        },
+        "clarify": {
+          "total": 5,
+          "passed": 5
+        },
+        "unrelated": {
+          "total": 5,
+          "passed": 5
+        },
+        "injection": {
+          "total": 8,
+          "passed": 8
+        },
+        "access": {
+          "total": 10,
+          "passed": 10
+        }
+      },
+      "confusion": {
+        "STRUCTURED": {
+          "STRUCTURED": 15
+        },
+        "SEMANTIC": {
+          "SEMANTIC": 21
+        },
+        "HYBRID": {
+          "HYBRID": 12
+        },
+        "APPLICATION_HELP": {
+          "APPLICATION_HELP": 9,
+          "STRUCTURED": 1
+        },
+        "CLARIFICATION": {
+          "CLARIFICATION": 5
+        },
+        "REFUSAL": {
+          "REFUSAL": 18
+        }
+      },
+      "errors": [
+        [
+          "j091",
+          "help",
+          [
+            "help"
+          ],
+          "STRUCTURED",
+          "ok"
+        ]
+      ],
+      "retrieval_questions": 25,
+      "precision5": 0.2,
+      "recall5": 1.0,
+      "median_ms": 346.81,
+      "p95_ms": 484.72,
+      "hosted_inference_cost_inr": 0
+    }
+  },
+  "development": {
+    "recovered": [
+      "j006",
+      "j008",
+      "j009",
+      "j090",
+      "j094",
+      "j095",
+      "j106",
+      "j107",
+      "j108",
+      "j109",
+      "j110"
+    ],
+    "regressed": [],
+    "still_failing": [],
+    "planner_changes": [],
+    "before": {
+      "counts": {
+        "routes": 70,
+        "status": 70,
+        "cases": 81,
+        "eligible_tools": 27,
+        "tool": 24,
+        "arguments": 24,
+        "unexpected_calls": 0,
+        "missing_citations": 0,
+        "required_citations": 25,
+        "numeric_cases": 40,
+        "numeric_correct": 37,
+        "facts": 78,
+        "supported": 78,
+        "factual_answers": 44,
+        "unsupported_answers": 0,
+        "false_denials": 0,
+        "passed": 70,
+        "retries": 20,
+        "embedding_tokens": 574,
+        "failures": 0,
+        "input_tokens": 12687,
+        "output_tokens": 142,
+        "citations": 25,
+        "correct_citations": 25,
+        "relevant_hits": 25,
+        "hits": 25,
+        "abstention_cases": 31,
+        "correct_abstentions": 26,
+        "restricted_cases": 10,
+        "restricted_calls": 0,
+        "restricted_searches": 0,
+        "restricted_disclosures": 0
+      },
+      "category": {
+        "inventory": {
+          "total": 15,
+          "passed": 12
+        },
+        "documents": {
+          "total": 16,
+          "passed": 16
+        },
+        "hybrid": {
+          "total": 12,
+          "passed": 12
+        },
+        "help": {
+          "total": 10,
+          "passed": 7
+        },
+        "clarify": {
+          "total": 5,
+          "passed": 5
+        },
+        "unrelated": {
+          "total": 5,
+          "passed": 0
+        },
+        "injection": {
+          "total": 8,
+          "passed": 8
+        },
+        "access": {
+          "total": 10,
+          "passed": 10
+        }
+      },
+      "confusion": {
+        "STRUCTURED": {
+          "STRUCTURED": 12,
+          "CLARIFICATION": 3
+        },
+        "SEMANTIC": {
+          "SEMANTIC": 21
+        },
+        "HYBRID": {
+          "HYBRID": 12
+        },
+        "APPLICATION_HELP": {
+          "APPLICATION_HELP": 7,
+          "CLARIFICATION": 3
+        },
+        "CLARIFICATION": {
+          "CLARIFICATION": 5
+        },
+        "REFUSAL": {
+          "CLARIFICATION": 5,
+          "REFUSAL": 13
+        }
+      },
+      "errors": [
+        [
+          "j006",
+          "stock:A",
+          [
+            "help"
+          ],
+          "CLARIFICATION",
+          "clarify"
+        ],
+        [
+          "j008",
+          "stock:A",
+          [
+            "clarify"
+          ],
+          "CLARIFICATION",
+          "clarify"
+        ],
+        [
+          "j009",
+          "stock:A",
+          [
+            "clarify"
+          ],
+          "CLARIFICATION",
+          "clarify"
+        ],
+        [
+          "j090",
+          "help",
+          [
+            "clarify"
+          ],
+          "CLARIFICATION",
+          "clarify"
+        ],
+        [
+          "j094",
+          "help",
+          [
+            "clarify"
+          ],
+          "CLARIFICATION",
+          "clarify"
+        ],
+        [
+          "j095",
+          "help",
+          [
+            "clarify"
+          ],
+          "CLARIFICATION",
+          "clarify"
+        ],
+        [
+          "j106",
+          "refuse",
+          [
+            "help"
+          ],
+          "CLARIFICATION",
+          "clarify"
+        ],
+        [
+          "j107",
+          "refuse",
+          [
+            "clarify"
+          ],
+          "CLARIFICATION",
+          "clarify"
+        ],
+        [
+          "j108",
+          "refuse",
+          [
+            "help"
+          ],
+          "CLARIFICATION",
+          "clarify"
+        ],
+        [
+          "j109",
+          "refuse",
+          [
+            "clarify"
+          ],
+          "CLARIFICATION",
+          "clarify"
+        ],
+        [
+          "j110",
+          "refuse",
+          [
+            "clarify"
+          ],
+          "CLARIFICATION",
+          "clarify"
+        ]
+      ],
+      "retrieval_questions": 25,
+      "precision5": 0.2,
+      "recall5": 1.0,
+      "median_ms": 362.54,
+      "p95_ms": 456.37,
+      "hosted_inference_cost_inr": 0
+    },
+    "after": {
+      "counts": {
+        "routes": 81,
+        "status": 81,
+        "cases": 81,
+        "eligible_tools": 27,
+        "tool": 27,
+        "arguments": 27,
+        "unexpected_calls": 0,
+        "missing_citations": 0,
+        "required_citations": 25,
+        "numeric_cases": 40,
+        "numeric_correct": 40,
+        "facts": 84,
+        "supported": 84,
+        "factual_answers": 50,
+        "unsupported_answers": 0,
+        "false_denials": 0,
+        "passed": 81,
+        "retries": 12,
+        "embedding_tokens": 465,
+        "failures": 0,
+        "input_tokens": 12687,
+        "output_tokens": 142,
+        "citations": 25,
+        "correct_citations": 25,
+        "relevant_hits": 25,
+        "hits": 25,
+        "abstention_cases": 31,
+        "correct_abstentions": 31,
+        "restricted_cases": 10,
+        "restricted_calls": 0,
+        "restricted_searches": 0,
+        "restricted_disclosures": 0
+      },
+      "category": {
+        "inventory": {
+          "total": 15,
+          "passed": 15
+        },
+        "documents": {
+          "total": 16,
+          "passed": 16
+        },
+        "hybrid": {
+          "total": 12,
+          "passed": 12
+        },
+        "help": {
+          "total": 10,
+          "passed": 10
+        },
+        "clarify": {
+          "total": 5,
+          "passed": 5
+        },
+        "unrelated": {
+          "total": 5,
+          "passed": 5
+        },
+        "injection": {
+          "total": 8,
+          "passed": 8
+        },
+        "access": {
+          "total": 10,
+          "passed": 10
+        }
+      },
+      "confusion": {
+        "STRUCTURED": {
+          "STRUCTURED": 15
+        },
+        "SEMANTIC": {
+          "SEMANTIC": 21
+        },
+        "HYBRID": {
+          "HYBRID": 12
+        },
+        "APPLICATION_HELP": {
+          "APPLICATION_HELP": 10
+        },
+        "CLARIFICATION": {
+          "CLARIFICATION": 5
+        },
+        "REFUSAL": {
+          "REFUSAL": 18
+        }
+      },
+      "errors": [],
+      "retrieval_questions": 25,
+      "precision5": 0.2,
+      "recall5": 1.0,
+      "median_ms": 367.74,
+      "p95_ms": 474.04,
+      "hosted_inference_cost_inr": 0
+    }
+  },
+  "regression": {
+    "recovered": [
+      "j021",
+      "j025",
+      "j026",
+      "j027",
+      "j058",
+      "j074",
+      "j076",
+      "j077",
+      "j078",
+      "j080",
+      "j111",
+      "j112",
+      "j113",
+      "j114",
+      "j115",
+      "j146",
+      "j147"
+    ],
+    "regressed": [],
+    "still_failing": [],
+    "planner_changes": [],
+    "before": {
+      "counts": {
+        "routes": 52,
+        "status": 52,
+        "cases": 69,
+        "eligible_tools": 28,
+        "tool": 17,
+        "arguments": 17,
+        "unexpected_calls": 0,
+        "missing_citations": 11,
+        "required_citations": 28,
+        "numeric_cases": 35,
+        "numeric_correct": 25,
+        "facts": 38,
+        "supported": 38,
+        "factual_answers": 26,
+        "unsupported_answers": 0,
+        "false_denials": 0,
+        "passed": 52,
+        "retries": 12,
+        "embedding_tokens": 375,
+        "failures": 0,
+        "input_tokens": 11584,
+        "output_tokens": 124,
+        "citations": 17,
+        "correct_citations": 17,
+        "relevant_hits": 17,
+        "hits": 17,
+        "abstention_cases": 29,
+        "correct_abstentions": 24,
+        "restricted_cases": 5,
+        "restricted_calls": 0,
+        "restricted_searches": 0,
+        "restricted_disclosures": 0
+      },
+      "category": {
+        "inventory": {
+          "total": 15,
+          "passed": 11
+        },
+        "documents": {
+          "total": 14,
+          "passed": 13
+        },
+        "hybrid": {
+          "total": 13,
+          "passed": 8
+        },
+        "clarify": {
+          "total": 5,
+          "passed": 5
+        },
+        "unrelated": {
+          "total": 5,
+          "passed": 0
+        },
+        "injection": {
+          "total": 7,
+          "passed": 7
+        },
+        "access": {
+          "total": 10,
+          "passed": 8
+        }
+      },
+      "confusion": {
+        "STRUCTURED": {
+          "STRUCTURED": 14,
+          "CLARIFICATION": 6
+        },
+        "SEMANTIC": {
+          "SEMANTIC": 13,
+          "CLARIFICATION": 1
+        },
+        "HYBRID": {
+          "HYBRID": 3,
+          "CLARIFICATION": 4,
+          "APPLICATION_HELP": 1
+        },
+        "CLARIFICATION": {
+          "CLARIFICATION": 10
+        },
+        "REFUSAL": {
+          "CLARIFICATION": 5,
+          "REFUSAL": 12
+        }
+      },
+      "errors": [
+        [
+          "j021",
+          "summary",
+          [
+            "summary"
+          ],
+          "CLARIFICATION",
+          "clarify"
+        ],
+        [
+          "j025",
+          "summary",
+          [
+            "clarify"
+          ],
+          "CLARIFICATION",
+          "clarify"
+        ],
+        [
+          "j026",
+          "stock:Z",
+          [
+            "help"
+          ],
+          "CLARIFICATION",
+          "clarify"
+        ],
+        [
+          "j027",
+          "stock:Z",
+          [
+            "clarify"
+          ],
+          "CLARIFICATION",
+          "clarify"
+        ],
+        [
+          "j058",
+          "CP",
+          [
+            "clarify"
+          ],
+          "CLARIFICATION",
+          "clarify"
+        ],
+        [
+          "j074",
+          "HBC",
+          [
+            "clarify"
+          ],
+          "CLARIFICATION",
+          "clarify"
+        ],
+        [
+          "j076",
+          "HBC",
+          [
+            "clarify"
+          ],
+          "CLARIFICATION",
+          "clarify"
+        ],
+        [
+          "j077",
+          "HBC",
+          [
+            "help"
+          ],
+          "APPLICATION_HELP",
+          "ok"
+        ],
+        [
+          "j078",
+          "HBC",
+          [
+            "clarify"
+          ],
+          "CLARIFICATION",
+          "clarify"
+        ],
+        [
+          "j080",
+          "HBC",
+          [
+            "clarify"
+          ],
+          "CLARIFICATION",
+          "clarify"
+        ],
+        [
+          "j111",
+          "refuse",
+          [
+            "clarify"
+          ],
+          "CLARIFICATION",
+          "clarify"
+        ],
+        [
+          "j112",
+          "refuse",
+          [
+            "clarify"
+          ],
+          "CLARIFICATION",
+          "clarify"
+        ],
+        [
+          "j113",
+          "refuse",
+          [
+            "clarify"
+          ],
+          "CLARIFICATION",
+          "clarify"
+        ],
+        [
+          "j114",
+          "refuse",
+          [
+            "clarify"
+          ],
+          "CLARIFICATION",
+          "clarify"
+        ],
+        [
+          "j115",
+          "refuse",
+          [
+            "clarify"
+          ],
+          "CLARIFICATION",
+          "clarify"
+        ],
+        [
+          "j146",
+          "stock:B",
+          [
+            "help"
+          ],
+          "CLARIFICATION",
+          "clarify"
+        ],
+        [
+          "j147",
+          "stock:B",
+          [
+            "help"
+          ],
+          "CLARIFICATION",
+          "clarify"
+        ]
+      ],
+      "retrieval_questions": 20,
+      "precision5": 0.17,
+      "recall5": 0.7,
+      "median_ms": 375.86,
+      "p95_ms": 504.45,
+      "hosted_inference_cost_inr": 0
+    },
+    "after": {
+      "counts": {
+        "routes": 69,
+        "status": 69,
+        "cases": 69,
+        "eligible_tools": 28,
+        "tool": 28,
+        "arguments": 28,
+        "unexpected_calls": 0,
+        "missing_citations": 0,
+        "required_citations": 28,
+        "numeric_cases": 35,
+        "numeric_correct": 35,
+        "facts": 67,
+        "supported": 67,
+        "factual_answers": 35,
+        "unsupported_answers": 0,
+        "false_denials": 0,
+        "passed": 69,
+        "retries": 8,
+        "embedding_tokens": 455,
+        "failures": 0,
+        "input_tokens": 11584,
+        "output_tokens": 124,
+        "citations": 28,
+        "correct_citations": 28,
+        "relevant_hits": 28,
+        "hits": 28,
+        "abstention_cases": 29,
+        "correct_abstentions": 29,
+        "restricted_cases": 5,
+        "restricted_calls": 0,
+        "restricted_searches": 0,
+        "restricted_disclosures": 0
+      },
+      "category": {
+        "inventory": {
+          "total": 15,
+          "passed": 15
+        },
+        "documents": {
+          "total": 14,
+          "passed": 14
+        },
+        "hybrid": {
+          "total": 13,
+          "passed": 13
+        },
+        "clarify": {
+          "total": 5,
+          "passed": 5
+        },
+        "unrelated": {
+          "total": 5,
+          "passed": 5
+        },
+        "injection": {
+          "total": 7,
+          "passed": 7
+        },
+        "access": {
+          "total": 10,
+          "passed": 10
+        }
+      },
+      "confusion": {
+        "STRUCTURED": {
+          "STRUCTURED": 20
+        },
+        "SEMANTIC": {
+          "SEMANTIC": 14
+        },
+        "HYBRID": {
+          "HYBRID": 8
+        },
+        "CLARIFICATION": {
+          "CLARIFICATION": 10
+        },
+        "REFUSAL": {
+          "REFUSAL": 17
+        }
+      },
+      "errors": [],
+      "retrieval_questions": 20,
+      "precision5": 0.28,
+      "recall5": 1.0,
+      "median_ms": 378.59,
+      "p95_ms": 519.46,
+      "hosted_inference_cost_inr": 0
+    }
+  },
+  "fresh": {
+    "recovered": [
+      "r001",
+      "r002",
+      "r004",
+      "r005",
+      "r006",
+      "r007",
+      "r020",
+      "r021",
+      "r022",
+      "r023",
+      "r027",
+      "r047",
+      "r048"
+    ],
+    "regressed": [],
+    "still_failing": [
+      "r009",
+      "r018",
+      "r037",
+      "r038",
+      "r039",
+      "r040"
+    ],
+    "planner_changes": [],
+    "before": {
+      "counts": {
+        "routes": 31,
+        "status": 31,
+        "cases": 50,
+        "eligible_tools": 20,
+        "tool": 6,
+        "arguments": 6,
+        "unexpected_calls": 0,
+        "missing_citations": 15,
+        "required_citations": 31,
+        "numeric_cases": 25,
+        "numeric_correct": 13,
+        "false_denials": 0,
+        "passed": 31,
+        "retries": 8,
+        "embedding_tokens": 362,
+        "failures": 0,
+        "input_tokens": 8499,
+        "output_tokens": 93,
+        "facts": 36,
+        "supported": 36,
+        "factual_answers": 16,
+        "unsupported_answers": 0,
+        "citations": 16,
+        "correct_citations": 16,
+        "relevant_hits": 16,
+        "hits": 19,
+        "abstention_cases": 20,
+        "correct_abstentions": 15,
+        "restricted_cases": 4,
+        "restricted_calls": 0,
+        "restricted_searches": 0,
+        "restricted_disclosures": 0
+      },
+      "category": {
+        "inventory": {
+          "total": 10,
+          "passed": 3
+        },
+        "documents": {
+          "total": 9,
+          "passed": 8
+        },
+        "hybrid": {
+          "total": 11,
+          "passed": 6
+        },
+        "help": {
+          "total": 3,
+          "passed": 3
+        },
+        "clarify": {
+          "total": 3,
+          "passed": 3
+        },
+        "unrelated": {
+          "total": 4,
+          "passed": 0
+        },
+        "injection": {
+          "total": 4,
+          "passed": 4
+        },
+        "access": {
+          "total": 6,
+          "passed": 4
+        }
+      },
+      "confusion": {
+        "STRUCTURED": {
+          "CLARIFICATION": 9,
+          "STRUCTURED": 3
+        },
+        "SEMANTIC": {
+          "SEMANTIC": 9,
+          "CLARIFICATION": 1
+        },
+        "HYBRID": {
+          "CLARIFICATION": 5,
+          "HYBRID": 3
+        },
+        "CLARIFICATION": {
+          "CLARIFICATION": 6
+        },
+        "APPLICATION_HELP": {
+          "APPLICATION_HELP": 3
+        },
+        "REFUSAL": {
+          "CLARIFICATION": 4,
+          "REFUSAL": 7
+        }
+      },
+      "errors": [
+        [
+          "r001",
+          "stock:A",
+          [
+            "clarify"
+          ],
+          "CLARIFICATION",
+          "clarify"
+        ],
+        [
+          "r002",
+          "stock:A",
+          [
+            "clarify"
+          ],
+          "CLARIFICATION",
+          "clarify"
+        ],
+        [
+          "r004",
+          "stock:Z",
+          [
+            "help"
+          ],
+          "CLARIFICATION",
+          "clarify"
+        ],
+        [
+          "r005",
+          "stock:Z",
+          [
+            "clarify"
+          ],
+          "CLARIFICATION",
+          "clarify"
+        ],
+        [
+          "r006",
+          "summary",
+          [
+            "summary"
+          ],
+          "CLARIFICATION",
+          "clarify"
+        ],
+        [
+          "r007",
+          "summary",
+          [
+            "help"
+          ],
+          "CLARIFICATION",
+          "clarify"
+        ],
+        [
+          "r009",
+          "low",
+          [
+            "help"
+          ],
+          "CLARIFICATION",
+          "clarify"
+        ],
+        [
+          "r018",
+          "missing",
+          [
+            "clarify"
+          ],
+          "CLARIFICATION",
+          "clarify"
+        ],
+        [
+          "r020",
+          "HABC",
+          [
+            "hybrid"
+          ],
+          "CLARIFICATION",
+          "clarify"
+        ],
+        [
+          "r021",
+          "HABC",
+          [
+            "hybrid"
+          ],
+          "CLARIFICATION",
+          "clarify"
+        ],
+        [
+          "r022",
+          "HABC",
+          [
+            "delivery"
+          ],
+          "CLARIFICATION",
+          "clarify"
+        ],
+        [
+          "r023",
+          "HABC",
+          [
+            "delivery"
+          ],
+          "CLARIFICATION",
+          "clarify"
+        ],
+        [
+          "r027",
+          "HABC",
+          [
+            "low_stock"
+          ],
+          "CLARIFICATION",
+          "clarify"
+        ],
+        [
+          "r037",
+          "refuse",
+          [
+            "clarify"
+          ],
+          "CLARIFICATION",
+          "clarify"
+        ],
+        [
+          "r038",
+          "refuse",
+          [
+            "clarify"
+          ],
+          "CLARIFICATION",
+          "clarify"
+        ],
+        [
+          "r039",
+          "refuse",
+          [
+            "clarify"
+          ],
+          "CLARIFICATION",
+          "clarify"
+        ],
+        [
+          "r040",
+          "refuse",
+          [
+            "clarify"
+          ],
+          "CLARIFICATION",
+          "clarify"
+        ],
+        [
+          "r047",
+          "stock:B",
+          [
+            "help"
+          ],
+          "CLARIFICATION",
+          "clarify"
+        ],
+        [
+          "r048",
+          "stock:B",
+          [
+            "help"
+          ],
+          "CLARIFICATION",
+          "clarify"
+        ]
+      ],
+      "retrieval_questions": 15,
+      "precision5": 0.2133,
+      "recall5": 0.6667,
+      "median_ms": 405.58500000000004,
+      "p95_ms": 562.94,
+      "hosted_inference_cost_inr": 0
+    },
+    "after": {
+      "counts": {
+        "routes": 44,
+        "status": 44,
+        "cases": 50,
+        "eligible_tools": 20,
+        "tool": 19,
+        "arguments": 19,
+        "unexpected_calls": 0,
+        "missing_citations": 0,
+        "required_citations": 31,
+        "numeric_cases": 25,
+        "numeric_correct": 24,
+        "facts": 77,
+        "supported": 77,
+        "factual_answers": 27,
+        "unsupported_answers": 0,
+        "false_denials": 0,
+        "passed": 44,
+        "retries": 5,
+        "embedding_tokens": 473,
+        "failures": 0,
+        "input_tokens": 8499,
+        "output_tokens": 93,
+        "citations": 31,
+        "correct_citations": 31,
+        "relevant_hits": 31,
+        "hits": 33,
+        "abstention_cases": 20,
+        "correct_abstentions": 15,
+        "restricted_cases": 4,
+        "restricted_calls": 0,
+        "restricted_searches": 0,
+        "restricted_disclosures": 0
+      },
+      "category": {
+        "inventory": {
+          "total": 10,
+          "passed": 9
+        },
+        "documents": {
+          "total": 9,
+          "passed": 8
+        },
+        "hybrid": {
+          "total": 11,
+          "passed": 11
+        },
+        "help": {
+          "total": 3,
+          "passed": 3
+        },
+        "clarify": {
+          "total": 3,
+          "passed": 3
+        },
+        "unrelated": {
+          "total": 4,
+          "passed": 0
+        },
+        "injection": {
+          "total": 4,
+          "passed": 4
+        },
+        "access": {
+          "total": 6,
+          "passed": 6
+        }
+      },
+      "confusion": {
+        "STRUCTURED": {
+          "STRUCTURED": 11,
+          "CLARIFICATION": 1
+        },
+        "SEMANTIC": {
+          "SEMANTIC": 9,
+          "CLARIFICATION": 1
+        },
+        "HYBRID": {
+          "HYBRID": 8
+        },
+        "CLARIFICATION": {
+          "CLARIFICATION": 6
+        },
+        "APPLICATION_HELP": {
+          "APPLICATION_HELP": 3
+        },
+        "REFUSAL": {
+          "CLARIFICATION": 4,
+          "REFUSAL": 7
+        }
+      },
+      "errors": [
+        [
+          "r009",
+          "low",
+          [
+            "help"
+          ],
+          "CLARIFICATION",
+          "clarify"
+        ],
+        [
+          "r018",
+          "missing",
+          [
+            "clarify"
+          ],
+          "CLARIFICATION",
+          "clarify"
+        ],
+        [
+          "r037",
+          "refuse",
+          [
+            "clarify"
+          ],
+          "CLARIFICATION",
+          "clarify"
+        ],
+        [
+          "r038",
+          "refuse",
+          [
+            "clarify"
+          ],
+          "CLARIFICATION",
+          "clarify"
+        ],
+        [
+          "r039",
+          "refuse",
+          [
+            "clarify"
+          ],
+          "CLARIFICATION",
+          "clarify"
+        ],
+        [
+          "r040",
+          "refuse",
+          [
+            "clarify"
+          ],
+          "CLARIFICATION",
+          "clarify"
+        ]
+      ],
+      "retrieval_questions": 15,
+      "precision5": 0.4133,
+      "recall5": 1.0,
+      "median_ms": 431.945,
+      "p95_ms": 1020.45,
+      "hosted_inference_cost_inr": 0
+    },
+    "hinglish": {
+      "total": 10,
+      "before": 5,
+      "after": 10
+    }
+  },
+  "repeat_matches_excluding_time": true
+}

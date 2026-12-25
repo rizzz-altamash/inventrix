@@ -19,7 +19,7 @@ from ..suppliers.contracts import Catalog
 from ..suppliers.resolution import FixtureScope, SupplierResolver
 from ..tools.contracts import LowStockCall, Result, Stock, StockCall, Summary, SummaryCall, ToolCall
 from .evidence import TOPICS, Citation, extract
-from .guards import Window, consistent, normalize, safe_content, verify_inventory
+from .guards import LOW, OVER_WEEK, Window, consistent, normalize, recover, safe_content, verify_inventory
 from .planner import Action
 
 MAX_SEARCHES = 6
@@ -79,7 +79,7 @@ class State(TypedDict, total=False):
 def validate(action: Action, question: str, sku: str) -> Action:
     q = question.lower()
     # Reconcile overlapping intents before applying the existing argument and role gates.
-    low = re.search(r"\blow[- ]stock\b", q)
+    low = LOW.search(q)
     if low and not sku:
         if action in (Action.LOW, Action.DELIVERY) and re.search(r"\b(?:deliver\w*|lead time)\b", q):
             action = Action.HYBRID
@@ -89,13 +89,13 @@ def validate(action: Action, question: str, sku: str) -> Action:
         return Action.CLARIFY
     if action in (Action.LOW, Action.SUMMARY) and sku:
         return Action.CLARIFY
-    if action in TOPICS and re.search(r"low[- ]stock", q):
+    if action in TOPICS and low:
         return Action.CLARIFY
     if action == Action.HYBRID:
-        if (sku or not re.search(r"low[- ]stock", q)
+        if (sku or not low
                 or not re.search(r"(deliver|lead time)", q)
-                or not re.search(r"(?:exceeds?|over|more than|longer than|>)\s*(?:7|seven) (?:calendar )?days\b", q)
-                or re.search(r"\b(?!7\b)\d+\b|business|custom|at least|less than", q)):
+                or not OVER_WEEK.search(q)
+                or re.search(r"\b(?!7\b)\d+\b|business|custom|at least|less than|\b(no|not|under|within|working)\b", q)):
             return Action.CLARIFY
     if action == Action.HELP and not re.search(r"low[- ]stock", q):
         return Action.CLARIFY
@@ -140,7 +140,9 @@ class Agent:
             check()
             codes = re.findall(r"\bSKU\s+([A-Z0-9-]{1,64})(?=$|[\s,.?!])", question.upper())
             sku = codes[0] if len(codes) == 1 else ""
-            action = validate(action, question, sku)
+            action = validate(recover(action, question, sku), question, sku)
+            if action != Action.REFUSE and len(re.findall(r"\bSKU\b", question, re.I)) > 1:
+                action = Action.CLARIFY
             if not consistent(action, question):
                 action = Action.CLARIFY
             if scope.role != "admin" and (action in TOPICS or action in (Action.HYBRID, Action.SUMMARY)):
@@ -209,7 +211,11 @@ class Agent:
                     if searches >= MAX_SEARCHES:
                         issues.append("limit")
                         return {"citations": tuple(citations), "issues": tuple(issues), "retry": False}
-                    query = Query(text=TOPICS[topic][1] if retry else question, sku=sku,
+                    # Inventory filtering is complete. Search for the agreement clause alone first.
+                    search_text = TOPICS[topic][1] if retry else question
+                    if hybrid:
+                        search_text = question if retry else TOPICS[topic][1]
+                    query = Query(text=search_text, sku=sku,
                                   supplier_id=match.supplier_id, as_of=self.as_of)
                     check()
                     searches += 1

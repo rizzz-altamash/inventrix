@@ -1,8 +1,14 @@
 # Implementation status
 
-**2026-12-25 - Phase 1J local evaluation complete. Quality targets missed. Activation deferred.**
+**2026-12-25 - Additional Phase 1J optimization complete. Fresh routing and numeric coverage below target. Activation deferred.**
 
 The owner describes Vercel as a test deployment with approximately one or two test users and two or three products. Counts and Atlas tier were not checked remotely. Keep development free of paid services. A local vector index is rebuilt on demand. The opt-in chat demo uses synthetic data. Supplier migration and production activation remain pending.
+
+## 2026-12-25 - Phase 1J additional optimization handover
+
+- Owner authorized further optimization from 199f3f5. Updated agent guards, workflow, trial runner and scoring. Added [50 new questions](../ai-backend/evaluation/fresh.json), six synthetic runs, [comparison](../ai-backend/evaluation/compare.py), [report](../ai-backend/evaluation/round2.json) and [tests](../ai-backend/tests/test_optimization.py). Updated service README and project records. No package or environment changes.
+- Fresh exact passes improved from 31/50 to 44/50. Ten Hinglish examples passed, up from five. The repeat matched 50/50 records excluding time. All 150 earlier cases passed after correcting a help regression. Python passed 224 tests with warnings treated as errors. See [metrics and six misses](EVALUATION.md) and [Git Bash replay](../ai-backend/README.md).
+- The graph used synthetic rows, local Qwen, MiniLM and Qdrant. No live data, external inference, browser activation, remote changes or deployment. The new cases share the existing corpus. Do not use these exposed questions as a new blind set. Review remaining clarification errors, numeric omissions and latency before considering Phase 1K. Release work requires separate approval.
 
 ## 2026-12-25 - Phase 1J handover
 

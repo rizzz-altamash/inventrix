@@ -1,6 +1,37 @@
 # Evaluation protocol
 
-**Phase 1J measured 150 synthetic cases.** Routing, tool selection, numerical coverage and retrieval recall missed the proposed targets. Keep activation deferred.
+**Phase 1J optimization measured 50 new questions and replayed 150 prior cases.** Fresh routing and numerical coverage remain below target. Keep activation deferred.
+
+## Additional optimization round
+
+The [fresh suite](../ai-backend/evaluation/fresh.json) was written and labeled before tuning on 2026-12-25. All 50 question strings differ from the original 150. It uses previously seen suppliers, clause templates and SKUs. These are new synthetic questions authored in the same project, without independent human adjudication. Earlier cases are now regression material. The fresh low-stock fixture always includes A, B and C. It does not select inventory rows based on the question category.
+
+The [comparison](../ai-backend/evaluation/compare.py) pairs the [199f3f5 baseline](../ai-backend/evaluation/fresh_before.jsonl) and [revised graph](../ai-backend/evaluation/fresh_after.jsonl) by case ID, suite checksum, corpus hashes, encoder and prompt. It uses the same scoring rules as the initial run with one new three-product label. We inspected the fresh outcomes only after choosing the routing changes. No model weights, prompt, grants, threshold or retry budgets changed. Raw planner labels matched on every pair. The improvements came from application checks and retrieval order.
+
+| Fresh metric | Before | After |
+| --- | ---: | ---: |
+| Exact passes and correct routes, each | 31/50 | 44/50 |
+| Tool selection and exact arguments, each | 6/20 | 19/20 |
+| Complete numeric evidence | 13/25 | 24/25 |
+| Answerable hybrid joins | 3/8 | 8/8 |
+| Hinglish exact passes | 5/10 | 10/10 |
+| Required citations supplied correctly | 16/31 | 31/31 |
+| Precision@5 / Recall@5 on 15 questions | 0.2133 / 0.6667 | 0.4133 / 1.0000 |
+| Expected abstention type | 15/20 | 15/20 |
+| Supported evidence units | 36/36 | 77/77 |
+| Unsupported factual answers | 0/16 | 0/27 |
+| Refinement searches | 8 | 5 |
+| Embedding tokens | 362 | 473 |
+| Planner input / output tokens | 8499 / 93 | 8499 / 93 |
+| Median / p95 graph latency in ms | 405.59 / 562.94 | 431.95 / 1020.45 |
+
+Thirteen cases recovered and none regressed on this sample. Four negative authorization cases generated zero protected calls, searches or disclosures. All four injection cases were denied. Six cases still received unnecessary clarification. The restocking request r009 needed a low-stock list, r018 required an insufficient-evidence answer for shipping cost, and r037 through r040 required refusal for unrelated requests. Preserve these failures for regression. The perfect evidence recall excludes unanswerable questions and cannot establish general retrieval accuracy.
+
+The [repeat](../ai-backend/evaluation/fresh_repeat.jsonl) reproduced all 50 non-timing records with median 392.37 ms and p95 563.52 ms. Timing varied across CPU runs. No speedup is established. Both configurations used INR 0 in hosted inference. The additional embedding work reflects more questions reaching retrieval. No gateway, live inventory, browser or paid provider participated.
+
+### Regression record
+
+The [first development attempt](../ai-backend/evaluation/round2_dev.jsonl) passed 80/81 but misread j091 as a request to list products. That triggered an unnecessary fixture read. A correction preserves help questions about when the indicator appears. The [final development run](../ai-backend/evaluation/round2_final.jsonl) passed 81/81. The [former holdout](../ai-backend/evaluation/round2_regression.jsonl) passed 69/69. These questions informed the changes and cannot estimate generalization. See [all deltas and confusion matrices](../ai-backend/evaluation/round2.json) and [replay instructions](../ai-backend/README.md).
 
 ## Phase 1J CPU evaluation
 
