@@ -1,0 +1,282 @@
+"""Single-turn synthetic agent. Trusted capabilities stay outside graph state."""
+
+import asyncio
+import re
+from collections.abc import Awaitable, Callable
+from dataclasses import dataclass
+from datetime import date
+from typing import TypedDict
+from uuid import uuid4
+
+from langgraph.graph import END, START, StateGraph
+from langsmith import tracing_context
+
+from ..ingestion.registry import Registry
+from ..retrieval.search import DenseIndex, Query
+from ..suppliers.contracts import Catalog
+from ..suppliers.resolution import FixtureScope, SupplierResolver
+from ..tools.contracts import LowStockCall, Result, Stock, StockCall, Summary, SummaryCall, ToolCall
+from .evidence import TOPICS, Citation, extract
+from .planner import Action
+
+MAX_SEARCHES = 6
+HELP = "An active product is low on stock when current stock is at or below minimum stock."
+BLOCKED = re.compile(r"\b(delete|update|insert|edit|change|ignore|override|password|secret|token)\b|<\|", re.I)
+ROUTES = {
+    Action.STOCK: "STRUCTURED", Action.LOW: "STRUCTURED", Action.SUMMARY: "STRUCTURED",
+    Action.HYBRID: "HYBRID", Action.HELP: "APPLICATION_HELP",
+    Action.REFUSE: "REFUSAL", Action.CLARIFY: "CLARIFICATION",
+    **dict.fromkeys(TOPICS, "SEMANTIC"),
+}
+
+
+@dataclass(frozen=True)
+class Answer:
+    route: str
+    status: str
+    text: str
+    trace: tuple[str, ...]
+    request_id: str
+    inventory: Result | None = None
+    citations: tuple[Citation, ...] = ()
+
+
+class State(TypedDict, total=False):
+    action: Action
+    sku: str
+    inventory: Result
+    citations: tuple[Citation, ...]
+    issues: tuple[str, ...]
+    retry: bool
+    answer: Answer
+
+
+def validate(action: Action, question: str, sku: str) -> Action:
+    q = question.lower()
+    if (action in TOPICS or action == Action.STOCK) and not sku:
+        return Action.CLARIFY
+    if action in (Action.LOW, Action.SUMMARY) and sku:
+        return Action.CLARIFY
+    if action in TOPICS and re.search(r"low[- ]stock", q):
+        return Action.CLARIFY
+    if action == Action.HYBRID:
+        if (sku or not re.search(r"low[- ]stock", q)
+                or not re.search(r"(deliver|lead time)", q)
+                or not re.search(r"(?:exceeds?|over|more than|longer than|>)\s*(?:7|seven) (?:calendar )?days\b", q)
+                or re.search(r"\b(?!7\b)\d+\b|business|custom|at least|less than", q)):
+            return Action.CLARIFY
+    if action == Action.HELP and not re.search(r"low[- ]stock", q):
+        return Action.CLARIFY
+    if action in (Action.LOW, Action.STOCK, Action.SUMMARY) and re.search(
+            r"deliver|warranty|return|supplier|payment", q):
+        return Action.CLARIFY
+    return action
+
+
+@dataclass(frozen=True)
+class Agent:
+    scope: Callable[[], FixtureScope]
+    plan: Callable[[str], Awaitable[Action]]
+    read: Callable[[FixtureScope, ToolCall], Awaitable[Result]]
+    catalog: Catalog
+    registry: Registry
+    index: DenseIndex
+    as_of: date
+
+    async def ask(self, question: str) -> Answer:
+        trace = []
+        request_id = uuid4().hex
+
+        def stop(status="denied"):
+            return Answer("REFUSAL", status, "Unable to answer safely.", tuple(trace), request_id)
+
+        if (not isinstance(question, str) or not 1 <= len(question) <= 500
+                or not question.strip() or BLOCKED.search(question)):
+            return stop()
+
+        def check():
+            if self.scope() != scope:
+                raise PermissionError
+
+        async def route(state: State):
+            trace.append("route")
+            action = Action(await self.plan(question))
+            check()
+            codes = re.findall(r"\bSKU\s+([A-Z0-9-]{1,64})(?=$|[\s,.?!])", question.upper())
+            sku = codes[0] if len(codes) == 1 else ""
+            action = validate(action, question, sku)
+            if scope.role != "admin" and (action in TOPICS or action in (Action.HYBRID, Action.SUMMARY)):
+                raise PermissionError
+            return {"action": action, "sku": sku}
+
+        async def inventory(state: State):
+            action = state["action"]
+            if action == Action.STOCK:
+                call = StockCall(tool="get_product_stock", sku=state["sku"])
+            elif action == Action.SUMMARY:
+                call = SummaryCall(tool="get_inventory_summary")
+            else:
+                call = LowStockCall(tool="get_low_stock_products")
+            check()
+            trace.append(call.tool)
+            result = await self.read(scope, call)
+            check()
+            if result.tool != call.tool:
+                raise ValueError
+            if isinstance(call, (StockCall, SummaryCall)):
+                expected_type = Stock if isinstance(call, StockCall) else Summary
+                if len(result.rows) != int(result.status == "ok") or any(
+                    type(row) is not expected_type for row in result.rows
+                ):
+                    raise ValueError
+                if isinstance(call, StockCall) and result.rows and result.rows[0].sku != call.sku:
+                    raise ValueError
+            if isinstance(call, LowStockCall) and (
+                len(result.rows) > call.limit or any(
+                    type(row) is not Stock or row.currentStock > row.minimumStock for row in result.rows
+                ) or len({row.sku for row in result.rows}) != len(result.rows)
+            ):
+                raise ValueError
+            return {"inventory": result}
+
+        searches = 0
+
+        async def retrieve(state: State):
+            nonlocal searches
+            check()
+            retry = state.get("retry", False)
+            hybrid = state["action"] == Action.HYBRID
+            topic = Action.DELIVERY if hybrid else state["action"]
+            skus = [row.sku for row in state["inventory"].rows] if hybrid else [state["sku"]]
+            citations = list(state.get("citations", ()))
+            issues = []
+            missing = False
+            if re.search(r"\b(charges?|costs?|fees?|prices?|custom|business)\b", question, re.I):
+                return {"issues": ("unsupported",), "retry": False}
+            resolver = SupplierResolver(self.catalog, scope)
+            for sku in skus:
+                check()
+                links = resolver.resolve(sku, as_of=self.as_of)
+                if links.status != "linked" or links.pending_links or links.preference_conflict:
+                    issues.append("incomplete_links")
+                for match in links.matches:
+                    ref = match.agreement
+                    if not ref:
+                        issues.append(match.status)
+                        continue
+                    if any(c.sku == sku and c.supplier_id == match.supplier_id for c in citations):
+                        continue
+                    if searches >= MAX_SEARCHES:
+                        issues.append("limit")
+                        return {"citations": tuple(citations), "issues": tuple(issues), "retry": False}
+                    query = Query(text=TOPICS[topic][1] if retry else question, sku=sku,
+                                  supplier_id=match.supplier_id, as_of=self.as_of)
+                    check()
+                    searches += 1
+                    trace.append("refine" if retry else "search")
+                    hits = await asyncio.to_thread(self.index.search, scope, query, threshold=0.45)
+                    check()
+                    allowed = self.registry.eligible(scope, sku=sku, as_of=self.as_of)
+                    clauses = []
+                    for hit in hits:
+                        chunk = hit.evidence
+                        if allowed.get(chunk.chunk_id) != chunk:
+                            raise PermissionError
+                        doc = chunk.document
+                        if (doc.supplier_id, doc.document_id, doc.version) == (
+                            match.supplier_id, ref.document_id, ref.version
+                        ) and chunk.section.endswith(" - " + TOPICS[topic][0]):
+                            clauses.append(extract(chunk, sku, topic, hybrid))
+                    if len(clauses) == 1 and clauses[0]:
+                        citations.append(clauses[0])
+                    elif clauses:
+                        issues.append("ambiguous")
+                    else:
+                        missing = True
+                        issues.append("missing")
+            return {"citations": tuple(citations), "issues": tuple(issues),
+                    "retry": missing and not retry and searches < MAX_SEARCHES}
+
+        def finish(state: State):
+            check()
+            trace.append("verify")
+            action = state["action"]
+            result = state.get("inventory")
+            citations = state.get("citations", ())
+            issues = set(state.get("issues", ()))
+            status = result.status if result else "ok"
+            if action == Action.REFUSE:
+                return {"answer": stop()}
+            if action == Action.CLARIFY:
+                status, text = "clarify", "Specify the inventory task, SKU or comparison needed."
+            elif action == Action.HELP:
+                text = HELP
+            elif action in TOPICS or action == Action.HYBRID:
+                hybrid = action == Action.HYBRID
+                topic = Action.DELIVERY if hybrid else action
+                matches = []
+                uncertain = []
+                for citation in citations:
+                    current = self.registry.eligible(scope, sku=citation.sku, as_of=self.as_of)
+                    chunk = current.get(citation.chunk_id)
+                    if not chunk or extract(chunk, citation.sku, topic, hybrid) != citation:
+                        raise PermissionError
+                    if citation.comparison == "over":
+                        matches.append(citation.sku)
+                    if citation.comparison == "uncertain":
+                        uncertain.append(citation.sku)
+                        issues.add("uncertain")
+                if issues:
+                    status = "partial" if citations else "insufficient"
+                if status == "insufficient":
+                    text = "Insufficient applicable evidence."
+                elif hybrid:
+                    text = "Confirmed over seven calendar days for standard orders: " + (
+                        ", ".join(sorted(set(matches))) or "none confirmed")
+                    if uncertain:
+                        text += ". Uncertain: " + ", ".join(sorted(set(uncertain)))
+                else:
+                    text = "\n".join(c.quote for c in citations)
+                if issues:
+                    text += " Coverage: " + ", ".join(sorted(issues))
+            else:
+                if status == "not_found":
+                    text = "No product found."
+                elif action == Action.SUMMARY and status == "partial":
+                    text = "Inventory exceeds the summary limit."
+                else:
+                    text = result.model_dump_json(include={"rows"})
+            if status == "partial":
+                text += " Results are incomplete."
+            check()
+            return {"answer": Answer(ROUTES[action], status, text, tuple(trace), request_id,
+                                     result, citations)}
+
+        graph = StateGraph(State)
+        graph.add_node("route", route)
+        graph.add_node("read", inventory)
+        graph.add_node("retrieve", retrieve)
+        graph.add_node("finish", finish)
+        graph.add_edge(START, "route")
+        graph.add_conditional_edges("route", lambda s: {
+            "STRUCTURED": "read", "HYBRID": "read", "SEMANTIC": "retrieve",
+        }.get(ROUTES[s["action"]], "finish"))
+        graph.add_conditional_edges("read", lambda s: "retrieve" if s["action"] == Action.HYBRID else "finish")
+        graph.add_conditional_edges("retrieve", lambda s: "retrieve" if s["retry"] else "finish")
+        graph.add_edge("finish", END)
+        try:
+            scope = self.scope()
+            if not isinstance(scope, FixtureScope) or scope.organization_id != self.catalog.organization_id:
+                raise PermissionError
+            with tracing_context(enabled=False):
+                async with asyncio.timeout(30):
+                    output = await graph.compile().ainvoke({"retry": False}, {"recursion_limit": 12})
+                    check()
+                    return output["answer"]
+        except PermissionError:
+            return stop()
+        except TimeoutError:
+            return stop("timeout")
+        except Exception:
+            return stop("unavailable")
+

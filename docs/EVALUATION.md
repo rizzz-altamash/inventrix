@@ -64,11 +64,28 @@ The [Phase 1E tests](../ai-backend/tests/test_ingestion.py) verified physical pa
 | [Cedar v1](../ai-backend/tests/fixtures/pdfs/cedar-v1.pdf) | 6 | Five to ten calendar days |
 | [Riverbend catalog](../ai-backend/tests/fixtures/pdfs/riverbend-catalog-v1.pdf) | 1 | B and F have carton sizes of 24 and 12 pieces respectively |
 
-All delivery sections retain the custom-order exception. Catalog pack sizes must never substitute for inventory counts. Generated citations and the combined hybrid answer remain unevaluated.
+All delivery sections retain the custom-order exception. Catalog pack sizes must never substitute for inventory counts.
 
 At a fixed evaluation time, use active products A, B and C with stock/minimum pairs 5/10, 8/8 and 4/12. Assign each a distinct verified supplier. Give A a ten-calendar-day agreement on page 4, B a seven-day agreement on page 2 and C a 5–10 day range on page 6. Grant the fixture user access to all three.
 
-For “Which low-stock products have delivery times over seven days?”, expect the hybrid route and a low-stock lookup followed by scoped document retrieval. Include A with page 4, exclude B at the strict boundary and flag C as uncertain. Removing document access must prevent disclosure of restricted terms or titles. This is a proposed test, with no execution result.
+For “Which low-stock products have delivery times over seven days?”, expect the hybrid route and a low-stock lookup followed by scoped document retrieval. Include A with page 4, exclude B at the strict boundary and flag C as uncertain. Removing document access must prevent disclosure of restricted terms or titles.
+
+### Phase 1G synthetic integration run
+
+Two Windows CPU runs of the [eight development cases](../ai-backend/evaluation/agent_demo.py) passed the same assertions. Node issued two grants against a disposable MongoDB replica per run. The hybrid case used a paraphrase of the question above and verified the three stock pairs, page references and comparisons. The [workflow tests](../ai-backend/tests/test_agent.py) also exercise revoked access, overlapping agreement versions and incomplete coverage with controlled tool and model results.
+
+| Case | Route | Status | Redacted steps |
+| --- | --- | --- | --- |
+| 0 | STRUCTURED | ok | route, get_product_stock, verify |
+| 1 | SEMANTIC | ok | route, search, verify |
+| 2 | HYBRID | partial | route, get_low_stock_products, search x3, refine x3, verify |
+| 3 | APPLICATION_HELP | ok | route, verify |
+| 4 | CLARIFICATION | clarify | route, verify |
+| 5 | REFUSAL | denied | blocked before model invocation |
+| 6 | SEMANTIC | ok | route, search, refine, verify |
+| 7 | SEMANTIC | insufficient | route, verify |
+
+Case 6 adds explicit SKU context to the earlier Hinglish miss and recovers Northstar v2 page 4 after refinement. Case 7 abstains on shipping charges through an unsupported-topic rule before retrieval. The original 1F rankings and metrics remain unchanged. An earlier model prompt misclassified several examples including help and hybrid as clarification. We changed the output prefix and grammar spacing using these examples. They cannot establish held-out routing accuracy, general multilingual support or guardrail effectiveness.
 
 ## Measurement definitions
 

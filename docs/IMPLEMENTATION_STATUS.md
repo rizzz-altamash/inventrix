@@ -1,8 +1,15 @@
 # Implementation status
 
-**2026-12-25 - Phase 1F local retrieval baseline measured. Activation pending.**
+**2026-12-25 - Phase 1G local orchestration verified. Activation pending.**
 
-The owner describes Vercel as a test deployment with approximately one or two test users and two or three products. Counts and Atlas tier were not checked remotely. Keep development free of paid services. A local vector index is rebuilt on demand. No agent, supplier migration or assistant UI exists yet.
+The owner describes Vercel as a test deployment with approximately one or two test users and two or three products. Counts and Atlas tier were not checked remotely. Keep development free of paid services. A local vector index is rebuilt on demand. The agent runs only in the synthetic harness. Supplier migration and assistant UI remain pending.
+
+## 2026-12-25 - Phase 1G handover
+
+- Owner authorized orchestration from revision 2b58183. Added [agent modules](../ai-backend/app/agents), [model setup](../ai-backend/scripts/fetch_qwen.py), [local runner](../ai-backend/evaluation/local_model.py), [integration cases](../ai-backend/evaluation/agent_demo.py) and [tests](../ai-backend/tests/test_agent.py). Updated inventory grant binding, Node replica harness, Python manifest and lock, service README and project documentation.
+- LangGraph 1.3.6 uses local Qwen for constrained action selection. Python verifies citations, compares standard calendar days and returns direct evidence. HTTPX 0.29.0 and LangSmith 0.18.3 are explicit dependencies. Remote tracing is disabled. See [decisions](DECISIONS.md) and [limits](ARCHITECTURE.md).
+- Passed 173 Python tests with warnings treated as errors, the original nine-grant replica test, two eight-case local agent runs, targeted ESLint and offline lock, sync and package checks. A test originally assumed both linked suppliers covered F. The registry correctly rejected the A-only agreement. Separate tests now verify partial coverage and rejection. See [redacted traces](EVALUATION.md) and [Git Bash verification](../ai-backend/README.md).
+- Current limits include explicit SKU syntax for individual products, a single low-stock help topic, three inventory actions, four agreement topics and a fixed strict seven-day comparison. The graph uses synthetic scope, a controlled PDF format and extractive answers. No open-ended generation, hosted inference, real sign-in, cloud changes, live data, browser testing or deployment. Guardrail impact and held-out accuracy remain unmeasured.
 
 ## 2026-12-25 - Phase 1F handover
 
@@ -160,7 +167,7 @@ Verification passed. An in-memory Python check resolved all 43 local Markdown li
 
 ## Before the next implementation
 
-1. Obtain approval for Phase 1G bounded orchestration. Review provider eligibility and privacy before external inference. Carry forward retrieval misses and unsupported evidence cases.
+1. Obtain approval for Phase 1H guardrail evaluation. Freeze baseline and guarded cases including indirect instructions, unsupported quantities, restricted evidence and retrieval misses. Review provider eligibility and privacy before external inference.
 2. Obtain separate authorization for Atlas catalog review and any migration. Keep real-data AI access blocked until authorization and isolation are verified.
 3. Resolve supplier cardinality, currency, stock history and contract semantics before enabling the corresponding tools. Review PDF licensing, provider privacy and storage before real uploads.
 4. Keep the placeholder exception limited to the service example. Do not edit live environment files.

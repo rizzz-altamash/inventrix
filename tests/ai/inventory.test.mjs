@@ -16,10 +16,14 @@ import User from '../../models/User.js';
 
 const id = () => new mongoose.Types.ObjectId();
 
-test('signed operations use the owned disposable replica only', { timeout: 60000 }, async t => {
+const agent = process.env.INVENTRIX_TEST_AGENT === '1';
+test(agent ? 'local agent joins signed reads and PDF evidence' :
+  'signed operations use the owned disposable replica only', { timeout: agent ? 180000 : 60000 }, async t => {
   const stop = await startReplica();
   t.after(stop);
-  const organizationId = id(), other = id(), productId = id(), userId = id(), membershipId = id();
+  const fixtureId = n => new mongoose.Types.ObjectId(n.toString(16).padStart(24, '0'));
+  const organizationId = agent ? fixtureId(1) : id(), other = id(), userId = id(), membershipId = id();
+  const productId = agent ? fixtureId(201) : id();
   await User.collection.insertOne({ _id: userId, emailVerified: true, isActive: true });
   await Organization.collection.insertOne({ _id: organizationId, status: 'active' });
   await Membership.collection.insertOne({
@@ -30,9 +34,15 @@ test('signed operations use the owned disposable replica only', { timeout: 60000
     price: 25, costPrice: 12, supplier: { contactEmail: 'private@example.invalid' }
   };
   await Product.collection.insertMany([
-    { ...base, _id: productId, name: 'Alpha', sku: 'A', currentStock: 8, brand: 'Example' },
-    { ...base, name: 'Beta', sku: 'B', currentStock: 0 },
-    { ...base, name: 'Gamma', sku: 'C', currentStock: 11 },
+    ...(agent ? [
+      { ...base, _id: productId, name: 'Alpha', sku: 'A', currentStock: 5, minimumStock: 10 },
+      { ...base, _id: fixtureId(202), name: 'Beta', sku: 'B', currentStock: 8 },
+      { ...base, _id: fixtureId(203), name: 'Gamma', sku: 'C', currentStock: 4, minimumStock: 12 }
+    ] : [
+      { ...base, _id: productId, name: 'Alpha', sku: 'A', currentStock: 8, brand: 'Example' },
+      { ...base, name: 'Beta', sku: 'B', currentStock: 0 },
+      { ...base, name: 'Gamma', sku: 'C', currentStock: 11 },
+    ]),
     { ...base, name: 'Retired', sku: 'D', currentStock: 0, status: 'inactive' },
     { ...base, organizationId: other, name: 'Foreign', sku: 'A', currentStock: 99 },
     { ...base, organizationId: other, name: 'Foreign', sku: 'F', currentStock: 1 },
@@ -64,7 +74,7 @@ test('signed operations use the owned disposable replica only', { timeout: 60000
   };
   const cwd = fileURLToPath(new URL('../../ai-backend/', import.meta.url));
   const python = process.platform === 'win32' ? '.venv/Scripts/python.exe' : '.venv/bin/python';
-  const child = spawn(cwd + python, ['-m', 'tests.inventory_replica'], {
+  const child = spawn(cwd + python, ['-m', agent ? 'evaluation.agent_demo' : 'tests.inventory_replica'], {
     cwd, windowsHide: true, stdio: ['pipe', 'pipe', 'inherit'],
     env: { PATH: process.env.PATH, SYSTEMROOT: process.env.SYSTEMROOT }
   });
@@ -86,5 +96,5 @@ test('signed operations use the owned disposable replica only', { timeout: 60000
     count++;
   }
   assert.equal(await closed, 0);
-  assert.equal(count, 9);
+  assert.equal(count, agent ? 2 : 9);
 });

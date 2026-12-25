@@ -1,8 +1,32 @@
 # Inventrix AI service
 
-Phase 1F adds local dense retrieval over synthetic supplier documents.
+Phase 1G adds an offline LangGraph workflow over synthetic inventory and agreements.
 The HTTP service still exposes only probes, development documentation
 and the signed access check. Keep it on loopback with one worker.
+
+## Local agent demonstration
+
+Use Windows x64 Git Bash after the locked sync. From the repository root,
+verify the ignored artifacts or download them once. Qwen and the Windows
+llama.cpp archive total about 667 MB in addition to MiniLM.
+
+```bash
+cd ai-backend
+.venv/Scripts/python.exe -m scripts.fetch_minilm
+.venv/Scripts/python.exe -m scripts.fetch_qwen
+.venv/Scripts/python.exe -m pytest -q -W error
+cd ..
+INVENTRIX_MONGOD="$(cygpath -w "$TEMP/inventrix-mongo-8.0.16/mongod.exe")" \
+  INVENTRIX_TEST_AGENT=1 node --test tests/ai/inventory.test.mjs
+```
+
+Use the path to an existing local mongod executable if yours differs.
+The harness starts its own disposable replica, signs two inventory calls,
+builds Qdrant in memory and launches a temporary CPU model server on
+loopback. The eight [cases](evaluation/agent_demo.py) must pass, including
+a partial hybrid answer and an unsupported shipping charge. The default
+Node test without the agent flag still exercises the original nine grants.
+See [evaluation](../docs/EVALUATION.md) for trace interpretation.
 
 ## Semantic retrieval
 

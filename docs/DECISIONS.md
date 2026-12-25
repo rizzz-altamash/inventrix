@@ -43,9 +43,14 @@ Use uv 0.14.0 with standard CPython 3.14.11 x64 and a project-local environment.
 - D16. Use the Apache-2.0 [MiniLM model](https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2) with pinned revision and verified artifact hashes. Run ONNX Runtime on CPU with Tokenizers and NumPy. Reject inputs above 256 word pieces including special tokens. Use masked mean pooling and normalized 384-dimensional vectors. Changing models requires a fresh index and calibration.
 - D17. Use [Qdrant Client local mode](https://github.com/qdrant/qdrant-client) with cosine similarity and a bounded synthetic collection. Preserve raw rankings, calibrate on development cases only and report lost coverage and abstentions. The pilot cutoff is experimental. Hosted inference and real document access remain unapproved.
 
+## Phase 1G local decisions
+
+- D18. Use [LangGraph](https://docs.langchain.com/oss/python/langgraph/graph-api) 1.3.6 with a fresh request graph and tracing disabled. Keep access checks, inventory arguments, evidence validation and arithmetic in Python. Use direct excerpts for semantic answers to avoid introducing unsupported numbers.
+- D19. Use [Qwen3 0.6B Q8_0](https://huggingface.co/Qwen/Qwen3-0.6B-GGUF) with [llama.cpp b13710](https://github.com/ggml-org/llama.cpp/releases/tag/b13710) for CPU evaluation. Verify both artifacts against pinned SHA-256 hashes. Restrict the model to one action label. The test runner starts a temporary authenticated loopback server. No hosted model account is needed.
+
 ## Proposed implementation choices
 
-The Google Gen AI SDK, LangGraph and selective LangChain components remain candidates. Recheck provider eligibility and privacy before external inference. Vercel and Render are hosting targets.
+The Google Gen AI SDK and additional LangChain components remain candidates. Recheck provider eligibility and privacy before external inference. Vercel and Render are hosting targets.
 
 Before adoption, verify current official releases, Windows and hosting compatibility, model lifecycle, data handling and pricing. Record the selected configuration and validation results. Recheck [Gemini models](https://ai.google.dev/gemini-api/docs/models), [pricing](https://ai.google.dev/gemini-api/docs/pricing), [PyMongo Async](https://www.mongodb.com/docs/languages/python/pymongo-driver/current/reference/migration/), [Qdrant search](https://qdrant.tech/documentation/concepts/search/) and [PyMuPDF licensing](https://pypi.org/project/PyMuPDF/).
 

@@ -186,7 +186,13 @@ Browser -> Next.js /api/ai/chat -> authenticated HTTPS -> FastAPI /v1/chat
                                            Validate and return via Next.js
 ```
 
-### Request and trust boundaries
+### Local Phase 1G boundary
+
+The [graph](../ai-backend/app/agents/workflow.py) runs only in Python with an injected fixture scope. No assistant endpoint exists. The model sees the bounded question alone and selects one action. Python binds explicit SKUs and fixed tool arguments. The replica harness requests a fresh signed grant and checks organization, role and call before MongoDB reads. Document access comes from synthetic fixtures and requires an admin. Live user reauthorization and a production product identity mapping remain open.
+
+The workflow can issue one inventory call and six scoped searches in total, with one refinement round for missing clauses. Each query retains the 0.45 cutoff and at most five hits. The graph has a 12-step ceiling and a 30-second async deadline. A running native search can finish after cancellation. Local inference has a 4096-token context, a 12-token output limit and a 20-second HTTP timeout. No checkpointer is configured. Only step names enter the trace. Scope and evidence are checked again before returning answers.
+
+### Planned request and trust boundaries
 
 1. Next.js checks the authenticated session, reloads active membership and permissions, validates input and enforces rate limits. Ignore browser-supplied identity claims.
 2. Send a short-lived signed assertion with subject, authorized scope, issuer, audience and expiry over HTTPS. Keep signing material server-side and separate from NextAuth. FastAPI verifies the assertion and rejects invalid or missing scope before any tool or retrieval call.

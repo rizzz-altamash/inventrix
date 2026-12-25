@@ -13,7 +13,7 @@ from pymongo.errors import PyMongoError
 from ..security.access import AccessVerifier, ToolClaims
 from .contracts import (
     Counts, Details, DetailsCall, LowStockCall, Movement, MovementsCall,
-    Result, Stock, StockCall, Summary, SummaryCall,
+    Result, Stock, StockCall, Summary, SummaryCall, ToolCall,
 )
 
 SUMMARY_LIMIT = 1000
@@ -34,9 +34,12 @@ async def _find(collection, query, projection, order, limit):
         return await cursor.to_list(length=limit)
 
 
-async def execute_inventory(token: str, verifier: AccessVerifier, db: AsyncDatabase) -> Result:
+async def execute_inventory(token: str, verifier: AccessVerifier, db: AsyncDatabase, *,
+                            expected: tuple[str, str, ToolCall] | None = None) -> Result:
     """Only entry point. The signed call is the entire input to the query builder."""
     grant = verifier.verify_tool(token)
+    if expected is not None and (grant.org, grant.role, grant.call) != expected:
+        raise HTTPException(403)
     if grant.role == "staff" and not isinstance(grant.call, (StockCall, LowStockCall)):
         raise HTTPException(403)
     try:
