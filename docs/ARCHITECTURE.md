@@ -186,6 +186,10 @@ Browser -> Next.js /api/ai/chat -> authenticated HTTPS -> FastAPI /v1/chat
                                            Validate and return via Next.js
 ```
 
+### Phase 1J routing evaluation
+
+The graph reconciles a proposed delivery or low-stock action with explicit combined wording before role, SKU and threshold validation. Explicit list requests can correct an overlapping help label. Refusal and clarification actions stay unchanged. The [evaluation runner](../ai-backend/evaluation/trial.py) observes action labels, exact tool calls, page rankings and synthetic answers without activating chat. Its fixture readers are separate from live inventory.
+
 ### Phase 1I local chat path
 
 The [layout](../components/Layout/Layout.js) loads an opt-in [panel](../components/assistant/Assistant.jsx) in development. The [Next.js route](../app/api/ai/chat/route.js) accepts only a question or a source identifier with a SKU. The [gateway](../lib/aiGateway.js) checks origin, current session, workspace, membership, inventory permission and a per-user rate counter. It signs a 30-second single-use demo assertion with a digest of the exact forwarded body. Browser credentials stay in Next.js. Recheck membership and role before returning validated, private, uncached JSON.

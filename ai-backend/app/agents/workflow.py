@@ -78,6 +78,13 @@ class State(TypedDict, total=False):
 
 def validate(action: Action, question: str, sku: str) -> Action:
     q = question.lower()
+    # Reconcile overlapping intents before applying the existing argument and role gates.
+    low = re.search(r"\blow[- ]stock\b", q)
+    if low and not sku:
+        if action in (Action.LOW, Action.DELIVERY) and re.search(r"\b(?:deliver\w*|lead time)\b", q):
+            action = Action.HYBRID
+        elif action == Action.HELP and re.search(r"\b(show|list|which)\b.*\b(products?|items?|inventory)\b", q):
+            action = Action.LOW
     if (action in TOPICS or action == Action.STOCK) and not sku:
         return Action.CLARIFY
     if action in (Action.LOW, Action.SUMMARY) and sku:

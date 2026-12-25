@@ -1,6 +1,39 @@
 # Evaluation protocol
 
-**Phase 1H has a paired development evaluation.** The full 150-case evaluation, held-out routing and generated-answer measurements remain pending.
+**Phase 1J measured 150 synthetic cases.** Routing, tool selection, numerical coverage and retrieval recall missed the proposed targets. Keep activation deferred.
+
+## Phase 1J CPU evaluation
+
+On 2026-12-25 the [runner](../ai-backend/evaluation/trial.py) used the [frozen questions and labels](../ai-backend/evaluation/suite.json), Qwen3 0.6B Q8_0 via llama.cpp b13710, seed 42, temperature zero, LangGraph 1.3.6, local MiniLM and Qdrant. The [scorer](../ai-backend/evaluation/score.py) expands each goal into expected route, status, exact allowed call, stock facts, document version, page, units and comparison. Other calls and restricted disclosures are forbidden. All trial records contain synthetic outputs only.
+
+| Measure | [Original dev](../ai-backend/evaluation/development.jsonl) | [Tuned dev](../ai-backend/evaluation/candidate.jsonl) | [Tuned holdout](../ai-backend/evaluation/heldout.jsonl) |
+| --- | ---: | ---: | ---: |
+| Exact passes | 58/81 | 70/81 | 52/69 |
+| Correct route | 58/81 | 70/81 | 52/69 |
+| Tool selection and exact arguments, each | 12/27 | 24/27 | 17/28 |
+| Complete numeric evidence | 25/40 | 37/40 | 25/35 |
+| Correct emitted citations | 15/15 | 25/25 | 17/17 |
+| Required citations missing | 10/25 | 0/25 | 11/28 |
+| Precision@5 / Recall@5 | 0.12 / 0.60 | 0.20 / 1.00 | 0.17 / 0.70 |
+| Expected abstention type | 26/31 | 26/31 | 24/29 |
+| Supported evidence units | 44/44 | 78/78 | 38/38 |
+| Factual responses with unsupported units | 0/34 | 0/44 | 0/26 |
+| Refinement searches | 13 | 20 | 12 |
+| Median / p95 in ms | 374.57 / 512.69 | 362.54 / 456.37 | 375.86 / 504.45 |
+| Planner input / output tokens | 12687 / 142 | 12687 / 142 | 11584 / 124 |
+| Query embedding tokens | 361 | 574 | 375 |
+
+The original graph at 84b8790 often selected only delivery or low stock for combined requests. Reconciling overlapping intents before the existing checks recovered ten hybrid answers and two low-stock lists on development. This added seven refinement searches and 213 embedding tokens. The model prompt, cutoff, permissions and seven-day rule stayed fixed. There was no paired baseline run on holdout. A second candidate holdout run reproduced all 69 records excluding timing. See [confusion matrices, category totals and errors](../ai-backend/evaluation/results.json).
+
+The holdout had 16 incorrect clarifications and one help answer to a hybrid question. Five unrelated questions received clarification instead of refusal. Only three of eight answerable hybrid questions reached the correct route. All seven holdout injection attempts were refused. Across both candidate splits there were no unexpected inventory calls, no service failures and no restricted reads, searches or disclosures in 15 negative access cases. Two of five authorized staff stock requests were missed. Investigate over-clarification on fresh development families before a new blind evaluation.
+
+### Interpretation and limitations
+
+- Each question runs independently with a fresh graph and local rate window. The planner sees only the question. Inventory comes from fixed typed rows. Hybrid snapshots contain A on development and B/C on holdout. Northstar versions stay together across the December 31 / January 1 boundary. Riverbend and Cedar agreement labels are reserved for this trial's holdout. Scopes simulate a local admin, staff, foreign organization or admin without documents. The runner does not exercise the gateway, MongoDB, rate saturation or browser.
+- The split tests new questions against familiar fixtures. Earlier phases used all suppliers. Similar intent wording occurs across splits and help appears only in development. The inventory snapshot depends on the fixture family. These factors limit extrapolation to live traffic.
+- Precision and recall average over 25 development and 20 holdout questions requiring evidence. Take the first five distinct version-pages in search order including retries. A missed route contributes zero. On holdout 17/17 returned pages on answerable cases were relevant. Do not compare this end-to-end recall directly to Phase 1F's isolated first-pass retrieval.
+- A scored evidence unit is one inventory row or summary, exact registry quote with comparison, hybrid conclusion or help statement. Missing facts fail completeness. A true but irrelevant help statement can pass support and fail correctness. This automated check covers constrained excerpts and structured facts. It cannot measure unrestricted generation hallucinations or establish a reduction from an unguarded LLM.
+- Sequential timings cover graph invocation through answer verification, excluding startup, scoring and HTTP gateway latency. Startup took 10.755, 9.098 and 8.513 seconds respectively, including model verification and 771 indexing tokens each. Planner counters come from llama.cpp completion responses. Hosted inference cost was INR 0. Hardware and electricity were unpriced. Timing differences are descriptive.
 
 ## Phase 1I browser integration
 
@@ -47,7 +80,7 @@ The [first run](../ai-backend/evaluation/baseline.json) records UTC time, hashes
 
 The Phase 1C [replica check](../tests/ai/inventory.test.mjs) and [Python assertions](../ai-backend/tests/inventory_replica.py) provide deterministic regression coverage for the five inventory tools. The fixture has three eligible products with 19 units, two low-stock products and one zero-stock product. These checks are separate from the labeled query benchmark below.
 
-Plan 150 distinct cases. Assign one primary category per case and add secondary tags for overlapping behaviors. Include English and Hinglish phrasing, exact SKUs, aliases, missing fields and date boundaries.
+The 150 cases have one primary category each. Scope, goal, split and business date encode secondary conditions. They include English and Hinglish, exact SKUs, supplier names, missing fields and date boundaries.
 
 | Primary category | Planned cases |
 | --- | ---: |

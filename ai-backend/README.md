@@ -4,6 +4,32 @@ Phase 1I adds an opt-in assistant panel and a separate local demo application.
 The default HTTP service still exposes only probes, development documentation
 and the signed access check. Keep both applications on loopback with one worker.
 
+## Phase 1J evaluation
+
+Use the locked Windows environment with both local models installed. The
+following Git Bash commands run from the repository root. Scoring the
+committed synthetic traces requires no inference or live credentials.
+
+```bash
+cd ai-backend
+.venv/Scripts/python.exe -m evaluation.score
+.venv/Scripts/python.exe -m pytest tests/test_phase_j.py -q -W error
+```
+
+For a fresh run, use new output paths. Each command starts its own local
+model and refuses to overwrite an existing report.
+
+```bash
+out=$(mktemp -d .tools/phase-j-XXXXXXXX)
+.venv/Scripts/python.exe -m evaluation.trial dev "$out/dev.jsonl"
+.venv/Scripts/python.exe -m evaluation.trial hold "$out/hold.jsonl"
+.venv/Scripts/python.exe -c 'from evaluation.score import score; from pathlib import Path; import sys; print(score(Path(sys.argv[1])))' "$out/hold.jsonl"
+```
+
+To reproduce the original development baseline in an isolated copy, use
+the workflow from 84b8790 with the current evaluation files and the same
+locked models. See [measurements and limitations](../docs/EVALUATION.md).
+
 ## Assistant panel verification
 
 Use Windows x64 Git Bash at the repository root with the locked Node and Python

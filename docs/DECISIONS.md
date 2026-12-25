@@ -58,6 +58,11 @@ Use uv 0.14.0 with standard CPython 3.14.11 x64 and a project-local environment.
 - D22. Keep chat disabled by default and unavailable in production. Use a separate demo application, a loopback-only upstream and body-bound assertions distinct from inventory grants. Share only synthetic fixtures across demo users. Retain the role boundary and repeat authorization on source requests.
 - D23. Keep a maximum of 12 independent turns in the current view. Avoid persistent conversation storage, HTML rendering, remote media and Markdown links. Show the sample data boundary and local sync state separately. Keep the browser integration harness independent of real sessions and databases.
 
+## Phase 1J evaluation decisions
+
+- D24. Compare the original and tuned graph on the same development labels. Keep all authorization checks active. Freeze the candidate before scoring reserved cases. Archive the first holdout results even when targets are missed. Treat the exposed questions as regression cases for subsequent changes.
+- D25. Retain the narrow overlap correction for combined stock and delivery intents and explicit low-stock lists. Keep numeric comparisons and permissions independent of planner labels. Defer activation pending improved coverage and another independent evaluation.
+
 ## Proposed implementation choices
 
 The Google Gen AI SDK and additional LangChain components remain candidates. Recheck provider eligibility and privacy before external inference. Vercel and Render are hosting targets.

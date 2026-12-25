@@ -1,8 +1,14 @@
 # Implementation status
 
-**2026-12-25 - Phase 1I local assistant panel verified. Activation pending.**
+**2026-12-25 - Phase 1J local evaluation complete. Quality targets missed. Activation deferred.**
 
 The owner describes Vercel as a test deployment with approximately one or two test users and two or three products. Counts and Atlas tier were not checked remotely. Keep development free of paid services. A local vector index is rebuilt on demand. The opt-in chat demo uses synthetic data. Supplier migration and production activation remain pending.
+
+## 2026-12-25 - Phase 1J handover
+
+- Owner approved evaluation and tuning from 84b8790 and explicitly postponed chatbot activation. Added [150 cases](../ai-backend/evaluation/suite.json), [trial runner](../ai-backend/evaluation/trial.py), [scorer](../ai-backend/evaluation/score.py), three synthetic traces, [results](../ai-backend/evaluation/results.json) and [tests](../ai-backend/tests/test_phase_j.py). Updated workflow validation and documentation. No dependency or environment changes.
+- Development passes rose from 58/81 to 70/81. The frozen candidate passed 52/69 held-out cases. A repeat matched all 69 records excluding timings. Python passed 210 tests with warnings treated as errors. See [limitations and errors](EVALUATION.md) and [Git Bash commands](../ai-backend/README.md).
+- Used real local inference and retrieval with isolated stock fixtures. No live database, browser activation, remote inference, production sign-in or deployment. Routing and tool coverage need further work. Preserve this holdout for regression and prepare new blind cases for future tuning.
 
 ## 2026-12-25 - Phase 1I handover
 
@@ -180,7 +186,7 @@ Verification passed. An in-memory Python check resolved all 43 local Markdown li
 
 ## Before the next implementation
 
-1. Obtain approval for Phase 1J evaluation and tuning. Freeze labels and splits, retain prior failures, measure held-out performance and separate synthetic checks from production claims. Review provider eligibility and privacy before external inference.
+1. Review Phase 1J failures before Phase 1K release preparation. Obtain separate approval for further tuning, activation or deployment. Review provider eligibility and privacy before external inference.
 2. Obtain separate authorization for Atlas catalog review and any migration. Keep real-data AI access blocked until authorization and isolation are verified.
 3. Resolve supplier cardinality, currency, stock history and contract semantics before enabling the corresponding tools. Review PDF licensing, provider privacy and storage before real uploads.
 4. Keep the placeholder exception limited to the service example. Do not edit live environment files.
