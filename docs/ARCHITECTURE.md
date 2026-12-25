@@ -186,9 +186,17 @@ Browser -> Next.js /api/ai/chat -> authenticated HTTPS -> FastAPI /v1/chat
                                            Validate and return via Next.js
 ```
 
+### Phase 1I local chat path
+
+The [layout](../components/Layout/Layout.js) loads an opt-in [panel](../components/assistant/Assistant.jsx) in development. The [Next.js route](../app/api/ai/chat/route.js) accepts only a question or a source identifier with a SKU. The [gateway](../lib/aiGateway.js) checks origin, current session, workspace, membership, inventory permission and a per-user rate counter. It signs a 30-second single-use demo assertion with a digest of the exact forwarded body. Browser credentials stay in Next.js. Recheck membership and role before returning validated, private, uncached JSON.
+
+The separate [FastAPI demo](../ai-backend/evaluation/chat_service.py) verifies the signature, type, action, time, replay ID and body digest. All authorized organizations intentionally see the same synthetic A/B/C inventory. The verified role selects a fixed fixture scope. Staff have no document access. Opening an excerpt requires another signed POST with a fresh eligible-chunk lookup, topic validation and admin authorization. No real inventory database, external inference or PDF download is involved.
+
+The panel keeps the latest 12 turns in component memory. Each request is independent. Closing cancels outstanding work and drops expanded quotes. A new chat, identity change, lost connectivity, page exit or unmount clears the conversation. The existing offline queue and inventory quantities are never merged into the demo. Markdown supports only bold and inline code. React renders remaining content as text.
+
 ### Local Phase 1G boundary
 
-The [graph](../ai-backend/app/agents/workflow.py) runs only in Python with an injected fixture scope. No assistant endpoint exists. The model sees the bounded question alone and selects one action. Python binds explicit SKUs and fixed tool arguments. The replica harness requests a fresh signed grant and checks organization, role and call before MongoDB reads. Document access comes from synthetic fixtures and requires an admin. Live user reauthorization and a production product identity mapping remain open.
+The [graph](../ai-backend/app/agents/workflow.py) runs in Python with an injected fixture scope. The model sees the bounded question alone and selects one action. Python binds explicit SKUs and fixed tool arguments. The separate replica harness requests a fresh signed grant and checks organization, role and call before MongoDB reads. Document access comes from synthetic fixtures and requires an admin. Production product identity mapping and live activation remain open.
 
 The workflow can issue one inventory call and six scoped searches in total, with one refinement round for missing clauses. Each query retains the 0.45 cutoff and at most five hits. The graph has a 12-step ceiling and a 30-second async deadline. A running native search can finish after cancellation. Local inference has a 4096-token context, a 12-token output limit and a 20-second HTTP timeout. No checkpointer is configured. Only step names enter the trace. Scope and evidence are checked again before returning answers.
 

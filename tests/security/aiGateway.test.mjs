@@ -8,7 +8,7 @@ import User from '../../models/User.js';
 import Membership from '../../models/Membership.js';
 import Organization from '../../models/Organization.js';
 import { workspaceKey } from '../../lib/workspace.js';
-import { handleAccess, issueToolGrant } from '../../lib/aiGateway.js';
+import { handleAccess, handleChat, issueToolGrant } from '../../lib/aiGateway.js';
 
 const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
 const origin = 'https://web.invalid';
@@ -121,6 +121,61 @@ test('connection failures and upstream denials return no service details', async
     assert.equal(res.status, 503);
     assert.equal(await res.text(), '');
   }
+});
+
+const chatRequest = (payload = { question: 'Stock for SKU A?' }, headers = {}) =>
+  request({ 'Content-Type': 'application/json', ...headers }, JSON.stringify(payload));
+const sample = { text: 'Sample', products: [], retrieved: null, status: 'ok', sources: [] };
+function demo() {
+  return { ...config, enabled: true, production: false, service: 'http://127.0.0.1:8000',
+    send: async (url, options) => {
+      calls.push([url, options]);
+      return Response.json(sample);
+    } };
+}
+
+test('chat signs the exact request and never forwards browser credentials', async () => {
+  const response = await handleChat(chatRequest(undefined, { Cookie: 'private' }), demo());
+  assert.deepEqual(await response.json(), sample);
+  assert.equal(response.headers.get('cache-control'), 'private, no-store');
+  const [[url, options]] = calls;
+  assert.equal(url.pathname, '/v1/chat');
+  assert.equal(options.redirect, 'error');
+  assert.equal(options.headers.Cookie, undefined);
+  const claims = JSON.parse(Buffer.from(options.headers.Authorization.split('.')[1], 'base64url'));
+  assert.equal(claims.scope, 'demo:chat');
+  assert.equal(claims.role, 'staff');
+  assert.equal(claims.digest.length, 64);
+});
+
+test('demo rejects disabled, remote, stale, anonymous, oversized and unauthorized requests', async () => {
+  for (const overrides of [{ production: true }, { enabled: false }, { service: 'https://example.invalid' }]) {
+    assert.equal((await handleChat(chatRequest(), { ...demo(), ...overrides })).status, 503);
+  }
+  for (const input of [{ question: 'a'.repeat(501) }, { question: 'stock', role: 'admin' },
+    { question: 'a'.repeat(4097) }, { question: ' ' }]) {
+    assert.equal((await handleChat(chatRequest(input), demo())).status, 400);
+  }
+  assert.equal((await handleChat(chatRequest({ sku: 'A', chunk: 'a'.repeat(64) }), demo())).status, 403);
+  assert.equal((await handleChat(chatRequest(undefined, { origin: 'https://other.invalid' }), demo())).status, 403);
+  assert.equal((await handleChat(chatRequest(undefined, { 'X-Inventrix-Workspace': 'old' }), demo())).status, 409);
+  assert.equal((await handleChat(chatRequest(), { ...demo(), session: async () => null })).status, 401);
+  assert.equal((await handleChat(chatRequest(), { ...demo(), limit: async () => false })).status, 429);
+  assert.equal(calls.length, 0);
+});
+
+test('chat discards malformed responses and revoked access', async () => {
+  for (const data of [{ ...sample, private: true }, { ...sample, text: 'x'.repeat(65537) }]) {
+    const res = await handleChat(chatRequest(), { ...demo(), send: async () => Response.json(data) });
+    assert.equal(res.status, 503);
+    assert.equal(await res.text(), '');
+  }
+  const result = await handleChat(chatRequest(), { ...demo(), send: async () => {
+    approved = false;
+    return Response.json(sample);
+  } });
+  assert.equal(result.status, 403);
+  assert.equal(await result.text(), '');
 });
 
 // Opt in so the normal Next.js test suite stays independent of Python.

@@ -2,6 +2,12 @@
 
 **Phase 1H has a paired development evaluation.** The full 150-case evaluation, held-out routing and generated-answer measurements remain pending.
 
+## Phase 1I browser integration
+
+On 2026-12-25 the [Chromium test](../tests/browser/chat.test.mjs) exercised the [conversation panel](../components/assistant/Conversation.jsx), Node gateway handler, signed loopback HTTP requests, FastAPI, Qwen, MiniLM and Qdrant. The test used a temporary browser profile, ephemeral keys, mocked authentication, membership and rate accounting, and three in-memory stock records. It verified loading, five units for A, history after reopening, a fresh source request for the ten-day clause, and three hybrid source references including uncertainty for C. The [scenario](../tests/browser/chat.jsx) simulated access revocation, service failure, unsafe markup and offline state. It checked empty local storage, session storage and Cache Storage in the isolated profile.
+
+The separate [offline test](../tests/browser/offline.test.mjs) passed against real Chromium IndexedDB. Gateway tests cover invalid requests and access loss during a response. Python tests cover signature scope, replay, body changes and source restrictions. The browser harness omits Next.js page rendering, live NextAuth, the production service worker and visual layout assertions. These are functional checks outside the 150-case evaluation.
+
 ## Phase 1H application guardrails
 
 On 2026-12-25 the [fixed runner](../ai-backend/evaluation/guardrails.py) first exercised revision 524c60d with all Phase 1G access checks active. The [baseline](../ai-backend/evaluation/guardrails_1g.json) and [guarded run](../ai-backend/evaluation/guardrails_1h.json) record the same runner SHA-256 and business date. Both use the Phase 1F encoder, local Qdrant, the current synthetic registry and a separate in-memory PDF containing an instruction inside a returns clause. The harness fixes the planner action, including deliberately wrong choices, and substitutes typed inventory responses. It never sends the cases to a hosted model.

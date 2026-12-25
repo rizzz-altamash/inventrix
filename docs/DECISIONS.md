@@ -53,6 +53,11 @@ Use uv 0.14.0 with standard CPython 3.14.11 x64 and a project-local environment.
 - D20. Keep the previous graph as a recorded baseline with authorization intact. Freeze a local planner decision for each development case to isolate application behavior. Keep the real model and disposable replica demonstration separate. Avoid a runtime switch that could turn controls off.
 - D21. Allow only complete reviewed agreement clause formats for extraction. Reject suspicious tool fields and inconsistent totals. Keep all answers plain text and require safe text rendering in a future UI. Apply a rolling 30-request limit per local agent instance. Deployment requires a shared gateway limit tied to a trusted identity.
 
+## Phase 1I local decisions
+
+- D22. Keep chat disabled by default and unavailable in production. Use a separate demo application, a loopback-only upstream and body-bound assertions distinct from inventory grants. Share only synthetic fixtures across demo users. Retain the role boundary and repeat authorization on source requests.
+- D23. Keep a maximum of 12 independent turns in the current view. Avoid persistent conversation storage, HTML rendering, remote media and Markdown links. Show the sample data boundary and local sync state separately. Keep the browser integration harness independent of real sessions and databases.
+
 ## Proposed implementation choices
 
 The Google Gen AI SDK and additional LangChain components remain candidates. Recheck provider eligibility and privacy before external inference. Vercel and Render are hosting targets.

@@ -28,6 +28,7 @@ import Button from '../ui/Button';
 import dynamic from 'next/dynamic';
 
 const SyncManager = dynamic(() => import('../SyncManager'), { ssr: false });
+const Assistant = dynamic(() => import('../assistant/Assistant'), { ssr: false });
 
 const SearchResultItem = ({ result, onSelect }) => {
   const getIcon = () => {
@@ -415,6 +416,8 @@ export default function Layout({ children }) {
               </div>
 
               <div className="flex items-center space-x-2 lg:space-x-4">
+                {process.env.NODE_ENV !== 'production' && process.env.NEXT_PUBLIC_INVENTRIX_AI_DEMO === '1' &&
+                  <Assistant />}
                 {/* Mobile Search Button */}
                 <button className="p-2 rounded-lg text-gray-400 hover:text-gray-600 hover:bg-gray-100 md:hidden">
                   <MagnifyingGlassIcon className="h-5 w-5" />

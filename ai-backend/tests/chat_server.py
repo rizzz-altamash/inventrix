@@ -1,0 +1,22 @@
+"""An owned test server that shuts down the model when its parent closes stdin."""
+
+import asyncio
+import sys
+
+import uvicorn
+
+from evaluation.chat_service import create_demo
+
+
+async def main():
+    server = uvicorn.Server(uvicorn.Config(create_demo(), host="127.0.0.1", port=0, access_log=False))
+
+    async def stop():
+        await asyncio.to_thread(sys.stdin.readline)
+        server.should_exit = True
+
+    await asyncio.gather(server.serve(), stop())
+
+
+if __name__ == "__main__":
+    asyncio.run(main())

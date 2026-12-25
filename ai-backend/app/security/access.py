@@ -31,6 +31,13 @@ class AccessClaims(ServiceClaims):
     action: Literal["POST /v1/access"]
 
 
+class DemoClaims(ServiceClaims):
+    scope: Literal["demo:chat"]
+    role: Literal["admin", "staff"]
+    action: Literal["POST /v1/chat"]
+    digest: Annotated[str, StringConstraints(pattern=r"^[a-f0-9]{64}$")]
+
+
 class ToolClaims(ServiceClaims):
     scope: Literal["inventory:read"]
     role: Literal["admin", "staff"]
@@ -53,6 +60,9 @@ class AccessVerifier:
 
     def verify_tool(self, token: str) -> ToolClaims:
         return self._verify(token, ToolClaims, "inventrix-tool+jwt", 5)
+
+    def verify_demo(self, token: str) -> DemoClaims:
+        return self._verify(token, DemoClaims, "inventrix-demo+jwt", 30)
 
     def _verify[T: ServiceClaims](self, token: str, schema: type[T], typ: str, ttl: int) -> T:
         try:

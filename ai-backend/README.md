@@ -1,8 +1,59 @@
 # Inventrix AI service
 
-Phase 1H adds application guardrails to the offline workflow over synthetic inventory and agreements.
-The HTTP service still exposes only probes, development documentation
-and the signed access check. Keep it on loopback with one worker.
+Phase 1I adds an opt-in assistant panel and a separate local demo application.
+The default HTTP service still exposes only probes, development documentation
+and the signed access check. Keep both applications on loopback with one worker.
+
+## Assistant panel verification
+
+Use Windows x64 Git Bash at the repository root with the locked Node and Python
+dependencies, Chrome or Edge, and the local artifacts described below.
+These checks require no environment files, MongoDB account or live sign-in.
+
+```bash
+cd ai-backend
+.venv/Scripts/python.exe -m scripts.fetch_minilm
+.venv/Scripts/python.exe -m scripts.fetch_qwen
+.venv/Scripts/python.exe -m pytest -q -W error
+cd ..
+node --test tests/security/*.test.mjs
+node --test tests/browser/chat.test.mjs
+node --test tests/browser/offline.test.mjs
+```
+
+The chat test bundles the React conversation panel with the installed Webpack
+and Babel tooling. It opens headless Chromium in a temporary profile, injects
+synthetic membership and session lookups, and signs requests with a temporary
+RSA pair. Uvicorn starts the real demo with local Qwen and Qdrant. The test
+also simulates revoked access, service failure and unsafe Markdown.
+
+### Optional interactive development
+
+Use only an isolated development organization with a working NextAuth session,
+local authentication database and dedicated matching service keys as described
+below. Membership resolution and the gateway rate counter use the configured
+application database. Inventory answers always come from three fixed samples.
+The automated browser check above is independent of this setup.
+
+With the public key in the Python process environment, run in Git Bash from
+the repository root.
+
+```bash
+cd ai-backend
+.venv/Scripts/python.exe -m uvicorn evaluation.chat_service:create_demo --factory --host 127.0.0.1 --port 8000 --no-access-log
+```
+
+In a second terminal at the repository root, supply the server-only private
+key and the local NEXTAUTH_URL through the existing development configuration.
+
+```bash
+NEXT_PUBLIC_INVENTRIX_AI_DEMO=1 INVENTRIX_AI_URL=http://127.0.0.1:8000 npm run dev
+```
+
+Open **Ask Inventrix** in the signed-in header. Check SKU A for five units.
+As an administrator, ask the suggested low-stock delivery question and open
+Northstar v2 page 4. New chat clears history. Stop both processes with Ctrl+C.
+Restart without the flag to hide the panel. Production always rejects the demo.
 
 ## Guardrail comparison
 

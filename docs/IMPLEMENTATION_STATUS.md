@@ -1,8 +1,15 @@
 # Implementation status
 
-**2026-12-25 - Phase 1H local guardrail comparison verified. Activation pending.**
+**2026-12-25 - Phase 1I local assistant panel verified. Activation pending.**
 
-The owner describes Vercel as a test deployment with approximately one or two test users and two or three products. Counts and Atlas tier were not checked remotely. Keep development free of paid services. A local vector index is rebuilt on demand. The agent runs only in the synthetic harness. Supplier migration and assistant UI remain pending.
+The owner describes Vercel as a test deployment with approximately one or two test users and two or three products. Counts and Atlas tier were not checked remotely. Keep development free of paid services. A local vector index is rebuilt on demand. The opt-in chat demo uses synthetic data. Supplier migration and production activation remain pending.
+
+## 2026-12-25 - Phase 1I handover
+
+- Owner authorized the modular assistant milestone from revision 3093e70. Added the [panel](../components/assistant), [chat route](../app/api/ai/chat/route.js), [contract](../lib/chatContract.js), [demo application](../ai-backend/evaluation/chat_service.py), browser scenario, test server and Python tests. Updated the header, gateway, assertion verification, gateway tests and documentation. No dependency changes.
+- The panel uses a body-bound one-time assertion per question and excerpt. The default FastAPI app remains unchanged. Development users share sample stock A/B/C and role-scoped synthetic agreements. The production switch stays off. See [architecture](ARCHITECTURE.md) and [Git Bash verification](../ai-backend/README.md).
+- Passed 202 Python tests with warnings treated as errors, 84 Node security tests, targeted ESLint, the isolated Chromium chat scenario and the existing IndexedDB regression. The first sandboxed browser run returned no result. The isolated test passed outside the sandbox with a temporary profile. See [coverage and exclusions](EVALUATION.md).
+- No real sign-in, live database, full Next.js build, production worker upgrade, mobile device or deployment checks. No external inference or remote changes. Phase 1J requires separate approval for the extended evaluation and tuning protocol.
 
 ## 2026-12-25 - Phase 1H handover
 
@@ -173,7 +180,7 @@ Verification passed. An in-memory Python check resolved all 43 local Markdown li
 
 ## Before the next implementation
 
-1. Obtain approval for Phase 1I modular assistant UI. Resolve the authenticated chat transport and synthetic demonstration boundary first. Review provider eligibility and privacy before external inference.
+1. Obtain approval for Phase 1J evaluation and tuning. Freeze labels and splits, retain prior failures, measure held-out performance and separate synthetic checks from production claims. Review provider eligibility and privacy before external inference.
 2. Obtain separate authorization for Atlas catalog review and any migration. Keep real-data AI access blocked until authorization and isolation are verified.
 3. Resolve supplier cardinality, currency, stock history and contract semantics before enabling the corresponding tools. Review PDF licensing, provider privacy and storage before real uploads.
 4. Keep the placeholder exception limited to the service example. Do not edit live environment files.
