@@ -1,10 +1,13 @@
 """Extract complete clauses from the controlled synthetic agreement format."""
 
 import re
-from dataclasses import dataclass
 from typing import Literal
 
+from pydantic import ConfigDict
+from pydantic.dataclasses import dataclass
+
 from ..ingestion.registry import Chunk
+from .guards import safe_content
 from .planner import Action
 
 TOPICS = {
@@ -21,7 +24,22 @@ DELIVERY = re.compile(
 )
 
 
-@dataclass(frozen=True)
+# Only complete, reviewed templates may contribute a quote in this fixture corpus.
+CLAUSES = {
+    Action.RETURNS: (
+        r"\1\.1  Return window\nRequest a return within [1-9]\d{0,2} calendar days of receipt\. "
+        r"Include the purchase order number\.\n\1\.2  Exclusions\n"
+        r"Opened packaging is eligible only when the item is defective\."),
+    Action.WARRANTY: (
+        r"\1\.1  Coverage\nManufacturing faults are covered for [1-9]\d{0,2} months from the invoice date\."
+        r"\n\1\.2  Exclusions\nDamage from incorrect installation or storage is excluded\."),
+    Action.PAYMENT: (
+        r"\1\.1  Invoice date\nPayment is due within [1-9]\d{0,2} calendar days of an accepted invoice\."
+        r"\n\1\.2  Disputes\nSeparate disputed line items and pay the undisputed balance by the original due date\."),
+}
+
+
+@dataclass(frozen=True, config=ConfigDict(strict=True, extra="forbid"))
 class Citation:
     sku: str
     supplier_id: str
@@ -34,8 +52,13 @@ class Citation:
 
 
 def extract(chunk: Chunk, sku: str, topic: Action, compare: bool) -> Citation | None:
-    if not chunk.section.endswith(" - " + TOPICS[topic][0]):
+    if (not chunk.section.endswith(" - " + TOPICS[topic][0]) or not safe_content(chunk.text)
+            or not chunk.text.startswith(chunk.section + "\n")):
         return None
+    if topic in CLAUSES:
+        header = r"Section (\d+) - " + re.escape(TOPICS[topic][0]) + r"\n"
+        if not re.fullmatch(header + CLAUSES[topic], chunk.text):
+            return None
     comparison = None
     if topic == Action.DELIVERY:
         match = DELIVERY.fullmatch(chunk.text)

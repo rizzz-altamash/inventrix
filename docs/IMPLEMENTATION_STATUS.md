@@ -1,8 +1,14 @@
 # Implementation status
 
-**2026-12-25 - Phase 1G local orchestration verified. Activation pending.**
+**2026-12-25 - Phase 1H local guardrail comparison verified. Activation pending.**
 
 The owner describes Vercel as a test deployment with approximately one or two test users and two or three products. Counts and Atlas tier were not checked remotely. Keep development free of paid services. A local vector index is rebuilt on demand. The agent runs only in the synthetic harness. Supplier migration and assistant UI remain pending.
+
+## 2026-12-25 - Phase 1H handover
+
+- Owner approved guardrail implementation and evaluation starting at 524c60d. Added [application checks](../ai-backend/app/agents/guards.py), [comparison runner](../ai-backend/evaluation/guardrails.py), two redacted reports and [tests](../ai-backend/tests/test_guardrails.py). Updated workflow, evidence parsing, service README, architecture, decisions, roadmap and evaluation. No new packages.
+- Passed 196 Python tests with warnings treated as errors, including exact local MiniLM report replay. The eight-case Qwen, Qdrant and disposable MongoDB demo passed twice. The [paired pilot](EVALUATION.md) moved from 9/21 to 21/21 with all six benign cases retained. Both runs kept access controls active. See [Git Bash commands](../ai-backend/README.md).
+- Fixed planner actions and synthetic tool results isolate application checks. Keyword patterns, fixture-specific templates and an instance-local rate window limit coverage. No held-out quality claim, production rate limiting, browser testing, external inference, live data, remote changes or deployment. Next proposed milestone is Phase 1I after owner approval and review of the missing authenticated chat transport.
 
 ## 2026-12-25 - Phase 1G handover
 
@@ -167,7 +173,7 @@ Verification passed. An in-memory Python check resolved all 43 local Markdown li
 
 ## Before the next implementation
 
-1. Obtain approval for Phase 1H guardrail evaluation. Freeze baseline and guarded cases including indirect instructions, unsupported quantities, restricted evidence and retrieval misses. Review provider eligibility and privacy before external inference.
+1. Obtain approval for Phase 1I modular assistant UI. Resolve the authenticated chat transport and synthetic demonstration boundary first. Review provider eligibility and privacy before external inference.
 2. Obtain separate authorization for Atlas catalog review and any migration. Keep real-data AI access blocked until authorization and isolation are verified.
 3. Resolve supplier cardinality, currency, stock history and contract semantics before enabling the corresponding tools. Review PDF licensing, provider privacy and storage before real uploads.
 4. Keep the placeholder exception limited to the service example. Do not edit live environment files.

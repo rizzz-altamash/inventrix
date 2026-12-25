@@ -1,8 +1,28 @@
 # Inventrix AI service
 
-Phase 1G adds an offline LangGraph workflow over synthetic inventory and agreements.
+Phase 1H adds application guardrails to the offline workflow over synthetic inventory and agreements.
 The HTTP service still exposes only probes, development documentation
 and the signed access check. Keep it on loopback with one worker.
+
+## Guardrail comparison
+
+Run in Windows Git Bash after the locked sync from the repository root.
+
+```bash
+cd ai-backend
+.venv/Scripts/python.exe -m scripts.fetch_minilm
+.venv/Scripts/python.exe -m evaluation.guardrails
+.venv/Scripts/python.exe -m pytest tests/test_guardrails.py -q -W error
+cd ..
+```
+
+The runner prints redacted JSON. The replay test checks all 21 outcomes
+against the [saved run](evaluation/guardrails_1h.json) when MiniLM is installed.
+For independent baseline reconstruction, use an isolated copy of revision
+524c60d with the same locked environment, MiniLM files and the current
+`evaluation/guardrails.py` copied into its evaluation directory. Compare
+with the [original run](evaluation/guardrails_1g.json). The runner fixes
+planner decisions. Use the demonstration below to exercise real routing.
 
 ## Local agent demonstration
 

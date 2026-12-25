@@ -48,6 +48,11 @@ Use uv 0.14.0 with standard CPython 3.14.11 x64 and a project-local environment.
 - D18. Use [LangGraph](https://docs.langchain.com/oss/python/langgraph/graph-api) 1.3.6 with a fresh request graph and tracing disabled. Keep access checks, inventory arguments, evidence validation and arithmetic in Python. Use direct excerpts for semantic answers to avoid introducing unsupported numbers.
 - D19. Use [Qwen3 0.6B Q8_0](https://huggingface.co/Qwen/Qwen3-0.6B-GGUF) with [llama.cpp b13710](https://github.com/ggml-org/llama.cpp/releases/tag/b13710) for CPU evaluation. Verify both artifacts against pinned SHA-256 hashes. Restrict the model to one action label. The test runner starts a temporary authenticated loopback server. No hosted model account is needed.
 
+## Phase 1H local decisions
+
+- D20. Keep the previous graph as a recorded baseline with authorization intact. Freeze a local planner decision for each development case to isolate application behavior. Keep the real model and disposable replica demonstration separate. Avoid a runtime switch that could turn controls off.
+- D21. Allow only complete reviewed agreement clause formats for extraction. Reject suspicious tool fields and inconsistent totals. Keep all answers plain text and require safe text rendering in a future UI. Apply a rolling 30-request limit per local agent instance. Deployment requires a shared gateway limit tied to a trusted identity.
+
 ## Proposed implementation choices
 
 The Google Gen AI SDK and additional LangChain components remain candidates. Recheck provider eligibility and privacy before external inference. Vercel and Render are hosting targets.

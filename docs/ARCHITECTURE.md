@@ -192,6 +192,15 @@ The [graph](../ai-backend/app/agents/workflow.py) runs only in Python with an in
 
 The workflow can issue one inventory call and six scoped searches in total, with one refinement round for missing clauses. Each query retains the 0.45 cutoff and at most five hits. The graph has a 12-step ceiling and a 30-second async deadline. A running native search can finish after cancellation. Local inference has a 4096-token context, a 12-token output limit and a 20-second HTTP timeout. No checkpointer is configured. Only step names enter the trace. Scope and evidence are checked again before returning answers.
 
+### Phase 1H local application controls
+
+1. Each local agent instance admits 30 requests per rolling minute, including rejected requests. Pydantic validates length before and after Unicode normalization. Reject hidden control characters, selected sensitive patterns, writes and instruction overrides before planning.
+2. Check the proposed action against the question and the current scope. Preserve the signed call restrictions and Qdrant filters. Reject suspicious inventory fields and suppress unrecognized agreement clauses. The planner never receives document text or inventory results.
+3. Accept complete clauses for the approved topic and version. Preserve exceptions, recheck citations against the eligible registry, and report missing or ambiguous support. Numeric delivery comparisons use the existing deterministic parser.
+4. Validate answer types, route and status labels, output limits, structured row serialization, summary count relationships and hybrid SKU membership. Return a generic fallback on validation failure. Treat all returned strings as plain text in future clients.
+
+The local rate window resets when the agent is recreated. Input and content patterns are heuristics. They cannot replace the independent authorization boundary or safe UI rendering.
+
 ### Planned request and trust boundaries
 
 1. Next.js checks the authenticated session, reloads active membership and permissions, validates input and enforces rate limits. Ignore browser-supplied identity claims.

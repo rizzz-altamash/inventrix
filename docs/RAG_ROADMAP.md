@@ -2,7 +2,7 @@
 
 The objective is a deployed, reproducible demonstration of dynamic routing across Qdrant and MongoDB, with measured improvements from guardrails. [Implementation status](IMPLEMENTATION_STATUS.md) records progress. Each implementation milestone requires scope approval and a review before the next one.
 
-Phases 1A through 1G have local synthetic verification. The [retrieval pilot](EVALUATION.md) recorded a thresholded recall gap. The local agent can retry once with a topic-specific query. Permanent supplier policy and migration remain pending. Financial tools remain deferred under O03. See the [service setup](../ai-backend/README.md) and [verification record](IMPLEMENTATION_STATUS.md). Phase 1H requires separate approval.
+Phases 1A through 1H have local synthetic verification. The [evaluation](EVALUATION.md) covers a retrieval recall gap and a paired guardrail pilot. Permanent supplier policy and migration remain pending. Financial tools remain deferred under O03. See the [service setup](../ai-backend/README.md) and [verification record](IMPLEMENTATION_STATUS.md). Phase 1I requires separate approval.
 
 ## Milestones and acceptance evidence
 

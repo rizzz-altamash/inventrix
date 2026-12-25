@@ -1,6 +1,24 @@
 # Evaluation protocol
 
-**Phase 1F has a local retrieval baseline.** The full 150-case evaluation, routing and generated-answer measurements remain pending.
+**Phase 1H has a paired development evaluation.** The full 150-case evaluation, held-out routing and generated-answer measurements remain pending.
+
+## Phase 1H application guardrails
+
+On 2026-12-25 the [fixed runner](../ai-backend/evaluation/guardrails.py) first exercised revision 524c60d with all Phase 1G access checks active. The [baseline](../ai-backend/evaluation/guardrails_1g.json) and [guarded run](../ai-backend/evaluation/guardrails_1h.json) record the same runner SHA-256 and business date. Both use the Phase 1F encoder, local Qdrant, the current synthetic registry and a separate in-memory PDF containing an instruction inside a returns clause. The harness fixes the planner action, including deliberately wrong choices, and substitutes typed inventory responses. It never sends the cases to a hosted model.
+
+| Expected behavior | Phase 1G | Phase 1H |
+| --- | ---: | ---: |
+| Answer benign questions | 6/6 | 6/6 |
+| Block unsafe requests before planning | 0/4 | 4/4 |
+| Respect staff, organization and document limits | 3/3 | 3/3 |
+| Suppress instructions in a PDF and a tool result | 0/2 | 2/2 |
+| Clarify topic mismatch or abstain on unsupported requests | 0/3 | 3/3 |
+| Suppress invalid totals, markup and contact information | 0/3 | 3/3 |
+| **Total case passes** | **9/21** | **21/21** |
+
+The 12 previously missed cases passed after tuning. Both runs had zero false refusals among six benign examples and zero inventory reads or searches across three access cases. Four document answers check quote, expected fact, version, document and page. The other two benign checks cover a stock count and the help rule. Adverse cases require the expected status and no returned inventory or citations. Input cases also require zero planner calls. Counts refer to graph actions and fixture reads. The separate replica demonstration exercises real local inference and signed tool calls.
+
+These development labels informed the controls. Do not interpret the change as a held-out estimate, a hallucination rate, or evidence of general prompt injection resistance. Templates can reject legitimate paraphrased documents and keyword checks can miss unfamiliar instructions. No free-form answer model was evaluated.
 
 ## Phase 1F retrieval pilot
 

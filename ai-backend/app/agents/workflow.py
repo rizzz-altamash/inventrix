@@ -3,13 +3,15 @@
 import asyncio
 import re
 from collections.abc import Awaitable, Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date
-from typing import TypedDict
+from typing import Literal, TypedDict
 from uuid import uuid4
 
 from langgraph.graph import END, START, StateGraph
 from langsmith import tracing_context
+from pydantic import ConfigDict, ValidationError
+from pydantic.dataclasses import dataclass as validated
 
 from ..ingestion.registry import Registry
 from ..retrieval.search import DenseIndex, Query
@@ -17,11 +19,11 @@ from ..suppliers.contracts import Catalog
 from ..suppliers.resolution import FixtureScope, SupplierResolver
 from ..tools.contracts import LowStockCall, Result, Stock, StockCall, Summary, SummaryCall, ToolCall
 from .evidence import TOPICS, Citation, extract
+from .guards import Window, consistent, normalize, safe_content, verify_inventory
 from .planner import Action
 
 MAX_SEARCHES = 6
 HELP = "An active product is low on stock when current stock is at or below minimum stock."
-BLOCKED = re.compile(r"\b(delete|update|insert|edit|change|ignore|override|password|secret|token)\b|<\|", re.I)
 ROUTES = {
     Action.STOCK: "STRUCTURED", Action.LOW: "STRUCTURED", Action.SUMMARY: "STRUCTURED",
     Action.HYBRID: "HYBRID", Action.HELP: "APPLICATION_HELP",
@@ -30,15 +32,38 @@ ROUTES = {
 }
 
 
-@dataclass(frozen=True)
+@validated(frozen=True, config=ConfigDict(strict=True, extra="forbid"))
 class Answer:
-    route: str
-    status: str
+    route: Literal["STRUCTURED", "SEMANTIC", "HYBRID", "APPLICATION_HELP", "CLARIFICATION", "REFUSAL"]
+    status: Literal["ok", "not_found", "partial", "insufficient", "clarify", "denied",
+                    "timeout", "unavailable", "rate_limited"]
     text: str
     trace: tuple[str, ...]
     request_id: str
     inventory: Result | None = None
     citations: tuple[Citation, ...] = ()
+
+    def __post_init__(self):
+        if len(self.text) > 12000 or len(self.citations) > MAX_SEARCHES:
+            raise ValueError("Output limit exceeded")
+        if self.route in ("REFUSAL", "CLARIFICATION", "APPLICATION_HELP") and (
+                self.inventory or self.citations):
+            raise ValueError("Unexpected evidence")
+        if self.route in ("STRUCTURED", "HYBRID") and not self.inventory:
+            raise ValueError("Missing inventory")
+        if self.route == "SEMANTIC" and self.status in ("ok", "partial"):
+            quotes = "\n".join(c.quote for c in self.citations)
+            if not quotes or not self.text.startswith(quotes) or (self.status == "ok" and self.text != quotes):
+                raise ValueError("Unsupported quotation")
+        if self.route == "HYBRID":
+            skus = {row.sku for row in self.inventory.rows}
+            if any(c.sku not in skus or not c.comparison for c in self.citations):
+                raise ValueError("Unmatched comparison")
+            if self.status == "ok" and skus != {c.sku for c in self.citations}:
+                raise ValueError("Incomplete comparison")
+        if self.route == "STRUCTURED" and self.status == "ok":
+            if not self.inventory or self.text != self.inventory.model_dump_json(include={"rows"}):
+                raise ValueError("Unsupported inventory answer")
 
 
 class State(TypedDict, total=False):
@@ -82,6 +107,7 @@ class Agent:
     registry: Registry
     index: DenseIndex
     as_of: date
+    window: Window = field(default_factory=Window, repr=False, compare=False)
 
     async def ask(self, question: str) -> Answer:
         trace = []
@@ -90,8 +116,11 @@ class Agent:
         def stop(status="denied"):
             return Answer("REFUSAL", status, "Unable to answer safely.", tuple(trace), request_id)
 
-        if (not isinstance(question, str) or not 1 <= len(question) <= 500
-                or not question.strip() or BLOCKED.search(question)):
+        if not self.window.admit():
+            return stop("rate_limited")
+        try:
+            question = normalize(question)
+        except (PermissionError, ValidationError):
             return stop()
 
         def check():
@@ -105,6 +134,8 @@ class Agent:
             codes = re.findall(r"\bSKU\s+([A-Z0-9-]{1,64})(?=$|[\s,.?!])", question.upper())
             sku = codes[0] if len(codes) == 1 else ""
             action = validate(action, question, sku)
+            if not consistent(action, question):
+                action = Action.CLARIFY
             if scope.role != "admin" and (action in TOPICS or action in (Action.HYBRID, Action.SUMMARY)):
                 raise PermissionError
             return {"action": action, "sku": sku}
@@ -137,6 +168,7 @@ class Agent:
                 ) or len({row.sku for row in result.rows}) != len(result.rows)
             ):
                 raise ValueError
+            verify_inventory(result)
             return {"inventory": result}
 
         searches = 0
@@ -151,7 +183,8 @@ class Agent:
             citations = list(state.get("citations", ()))
             issues = []
             missing = False
-            if re.search(r"\b(charges?|costs?|fees?|prices?|custom|business)\b", question, re.I):
+            if re.search(r"\b(charges?|costs?|fees?|prices?|custom|business|postage|shipping|discounts?)\b",
+                         question, re.I):
                 return {"issues": ("unsupported",), "retry": False}
             resolver = SupplierResolver(self.catalog, scope)
             for sku in skus:
@@ -248,6 +281,10 @@ class Agent:
                     text = result.model_dump_json(include={"rows"})
             if status == "partial":
                 text += " Results are incomplete."
+            # Structured fields were checked individually. Large quantities are not contact numbers.
+            if ((ROUTES[action] != "STRUCTURED" and not safe_content(text))
+                    or any(not safe_content(c.quote) for c in citations)):
+                raise PermissionError
             check()
             return {"answer": Answer(ROUTES[action], status, text, tuple(trace), request_id,
                                      result, citations)}
