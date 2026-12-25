@@ -38,9 +38,14 @@ Use uv 0.14.0 with standard CPython 3.14.11 x64 and a project-local environment.
 - D14. Use [pypdf](https://pypi.org/project/pypdf/) 7.4.2 (BSD-3-Clause) for controlled text extraction and [ReportLab](https://pypi.org/project/reportlab/) 5.2.0 (BSD) for development fixtures. Keep actual uploads disabled. O06 remains open for storage, retention and confidential processing.
 - D15. Keep the index local and in memory. Verify the entire replacement before publication. Preserve numbered clauses, page-local citations, exceptions and table headers. Use character limits with repeated structural labels initially. Recheck token limits and retrieval quality before adopting an embedding configuration.
 
+## Phase 1F implementation decisions
+
+- D16. Use the Apache-2.0 [MiniLM model](https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2) with pinned revision and verified artifact hashes. Run ONNX Runtime on CPU with Tokenizers and NumPy. Reject inputs above 256 word pieces including special tokens. Use masked mean pooling and normalized 384-dimensional vectors. Changing models requires a fresh index and calibration.
+- D17. Use [Qdrant Client local mode](https://github.com/qdrant/qdrant-client) with cosine similarity and a bounded synthetic collection. Preserve raw rankings, calibrate on development cases only and report lost coverage and abstentions. The pilot cutoff is experimental. Hosted inference and real document access remain unapproved.
+
 ## Proposed implementation choices
 
-The Google Gen AI SDK, Qdrant Client, LangGraph and selective LangChain components remain candidates. Evaluate `gemini-3.1-flash-lite` and `gemini-embedding-2` before locking models. Vercel and Render are hosting targets.
+The Google Gen AI SDK, LangGraph and selective LangChain components remain candidates. Recheck provider eligibility and privacy before external inference. Vercel and Render are hosting targets.
 
 Before adoption, verify current official releases, Windows and hosting compatibility, model lifecycle, data handling and pricing. Record the selected configuration and validation results. Recheck [Gemini models](https://ai.google.dev/gemini-api/docs/models), [pricing](https://ai.google.dev/gemini-api/docs/pricing), [PyMongo Async](https://www.mongodb.com/docs/languages/python/pymongo-driver/current/reference/migration/), [Qdrant search](https://qdrant.tech/documentation/concepts/search/) and [PyMuPDF licensing](https://pypi.org/project/PyMuPDF/).
 

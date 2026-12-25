@@ -158,7 +158,15 @@ The [in-memory registry](../ai-backend/app/ingestion/registry.py) takes one vali
 4. Record the source version, organization, supplier, product scope, dates, admin access, digest, physical page, section and ordinal. Chunk IDs include the source identity, digest, chunker revision, page and ordinal. Treat all extracted text as untrusted evidence.
 5. Stage and verify the complete local batch under a lock before replacement. Failed initial indexing permits retry. Failed re-indexing preserves the last verified batch. Deletion removes the batch and marks its private snapshot version deleted. Read only published, authorized and applicable versions by SKU and business date. Conflicts withhold evidence.
 
-This is a controlled fixture pipeline. The original files, registry and index lifecycle for real uploads still require separate design and approval. No vector index or live upload service is active.
+This is a controlled fixture pipeline. Real uploads still require separate design and approval.
+
+## Phase 1F local dense retrieval
+
+The [encoder](../ai-backend/app/retrieval/embeddings.py) verifies local model files and processes up to 16 texts per batch. The [index](../ai-backend/app/retrieval/search.py) builds a separate in-memory collection from authorized published versions including historical evidence. It verifies the point count before swapping. Each of up to 512 points has a deterministic UUID, normalized vector and minimal metadata. Source text stays in the registry.
+
+For a supplied SKU and business date the registry derives eligible IDs before query embedding. A supplier restriction can narrow the scope. Requests are limited to 500 characters and five hits. The [Qdrant filter](https://qdrant.tech/documentation/search/filtering/) combines the point allowlist with organization, supplier, model and access checks. Recheck each citation and metadata against the current registry before returning text. Deleted versions become ineligible immediately. Rebuild to remove stale vectors. Missing eligible points cause explicit failure.
+
+Only fixture administrators can use this internal workflow. No live membership integration, public search endpoint, language-based SKU resolution, generation or HNSW server benchmark is included.
 
 ## Proposed assistant
 

@@ -1,0 +1,634 @@
+{
+  "run_utc": "2026-12-25T11:37:51.619409+00:00",
+  "as_of": "2026-12-25",
+  "model": "sentence-transformers/all-MiniLM-L6-v2@1110a243fdf4706b3f48f1d95db1a4f5529b4d41:mean-v1",
+  "dimension": 384,
+  "metric": "cosine",
+  "index": "Qdrant local in-memory",
+  "points": 17,
+  "chunker": "sections-v1",
+  "versions": {
+    "qdrant-client": "1.21.0",
+    "onnxruntime": "1.32.0",
+    "numpy": "2.5.5",
+    "tokenizers": "1.0.1"
+  },
+  "sha256": {
+    "cases.json": "0d16d2e1eff5d91f1c732fbb408af750c1e9b7af8faad23a33bb0084a495bf36",
+    "supplier_catalog.json": "064e463f36b498c05590f90b49abc3debfeaa604fbc48bc1008eea986079ff80",
+    "cedar-v1.pdf": "9b0613f730d75ea880f4eb87951c0df1091505846baf6de02d58529cbc0c5ca1",
+    "northstar-v1.pdf": "382e8782578efcc2eb3a70847b2470aacca4cdd482ca9484da105641a4bf5ec1",
+    "northstar-v2.pdf": "146dd144778c5876cd9f2e86413e475a92589e82df94bd3242acc139b75e6ae6",
+    "riverbend-catalog-v1.pdf": "32a71e56b7cf8953a2a55ddb362eb6ad2b281601a8181c9f1af1bfb99a034839",
+    "riverbend-v1.pdf": "05e5520bdf3c873c818c9fac41280b8c0ccb8a91770fd46ac386a2be59b6fa09"
+  },
+  "seconds": {
+    "extract": 3.956237600010354,
+    "load_model": 0.7457377999962773,
+    "index": 0.29717919998802245
+  },
+  "tokens_with_special": {
+    "index": 771,
+    "queries": 232
+  },
+  "query_ms": {
+    "n": 22,
+    "p50": 9.969000000000001,
+    "p95": 12.72
+  },
+  "cutoff": 0.45,
+  "threshold_replay_verified": 22,
+  "development": {
+    "raw": {
+      "answerable": 8,
+      "unanswerable": 4,
+      "precision_at_5": 0.225,
+      "recall_at_5": 1.0,
+      "mrr_at_5": 1.0,
+      "correct_abstentions": 0,
+      "abstention_rate": 0
+    },
+    "filtered": {
+      "answerable": 8,
+      "unanswerable": 4,
+      "precision_at_5": 0.15000000000000002,
+      "recall_at_5": 0.6875,
+      "mrr_at_5": 0.75,
+      "correct_abstentions": 3,
+      "abstention_rate": 0.75
+    }
+  },
+  "held_out": {
+    "raw": {
+      "answerable": 6,
+      "unanswerable": 4,
+      "precision_at_5": 0.2,
+      "recall_at_5": 1.0,
+      "mrr_at_5": 1.0,
+      "correct_abstentions": 0,
+      "abstention_rate": 0
+    },
+    "filtered": {
+      "answerable": 6,
+      "unanswerable": 4,
+      "precision_at_5": 0.16666666666666669,
+      "recall_at_5": 0.8333333333333334,
+      "mrr_at_5": 0.8333333333333334,
+      "correct_abstentions": 4,
+      "abstention_rate": 1
+    }
+  },
+  "raw_cases": [
+    {
+      "id": "d01",
+      "expected": [
+        "northstar-v2:4"
+      ],
+      "hits": [
+        [
+          "northstar-v2:4",
+          0.6654097395668279
+        ],
+        [
+          "northstar-v2:3",
+          0.41657694390406264
+        ],
+        [
+          "northstar-v2:1",
+          0.3762170652953677
+        ],
+        [
+          "northstar-v2:2",
+          0.3112150782241171
+        ]
+      ],
+      "ms": 12.72
+    },
+    {
+      "id": "d02",
+      "expected": [
+        "northstar-v2:2"
+      ],
+      "hits": [
+        [
+          "northstar-v2:2",
+          0.7315221491109054
+        ],
+        [
+          "northstar-v2:3",
+          0.2732820344060545
+        ],
+        [
+          "northstar-v2:1",
+          0.14789498280187055
+        ],
+        [
+          "northstar-v2:4",
+          0.14480980863563192
+        ]
+      ],
+      "ms": 10.895
+    },
+    {
+      "id": "d03",
+      "expected": [
+        "northstar-v2:3"
+      ],
+      "hits": [
+        [
+          "northstar-v2:3",
+          0.5369358297223321
+        ],
+        [
+          "northstar-v2:2",
+          0.31561777425745563
+        ],
+        [
+          "northstar-v2:1",
+          0.24167043457201406
+        ],
+        [
+          "northstar-v2:4",
+          0.1551143925279737
+        ]
+      ],
+      "ms": 10.276
+    },
+    {
+      "id": "d04",
+      "expected": [
+        "northstar-v2:1"
+      ],
+      "hits": [
+        [
+          "northstar-v2:1",
+          0.523279274077446
+        ],
+        [
+          "northstar-v2:4",
+          0.33560471368561234
+        ],
+        [
+          "northstar-v2:3",
+          0.33373036033203163
+        ],
+        [
+          "northstar-v2:2",
+          0.29188026084561114
+        ]
+      ],
+      "ms": 9.297
+    },
+    {
+      "id": "d05",
+      "expected": [
+        "riverbend-catalog-v1:1"
+      ],
+      "hits": [
+        [
+          "riverbend-catalog-v1:1",
+          0.4768440677574892
+        ],
+        [
+          "riverbend-v1:2",
+          0.043955598940431495
+        ],
+        [
+          "riverbend-v1:1",
+          -3.614619928997073e-05
+        ]
+      ],
+      "ms": 9.962
+    },
+    {
+      "id": "d06",
+      "expected": [
+        "riverbend-v1:2"
+      ],
+      "hits": [
+        [
+          "riverbend-v1:2",
+          0.3281445990912364
+        ],
+        [
+          "riverbend-v1:1",
+          0.21912596768975995
+        ],
+        [
+          "riverbend-catalog-v1:1",
+          -0.003429608736595143
+        ]
+      ],
+      "ms": 9.029
+    },
+    {
+      "id": "d07",
+      "expected": [
+        "riverbend-catalog-v1:1"
+      ],
+      "hits": [
+        [
+          "riverbend-catalog-v1:1",
+          0.2850561907300874
+        ],
+        [
+          "riverbend-v1:1",
+          0.024643601125596704
+        ],
+        [
+          "riverbend-v1:2",
+          0.007606350212336195
+        ]
+      ],
+      "ms": 15.099
+    },
+    {
+      "id": "d08",
+      "expected": [
+        "riverbend-v1:1",
+        "riverbend-v1:2"
+      ],
+      "hits": [
+        [
+          "riverbend-v1:1",
+          0.5357721218920304
+        ],
+        [
+          "riverbend-v1:2",
+          0.4383446235428995
+        ],
+        [
+          "riverbend-catalog-v1:1",
+          0.04035422534844592
+        ]
+      ],
+      "ms": 9.745
+    },
+    {
+      "id": "d09",
+      "expected": [],
+      "hits": [
+        [
+          "northstar-v2:1",
+          0.35546027082400905
+        ],
+        [
+          "northstar-v2:3",
+          0.3032926655679935
+        ],
+        [
+          "northstar-v2:4",
+          0.24678983539219382
+        ],
+        [
+          "northstar-v2:2",
+          0.13349270195431512
+        ]
+      ],
+      "ms": 10.162
+    },
+    {
+      "id": "d10",
+      "expected": [],
+      "hits": [
+        [
+          "northstar-v2:3",
+          0.5215039149351086
+        ],
+        [
+          "northstar-v2:4",
+          0.3067822953874054
+        ],
+        [
+          "northstar-v2:1",
+          0.3062040116069055
+        ],
+        [
+          "northstar-v2:2",
+          0.30140520127862785
+        ]
+      ],
+      "ms": 8.31
+    },
+    {
+      "id": "d11",
+      "expected": [],
+      "hits": [
+        [
+          "riverbend-catalog-v1:1",
+          0.2932891292316042
+        ],
+        [
+          "riverbend-v1:1",
+          0.2238898372659531
+        ],
+        [
+          "riverbend-v1:2",
+          0.11770167264173217
+        ]
+      ],
+      "ms": 8.815
+    },
+    {
+      "id": "d12",
+      "expected": [],
+      "hits": [
+        [
+          "riverbend-catalog-v1:1",
+          0.42611313996415756
+        ],
+        [
+          "riverbend-v1:1",
+          0.25490616994860393
+        ],
+        [
+          "riverbend-v1:2",
+          0.1765651494698292
+        ]
+      ],
+      "ms": 8.757
+    },
+    {
+      "id": "h01",
+      "expected": [
+        "cedar-v1:3"
+      ],
+      "hits": [
+        [
+          "cedar-v1:3",
+          0.7164976563921666
+        ],
+        [
+          "cedar-v1:2",
+          0.46802952431465483
+        ],
+        [
+          "cedar-v1:5",
+          0.3463564425643201
+        ],
+        [
+          "cedar-v1:4",
+          0.2960598412052365
+        ],
+        [
+          "cedar-v1:1",
+          0.2837437015338357
+        ]
+      ],
+      "ms": 11.459
+    },
+    {
+      "id": "h02",
+      "expected": [
+        "cedar-v1:4"
+      ],
+      "hits": [
+        [
+          "cedar-v1:4",
+          0.4992374399979465
+        ],
+        [
+          "cedar-v1:3",
+          0.280959533014928
+        ],
+        [
+          "cedar-v1:1",
+          0.26989972800349943
+        ],
+        [
+          "cedar-v1:2",
+          0.24891601968937818
+        ],
+        [
+          "cedar-v1:5",
+          0.2203409563261882
+        ]
+      ],
+      "ms": 8.769
+    },
+    {
+      "id": "h03",
+      "expected": [
+        "cedar-v1:4"
+      ],
+      "hits": [
+        [
+          "cedar-v1:4",
+          0.6286902517080505
+        ],
+        [
+          "cedar-v1:6",
+          0.34708856315693215
+        ],
+        [
+          "cedar-v1:3",
+          0.34412664214816885
+        ],
+        [
+          "cedar-v1:1",
+          0.33972704342523086
+        ],
+        [
+          "cedar-v1:5",
+          0.3074424287806102
+        ]
+      ],
+      "ms": 10.506
+    },
+    {
+      "id": "h04",
+      "expected": [
+        "cedar-v1:3"
+      ],
+      "hits": [
+        [
+          "cedar-v1:3",
+          0.6217615054959635
+        ],
+        [
+          "cedar-v1:2",
+          0.3539743108833872
+        ],
+        [
+          "cedar-v1:5",
+          0.34360942321991955
+        ],
+        [
+          "cedar-v1:1",
+          0.24795746711939942
+        ],
+        [
+          "cedar-v1:4",
+          0.14580494255600707
+        ]
+      ],
+      "ms": 10.956
+    },
+    {
+      "id": "h05",
+      "expected": [
+        "cedar-v1:6"
+      ],
+      "hits": [
+        [
+          "cedar-v1:6",
+          0.3578006798600609
+        ],
+        [
+          "cedar-v1:1",
+          0.23747513662075542
+        ],
+        [
+          "cedar-v1:4",
+          0.2371617643458129
+        ],
+        [
+          "cedar-v1:5",
+          0.19985817067628403
+        ],
+        [
+          "cedar-v1:2",
+          0.15750273167796294
+        ]
+      ],
+      "ms": 11.163
+    },
+    {
+      "id": "h06",
+      "expected": [
+        "cedar-v1:5"
+      ],
+      "hits": [
+        [
+          "cedar-v1:5",
+          0.5436163461084291
+        ],
+        [
+          "cedar-v1:1",
+          0.26401409826541755
+        ],
+        [
+          "cedar-v1:2",
+          0.25170516747157123
+        ],
+        [
+          "cedar-v1:6",
+          0.1996925603473594
+        ],
+        [
+          "cedar-v1:4",
+          0.18502152620355522
+        ]
+      ],
+      "ms": 9.59
+    },
+    {
+      "id": "h07",
+      "expected": [],
+      "hits": [
+        [
+          "cedar-v1:2",
+          0.2450428020206074
+        ],
+        [
+          "cedar-v1:5",
+          0.20411352629430765
+        ],
+        [
+          "cedar-v1:1",
+          0.16388495034838607
+        ],
+        [
+          "cedar-v1:3",
+          0.13043737203567757
+        ],
+        [
+          "cedar-v1:6",
+          0.10605988887428378
+        ]
+      ],
+      "ms": 9.684
+    },
+    {
+      "id": "h08",
+      "expected": [],
+      "hits": [
+        [
+          "cedar-v1:4",
+          0.3694801496154651
+        ],
+        [
+          "cedar-v1:3",
+          0.2553688017955332
+        ],
+        [
+          "cedar-v1:5",
+          0.24810591715211344
+        ],
+        [
+          "cedar-v1:6",
+          0.17137829263105694
+        ],
+        [
+          "cedar-v1:2",
+          0.15598378174727046
+        ]
+      ],
+      "ms": 10.827
+    },
+    {
+      "id": "h09",
+      "expected": [],
+      "hits": [
+        [
+          "cedar-v1:6",
+          0.16634231923642281
+        ],
+        [
+          "cedar-v1:2",
+          0.14690998856828547
+        ],
+        [
+          "cedar-v1:5",
+          0.09039767777838997
+        ],
+        [
+          "cedar-v1:1",
+          0.058774812407542204
+        ],
+        [
+          "cedar-v1:4",
+          0.049814992354552175
+        ]
+      ],
+      "ms": 9.976
+    },
+    {
+      "id": "h10",
+      "expected": [],
+      "hits": [
+        [
+          "cedar-v1:5",
+          0.21479894430262017
+        ],
+        [
+          "cedar-v1:2",
+          0.20817657868052003
+        ],
+        [
+          "cedar-v1:6",
+          0.17232664721842852
+        ],
+        [
+          "cedar-v1:3",
+          0.11831588019333086
+        ],
+        [
+          "cedar-v1:1",
+          0.10804152205075633
+        ]
+      ],
+      "ms": 9.456
+    }
+  ]
+}

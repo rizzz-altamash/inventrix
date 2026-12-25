@@ -1,6 +1,23 @@
 # Evaluation protocol
 
-**No baseline or benchmark results exist yet.** This plan defines how to test the [proposed architecture](ARCHITECTURE.md). Record actual runs in [implementation status](IMPLEMENTATION_STATUS.md) with links to sanitized artifacts when available.
+**Phase 1F has a local retrieval baseline.** The full 150-case evaluation, routing and generated-answer measurements remain pending.
+
+## Phase 1F retrieval pilot
+
+The [22 fixed cases](../ai-backend/evaluation/cases.json) use five synthetic PDFs, 17 chunks and a business date of 2026-12-25. Each row contains an ID, supplied SKU, question and expected source-version pages. An empty label list denotes unavailable evidence. Northstar and Riverbend form the development split (8 answerable, 4 unanswerable). Cedar is held out (6 answerable, 4 unanswerable). The split keeps supplier versions together. Shared templates and tiny eligible sets limit generalization.
+
+The [runner](../ai-backend/evaluation/benchmark.py) first ranks eligible pages without a cutoff. Select the threshold maximizing development Recall@5 plus correct abstention rate from 0.10 through 0.90 in 0.05 steps. Ties favor higher MRR@5 and then higher cutoff. Re-query Qdrant at that cutoff to verify offline filtering. MRR@5 averages the reciprocal rank of the first relevant page or zero. Precision@5 divides by five even for shorter lists. Score no-evidence cases separately.
+
+| Split | Cutoff | Precision@5 | Recall@5 | MRR@5 | Correct empty results |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Development | None | 0.225 | 1.000 | 1.000 | 0/4 |
+| Development | 0.45 | 0.150 | 0.6875 | 0.750 | 3/4 |
+| Held out | None | 0.200 | 1.000 | 1.000 | 0/4 |
+| Held out | 0.45 | 0.167 | 0.833 | 0.833 | 4/4 |
+
+Held-out delivery question h05 ranked Cedar page 6 first (0.358) but lost it at 0.45. Development case d10 retrieved a returns clause (0.522) that does not specify who pays shipping. Similarity alone cannot establish claim support. Thresholded held-out recall fell below the proposed 85% target. Preserve these failures and use new development examples for tuning.
+
+The [first run](../ai-backend/evaluation/baseline.json) records UTC time, hashes, model revision, versions, scores and timings. For 22 first-pass queries after index construction, median latency was 9.969 ms and nearest-rank p95 was 12.72 ms including embedding, filtering and citation checks. Indexing used 771 local tokens and queries used 232 including special tokens. Timings exclude extraction, model loading, indexing and replay. See the [repeat instructions](../ai-backend/README.md). This pilot is separate from the planned dataset.
 
 ## Synthetic dataset
 
@@ -47,7 +64,7 @@ The [Phase 1E tests](../ai-backend/tests/test_ingestion.py) verified physical pa
 | [Cedar v1](../ai-backend/tests/fixtures/pdfs/cedar-v1.pdf) | 6 | Five to ten calendar days |
 | [Riverbend catalog](../ai-backend/tests/fixtures/pdfs/riverbend-catalog-v1.pdf) | 1 | B and F have carton sizes of 24 and 12 pieces respectively |
 
-All delivery sections retain the custom-order exception. Catalog pack sizes must never substitute for inventory counts. Semantic retrieval, generated citations and the combined hybrid answer remain unevaluated.
+All delivery sections retain the custom-order exception. Catalog pack sizes must never substitute for inventory counts. Generated citations and the combined hybrid answer remain unevaluated.
 
 At a fixed evaluation time, use active products A, B and C with stock/minimum pairs 5/10, 8/8 and 4/12. Assign each a distinct verified supplier. Give A a ten-calendar-day agreement on page 4, B a seven-day agreement on page 2 and C a 5–10 day range on page 6. Grant the fixture user access to all three.
 

@@ -1,8 +1,14 @@
 # Implementation status
 
-**2026-12-25 - Phase 1E local ingestion verified on synthetic PDFs. Activation pending.**
+**2026-12-25 - Phase 1F local retrieval baseline measured. Activation pending.**
 
-The owner describes Vercel as a test deployment with approximately one or two test users and two or three products. Counts and Atlas tier were not checked remotely. Keep development free of paid services. No agent, vector index, supplier migration or assistant UI exists yet.
+The owner describes Vercel as a test deployment with approximately one or two test users and two or three products. Counts and Atlas tier were not checked remotely. Keep development free of paid services. A local vector index is rebuilt on demand. No agent, supplier migration or assistant UI exists yet.
+
+## 2026-12-25 - Phase 1F handover
+
+- Owner requested Phase 1F. Starting revision 7e9cd8f. Added [retrieval](../ai-backend/app/retrieval), [model setup](../ai-backend/scripts/fetch_minilm.py), [tests](../ai-backend/tests/test_retrieval.py) and [evaluation](../ai-backend/evaluation). Updated the registry, dependency files and docs. Locked Qdrant Client 1.21.0, ONNX Runtime 1.32.0, NumPy 2.5.5 and Tokenizers 1.0.1. The pinned public MiniLM artifacts stay in ignored local storage.
+- Git Bash passed 138/138 Python tests including 24 retrieval tests using deterministic vectors and real local Qdrant. Offline lock, sync and package checks passed. Actual MiniLM inference verified batch padding invariance and rejection above 256 tokens. A second run reproduced all 22 raw rankings, scores, cutoff and metrics. See the [report](../ai-backend/evaluation/baseline.json), [failures](EVALUATION.md) and [manual commands](../ai-backend/README.md).
+- The development-selected cutoff of 0.45 retained 5/6 held-out relevant pages and produced 4/4 correct empty results. Retain the missed Hinglish question and the unsupported development shipping-cost hit for review. No Qdrant server benchmark, generation, remote inference, production data, Node/browser run, live sign-in, billing or deployment.
 
 ## 2026-12-25 - Phase 1E handover
 
@@ -154,7 +160,7 @@ Verification passed. An in-memory Python check resolved all 43 local Markdown li
 
 ## Before the next implementation
 
-1. Obtain approval for Phase 1F embedding and filtered Qdrant retrieval on the synthetic corpus. Verify provider eligibility and limits before any external inference.
+1. Obtain approval for Phase 1G bounded orchestration. Review provider eligibility and privacy before external inference. Carry forward retrieval misses and unsupported evidence cases.
 2. Obtain separate authorization for Atlas catalog review and any migration. Keep real-data AI access blocked until authorization and isolation are verified.
 3. Resolve supplier cardinality, currency, stock history and contract semantics before enabling the corresponding tools. Review PDF licensing, provider privacy and storage before real uploads.
 4. Keep the placeholder exception limited to the service example. Do not edit live environment files.

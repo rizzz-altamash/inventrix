@@ -35,7 +35,7 @@ class Batch:
 
 
 def _stage(chunks: tuple[Chunk, ...]) -> dict[str, Chunk]:
-    """Local evidence index only. Phase 1F will need a separate vector adapter."""
+    """Verify local evidence independently of the downstream vector index."""
     return {row.chunk_id: row for row in chunks}
 
 
@@ -145,6 +145,26 @@ class Registry:
             self._deleted.add(ref)
             self._batches.pop(ref, None)
             self._failed.discard(ref)
+
+    def indexable(self, scope: FixtureScope) -> tuple[Chunk, ...]:
+        """Authorized ingestion snapshot, including historical published versions."""
+        with self._lock:
+            SupplierResolver(self._catalog, scope)
+            return tuple(
+                chunk for ref, batch in self._batches.items()
+                if ref.document_id in scope.document_ids and self._versions[ref].state == "published"
+                for chunk in batch.chunks
+            )
+
+    def eligible(self, scope: FixtureScope, *, sku: str, as_of: date) -> dict[str, Chunk]:
+        """Derive allowed evidence IDs from the current registry, never from query text."""
+        with self._lock:
+            SupplierResolver(self._catalog, scope)
+            return {
+                chunk.chunk_id: chunk for ref in self._batches
+                if ref.document_id in scope.document_ids
+                for chunk in self.evidence(scope, ref, sku=sku, as_of=as_of)
+            }
 
     def evidence(self, scope: FixtureScope, ref: Reference, *, sku: str, as_of: date) -> tuple[Chunk, ...]:
         with self._lock:

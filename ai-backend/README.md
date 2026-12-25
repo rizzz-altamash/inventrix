@@ -1,8 +1,31 @@
 # Inventrix AI service
 
-Phase 1E adds local PDF ingestion for synthetic supplier documents.
+Phase 1F adds local dense retrieval over synthetic supplier documents.
 The HTTP service still exposes only probes, development documentation
 and the signed access check. Keep it on loopback with one worker.
+
+## Semantic retrieval
+
+After the locked sync below, run from the repository root in Windows Git Bash.
+The fetch command verifies existing files or downloads about 91 MB from
+Hugging Face into ignored `.tools/minilm`. No API key is required.
+
+```bash
+cd ai-backend
+.venv/Scripts/python.exe -m scripts.fetch_minilm
+.venv/Scripts/python.exe -m pytest tests/test_retrieval.py -q -W error
+.venv/Scripts/python.exe -m evaluation.benchmark
+```
+
+Tests use a deterministic encoder and real Qdrant local mode. The benchmark
+loads the pinned ONNX model on CPU, builds the collection, calibrates on
+development cases and prints JSON. All inference runs offline. Compare
+rankings with the [first run](evaluation/baseline.json). Timing varies.
+
+Use [DenseIndex](app/retrieval/search.py) with fixture scopes only. Empty
+results mean no eligible hits cleared the cutoff. Permission denials and
+retrieval failures raise distinct exceptions. Always close the local client.
+See the [evaluation](../docs/EVALUATION.md) for limitations.
 
 ## PDF ingestion verification
 
@@ -23,8 +46,8 @@ Each Registry instance owns one local snapshot. It keeps original bytes and
 chunks in memory. Deleting a version drops the in-memory copy and blocks
 re-ingestion of that version for the instance lifetime. It leaves the source
 fixtures intact. A restart loses all state. Use only the supplied synthetic
-layout. OCR, arbitrary table detection, durable storage, embeddings and
-network uploads are outside this phase.
+layout. OCR, arbitrary table detection, durable storage and network uploads
+remain outside this workflow. Vector indexing runs separately.
 
 ## Supplier fixture verification
 
