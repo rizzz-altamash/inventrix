@@ -4,6 +4,57 @@ Phase 1I adds an opt-in assistant panel and a separate local demo application.
 The default HTTP service still exposes only probes, development documentation
 and the signed access check. Keep both applications on loopback with one worker.
 
+## Phase 1J.2A Gemini planner
+
+Use the locked Python environment. The [provider](app/providers/gemini.py)
+uses the official Google Gen AI SDK and accepts one structured routing
+decision. The signed demo and browser remain unchanged. Local MiniLM
+artifacts are still required for the three synthetic graph checks.
+
+From the repository root in Windows Git Bash, run the offline checks first.
+
+```bash
+cd ai-backend
+.venv/Scripts/python.exe -m pytest tests/test_gemini.py -q -W error
+```
+
+For an authorized live smoke check, confirm the project's free-tier
+eligibility and [active quota](https://aistudio.google.com/rate-limit)
+first. The following subshell prompts without echoing the server key or
+writing it into shell history. Never paste a key into an example file,
+chat or browser variable.
+
+```bash
+(
+  read -rs -p 'Gemini API key (hidden) ' GEMINI_API_KEY || exit 1
+  printf '\n'
+  export GEMINI_API_KEY
+  .venv/Scripts/python.exe -m evaluation.gemini_smoke
+)
+```
+
+The [smoke runner](evaluation/gemini_smoke.py) sends only its three fixed
+questions and routing instructions. It checks a stock answer, a Hinglish
+delivery question and a partial hybrid comparison. Only case numbers,
+outcomes, sanitized failure codes and aggregate usage are printed. If a
+planner call fails, share only the diagnostic JSON line. Never send the
+key, headers or raw upstream error. A successful mock run cannot
+establish model behavior or API eligibility.
+
+| Process variable | Default | Constraint |
+| --- | --- | --- |
+| GEMINI_API_KEY | absent | Required for live checks, server only |
+| GEMINI_MODEL | gemini-3.5-flash-lite | Only approved model |
+| GEMINI_TIMEOUT_SECONDS | 8 | 1–10 per attempt |
+| GEMINI_MAX_OUTPUT_TOKENS | 128 | 64–256 |
+| GEMINI_RPM | 5 | 1–60 |
+| GEMINI_DAILY_LIMIT | 50 | 1–5000 per rolling 24 hours |
+
+These are application safeguards. Reuse one planner per event loop.
+Restarting the planner resets its counters. Use shared project accounting
+before multi-worker deployment. The SDK reads the explicitly supplied key.
+The application does not load dotenv files.
+
 ## Phase 1J optimization replay
 
 From the repository root in Windows Git Bash after the locked sync, regenerate the paired report from the saved local traces. Neither command starts chat.

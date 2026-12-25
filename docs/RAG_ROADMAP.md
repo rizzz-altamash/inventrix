@@ -21,7 +21,11 @@ Phases 1A through 1J have local synthetic verification. The [additional optimiza
 | 1H | Guardrail evaluation | Compare baseline and guarded runs on fixed cases. Verify input, retrieval, generation and output controls, including indirect instructions and unsupported numbers. |
 | 1I | Modular assistant UI | Test authenticated chat, session history, safe Markdown, loading, suggestions, source access, product cards, offline warnings and service failures. |
 | 1J | Evaluation and tuning | Publish reproducible baseline and held-out results, errors, latency, tokens and cost using the [evaluation protocol](EVALUATION.md). |
-| 1K | Release preparation and authorized deployment | Verify environment separation, feature flag, limits, monitoring, smoke checks and rollback. Record deployment only after explicit permission and successful verification. |
+| 1J.2A | Gemini 3.5 Flash-Lite planner | Verify SDK contract, structured actions, budgets, safe failures and live synthetic smoke results. |
+| 1J.2B | Gemini Embedding 2 and Qdrant Cloud | Re-index a separate collection and recalibrate retrieval. |
+| 1J.2C–F | Generation, guardrails, application integration and evaluation | Repeat the applicable suites on Gemini, preserve prior evidence and evaluate new questions. |
+| 1K | Release preparation | Verify environment separation, feature flag, limits, monitoring, smoke checks and rollback. |
+| 1L | Authorized deployment | Verify deployed services, source access, rollback and final activation under separate approval. |
 
 ## Phase 0C breakdown
 

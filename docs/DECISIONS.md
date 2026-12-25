@@ -68,9 +68,14 @@ Use uv 0.14.0 with standard CPython 3.14.11 x64 and a project-local environment.
 - D26. Preserve the first 150-case results. Reuse those questions for development and regression only. Compare the previous and revised agents against the same 50 newly authored labels and all three sample products. Record regressions and replay stability. Once examined, these questions also become regression material.
 - D27. Recover explicit intents before existing access checks and narrow hybrid retrieval to the standard delivery clause first. Preserve the strict calendar-day comparison, model, retrieval threshold, authorization and retry limits. A new exception or unfamiliar phrasing can still require clarification.
 
+## Phase 1J.2A Gemini planner decisions
+
+- D28. Pin [google-genai 3.12.0](https://pypi.org/project/google-genai/3.12.0/) and [gemini-3.5-flash-lite](https://ai.google.dev/gemini-api/docs/models/gemini-3.5-flash-lite). Use a manual function declaration for intent selection. Reject unexpected arguments, multiple calls, truncated responses and free text. Avoid autonomous tool execution and silent model fallback.
+- D29. Use process-only credentials and bounded application retries. Keep hosted inference opt-in for synthetic cases. Check [project limits](https://ai.google.dev/gemini-api/docs/rate-limits), [pricing](https://ai.google.dev/gemini-api/docs/pricing) and [data terms](https://ai.google.dev/gemini-api/terms) before activation. Free-tier availability does not authorize confidential data processing.
+
 ## Proposed implementation choices
 
-The Google Gen AI SDK and additional LangChain components remain candidates. Recheck provider eligibility and privacy before external inference. Vercel and Render are hosting targets.
+Additional LangChain components remain candidates. Vercel and Render are hosting targets.
 
 Before adoption, verify current official releases, Windows and hosting compatibility, model lifecycle, data handling and pricing. Record the selected configuration and validation results. Recheck [Gemini models](https://ai.google.dev/gemini-api/docs/models), [pricing](https://ai.google.dev/gemini-api/docs/pricing), [PyMongo Async](https://www.mongodb.com/docs/languages/python/pymongo-driver/current/reference/migration/), [Qdrant search](https://qdrant.tech/documentation/concepts/search/) and [PyMuPDF licensing](https://pypi.org/project/PyMuPDF/).
 

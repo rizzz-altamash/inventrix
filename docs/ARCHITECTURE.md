@@ -168,6 +168,12 @@ For a supplied SKU and business date the registry derives eligible IDs before qu
 
 Only fixture administrators can use this internal workflow. No live membership integration, public search endpoint, language-based SKU resolution, generation or HNSW server benchmark is included.
 
+## Phase 1J.2A Gemini routing boundary
+
+The [Gemini adapter](../ai-backend/app/providers/gemini.py) implements the existing async planner contract. The opt-in smoke runner injects it into LangGraph. The provider gets the normalized question, static instructions and a single function declaration. SDK tool execution, automatic continuation and SDK retries are disabled. The application accepts one completed function call with one allowlisted action. Python retains SKU parsing, typed tool arguments, authorization, retrieval, numerical checks and final rendering. No database, scope, grants, retrieved documents or product rows go into the request.
+
+Transient connection failures and selected server failures allow up to two retries with exponential backoff under the graph deadline. Each attempt consumes budget. A 429 pauses the shared planner for 60 seconds and returns a rate-limited result. Timeouts, rejected credentials and invalid responses stop before reads. Token counters include only responses with usage metadata. No prompt history is retained by the adapter. The default API and local browser harness do not enable hosted inference.
+
 ## Proposed assistant
 
 The root application stays independently deployable on Vercel. Render is a candidate for hosting the Python service. The assistant must be independently disableable without interrupting inventory CRUD.

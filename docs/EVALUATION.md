@@ -1,5 +1,9 @@
 # Evaluation protocol
 
+## Phase 1J.2A Gemini adapter checks
+
+The [provider tests](../ai-backend/tests/test_gemini.py) use the installed Google SDK with a simulated HTTP transport. They verify request serialization, action labels, input filtering, function-call validation, retry limits, quota exhaustion, authentication errors, timeout behavior and usage metadata. The three-case [smoke path](../ai-backend/evaluation/gemini_smoke.py) combines synthetic model responses in tests with real graph execution, local MiniLM and Qdrant. Its separate live invocation requires a process key. No Gemini accuracy, latency, quota availability or billing result has been measured yet. Repeat the applicable historical suites and run the new independent evaluation in Phase 1J.2F.
+
 **Phase 1J optimization measured 50 new questions and replayed 150 prior cases.** Fresh routing and numerical coverage remain below target. Keep activation deferred.
 
 ## Additional optimization round

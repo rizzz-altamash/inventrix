@@ -14,6 +14,7 @@ from pydantic import ConfigDict, ValidationError
 from pydantic.dataclasses import dataclass as validated
 
 from ..ingestion.registry import Registry
+from ..providers.contracts import RateLimited
 from ..retrieval.search import DenseIndex, Query
 from ..suppliers.contracts import Catalog
 from ..suppliers.resolution import FixtureScope, SupplierResolver
@@ -323,6 +324,8 @@ class Agent:
                     output = await graph.compile().ainvoke({"retry": False}, {"recursion_limit": 12})
                     check()
                     return output["answer"]
+        except RateLimited:
+            return stop("rate_limited")
         except PermissionError:
             return stop()
         except TimeoutError:

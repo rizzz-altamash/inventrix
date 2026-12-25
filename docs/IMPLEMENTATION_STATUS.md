@@ -1,8 +1,16 @@
 # Implementation status
 
-**2026-12-25 - Additional Phase 1J optimization complete. Fresh routing and numeric coverage below target. Activation deferred.**
+**2026-12-25 - Phase 1J.2A Gemini planner implemented. Live smoke verification pending. Activation deferred.**
 
 The owner describes Vercel as a test deployment with approximately one or two test users and two or three products. Counts and Atlas tier were not checked remotely. Keep development free of paid services. A local vector index is rebuilt on demand. The opt-in chat demo uses synthetic data. Supplier migration and production activation remain pending.
+
+## 2026-12-25 - Phase 1J.2A handover
+
+**2026-12-26 follow-up.** The owner reported one unavailable live attempt with no usage metadata. The cause remains unconfirmed. Added sanitized SDK diagnostic labels to the CLI while preserving generic graph failures. All 57 targeted Gemini and agent tests passed. Repeat the smoke command with a process key before closing live verification.
+
+- Owner approved Gemini planner integration from 27447aa. Preserved the existing change to the example configuration. Added [provider modules](../ai-backend/app/providers), a [synthetic smoke runner](../ai-backend/evaluation/gemini_smoke.py) and [tests](../ai-backend/tests/test_gemini.py). Updated graph rate handling, Python manifest, lock and documentation. The Google SDK 3.12.0 resolution moved tenacity from 9.2.1 to 9.1.4.
+- Offline lock, sync and package compatibility checks passed. All 243 Python tests passed with warnings treated as errors, including 19 new tests. The SDK initially chose httpx2, bypassing the test interception. An explicit HTTPX async transport now exercises the serialized request with simulated responses. The live command stopped before inference because GEMINI_API_KEY was absent. See [Git Bash instructions](../ai-backend/README.md).
+- Only the opt-in graph smoke path uses Gemini. No browser activation, real data, hosted inference, deployment or cloud configuration changes. Verify live synthetic routing with a server credential, then seek approval for Phase 1J.2B embeddings and Qdrant Cloud.
 
 ## 2026-12-25 - Phase 1J additional optimization handover
 
