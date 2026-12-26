@@ -11,7 +11,7 @@ from app.providers.contracts import GeminiSettings, ProviderFailure, RateLimited
 from app.providers.gemini import FUNCTION, planner
 from app.providers.usage import Budget
 from evaluation.corpus import ADMIN, AS_OF, CATALOG
-from evaluation.gemini_smoke import run
+from evaluation.gemini_smoke import check_access, diagnose_request, run
 
 
 def settings(**kwargs):
@@ -53,12 +53,47 @@ async def test_sdk_contract(network):
         assert model.usage.total_tokens == 27 and model.usage.thinking_tokens == 2
         assert model.usage.metered_responses == 1
     request, = requests
+    assert "x-server-timeout" not in request.headers
     assert str(request.url) == "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent"
     data = json.loads(request.content)
     assert data["toolConfig"]["functionCallingConfig"]["mode"] == "ANY"
     assert data["generationConfig"]["maxOutputTokens"] == 128
-    assert data["tools"][0]["functionDeclarations"][0]["name"] == FUNCTION
+    declaration, = data["tools"][0]["functionDeclarations"]
+    assert declaration["name"] == FUNCTION
+    assert declaration["parameters"]["required"] == ["action"]
+    assert declaration["parameters"]["properties"]["action"]["enum"] == [a.value for a in Action]
+    assert "thinkingConfig" not in data["generationConfig"]
     assert "dummy-key" not in str(data)
+
+
+@pytest.mark.anyio
+async def test_request_stages(network, capsys):
+    replies, requests = network
+    replies.extend(payload("private") for _ in range(4))
+    async with planner(settings()) as model:
+        assert await diagnose_request(model)
+        assert model.usage.total_tokens == 108
+        assert model.config.tool_config is not None
+    bodies = [json.loads(r.content) for r in requests]
+    assert all("x-server-timeout" not in r.headers for r in requests)
+    assert len(bodies) == 4
+    assert set(bodies[0]) == {"contents", "generationConfig"}
+    for i, field in enumerate(("systemInstruction", "tools", "toolConfig"), 1):
+        assert bodies[i] == {**bodies[i-1], field: bodies[i][field]}
+    assert "private" not in capsys.readouterr().out
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("code", [400, 403, 429])
+async def test_request_stops_on_error(network, capsys, code):
+    replies, requests = network
+    replies.extend([payload(), code])
+    async with planner(settings()) as model:
+        assert not await diagnose_request(model)
+        assert model.usage.attempts == len(requests) == 2
+    lines = capsys.readouterr().out.splitlines()
+    assert json.loads(lines[1]) == {"stage": "system_instruction", "diagnostic": f"http_{code}"}
+    assert "sensitive" not in str(lines)
 
 
 @pytest.mark.anyio
@@ -69,6 +104,22 @@ async def test_smoke_through_graph(network):
         assert await run(model)
     assert len(requests) == 3
     assert all("Northstar" not in r.content.decode() for r in requests)
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("code", [200, 400, 401, 403, 404])
+async def test_access_probe(network, capsys, code):
+    replies, requests = network
+    replies.append({"name": "models/gemini-3.5-flash-lite"} if code == 200 else code)
+    async with planner(settings()) as model:
+        assert await check_access(model) == (code == 200)
+        assert model.usage.attempts == 0
+    request, = requests
+    assert request.method == "GET" and not request.content
+    assert request.url.path.endswith("/models/gemini-3.5-flash-lite")
+    assert request.headers["x-goog-api-key"] == "dummy-key"
+    assert json.loads(capsys.readouterr().out) == {
+        "stage": "model_access", "diagnostic": "ok" if code == 200 else f"http_{code}"}
 
 
 @pytest.mark.anyio
@@ -104,9 +155,29 @@ def test_api_error_reason_allowlist():
     from google.genai.errors import APIError
     from app.providers.gemini import failure_code
 
+    violation = {"fieldViolations": [{"field": "request.tool_config.private", "description": "private"}]}
+    assert failure_code(APIError(400, {"error": {"details": [violation]}})) == "http_400_field_toolconfig"
+
     for reason, expected in [("API_KEY_INVALID", "http_400_API_KEY_INVALID"), ("private", "http_400")]:
         error = APIError(400, {"error": {"message": "private", "details": [{"reason": reason}]}})
         assert failure_code(error) == expected
+
+
+@pytest.mark.parametrize("message,status,label", [
+    ("private", "INVALID_ARGUMENT", "INVALID_ARGUMENT"),
+    ("private", "FAILED_PRECONDITION", "FAILED_PRECONDITION"),
+    ("private", "private", None),
+    ("private tools.functionDeclarations", "INVALID_ARGUMENT", "function_schema"),
+    ("private billing", "FAILED_PRECONDITION", "billing"),
+    ("Manually set deadline 8s is too short. Minimum allowed deadline is 10s.",
+     "INVALID_ARGUMENT", "server_deadline"),
+])
+def test_generation_diagnostics(message, status, label):
+    from google.genai.errors import APIError
+    from app.providers.gemini import failure_code
+
+    error = APIError(400, {"error": {"message": message, "status": status}})
+    assert failure_code(error) == ("http_400_" + label if label else "http_400")
 
 
 @pytest.mark.anyio

@@ -29,10 +29,14 @@ chat or browser variable.
   read -rs -p 'Gemini API key (hidden) ' GEMINI_API_KEY || exit 1
   printf '\n'
   export GEMINI_API_KEY
-  .venv/Scripts/python.exe -m evaluation.gemini_smoke
+  .venv/Scripts/python.exe -m evaluation.gemini_smoke --check
 )
 ```
 
+The CLI calls Gemini directly and runs the graph in process. FastAPI and
+Next.js do not need to be running. The optional `--check` requests model
+metadata first and stops on failure.
+An OK result confirms metadata access only. Generation is checked separately.
 The [smoke runner](evaluation/gemini_smoke.py) sends only its three fixed
 questions and routing instructions. It checks a stock answer, a Hinglish
 delivery question and a partial hybrid comparison. Only case numbers,
@@ -41,11 +45,18 @@ planner call fails, share only the diagnostic JSON line. Never send the
 key, headers or raw upstream error. A successful mock run cannot
 establish model behavior or API eligibility.
 
+To isolate a generation rejection, replace `--check` with `--diagnose` in the
+same subshell. This checks metadata and sends up to four quota-consuming
+requests using the first synthetic question and the configured token cap.
+It adds system instructions, the function declaration and forced selection
+in sequence, stopping on the first failure. It discards all outputs without
+running the graph. Acceptance alone does not verify a correct routing decision.
+
 | Process variable | Default | Constraint |
 | --- | --- | --- |
 | GEMINI_API_KEY | absent | Required for live checks, server only |
 | GEMINI_MODEL | gemini-3.5-flash-lite | Only approved model |
-| GEMINI_TIMEOUT_SECONDS | 8 | 1–10 per attempt |
+| GEMINI_TIMEOUT_SECONDS | 8 | 1–10 per attempt, enforced locally without setting a Gemini server deadline |
 | GEMINI_MAX_OUTPUT_TOKENS | 128 | 64–256 |
 | GEMINI_RPM | 5 | 1–60 |
 | GEMINI_DAILY_LIMIT | 50 | 1–5000 per rolling 24 hours |

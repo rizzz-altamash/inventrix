@@ -2,7 +2,17 @@
 
 ## Phase 1J.2A Gemini adapter checks
 
-The [provider tests](../ai-backend/tests/test_gemini.py) use the installed Google SDK with a simulated HTTP transport. They verify request serialization, action labels, input filtering, function-call validation, retry limits, quota exhaustion, authentication errors, timeout behavior and usage metadata. The three-case [smoke path](../ai-backend/evaluation/gemini_smoke.py) combines synthetic model responses in tests with real graph execution, local MiniLM and Qdrant. Its separate live invocation requires a process key. No Gemini accuracy, latency, quota availability or billing result has been measured yet. Repeat the applicable historical suites and run the new independent evaluation in Phase 1J.2F.
+The [provider tests](../ai-backend/tests/test_gemini.py) use the installed Google SDK with a simulated HTTP transport. They verify request serialization, action labels, input filtering, function-call validation, retry limits, quota exhaustion, authentication errors, timeout behavior and usage metadata. The three-case [smoke path](../ai-backend/evaluation/gemini_smoke.py) combines synthetic model responses in tests with real graph execution, local MiniLM and Qdrant. Its separate live invocation requires a process key.
+
+On 2026-12-26 the owner ran `evaluation.gemini_smoke --check` with the live `gemini-3.5-flash-lite` planner. Model metadata access succeeded. The graph used synthetic inventory and local retrieval.
+
+| Route | Expected and observed status | Verified assertion |
+| --- | --- | --- |
+| STRUCTURED | ok | SKU A had 5 units. |
+| SEMANTIC | ok | The Hinglish delivery question cited version 2, page 4. |
+| HYBRID | partial | A exceeded seven days, B was within the threshold and C remained uncertain. |
+
+All three cases passed on three metered attempts with zero retries. Usage was 898 input tokens, 54 output tokens and zero reported thinking tokens, totaling 952. This small smoke run establishes routing on the fixed examples. It does not establish general accuracy, latency, free-tier capacity or cost. Repeat the applicable historical suites and run the independent evaluation in Phase 1J.2F.
 
 **Phase 1J optimization measured 50 new questions and replayed 150 prior cases.** Fresh routing and numerical coverage remain below target. Keep activation deferred.
 
