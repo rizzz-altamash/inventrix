@@ -8,6 +8,7 @@ import { destination } from '@/lib/authNavigation';
 import { SearchProvider } from './SearchContext';
 import { InventoryProvider as Provider } from './InventoryContext';
 import useInventory from '../hooks/useInventory';
+import { ChatHistory } from '@/components/assistant/ChatHistory';
 
 function Workspace({ children }) {
   const inventoryData = useInventory();
@@ -54,7 +55,13 @@ export default function InventoryProvider({ children }) {
       <button className="block mx-auto mt-4 text-indigo-700" onClick={() => location.reload()}>Retry</button>
     </main>;
   }
-  if (status !== 'authenticated' || target !== '/dashboard') return <AccessScreen />;
+  if (!user || target !== '/dashboard') return <AccessScreen />;
   const key = [user.id, user.selectionId, user.organizationId, user.role, user.permissions].join(':');
-  return <Workspace key={key}>{children}</Workspace>;
+  const content = status === 'authenticated' ? <Workspace key={key}>{children}</Workspace> : <AccessScreen />;
+  if (process.env.NODE_ENV !== 'production' && user.organizationAccount &&
+      (process.env.NEXT_PUBLIC_INVENTRIX_AI_DEMO === '1' ||
+       ['gemini', 'inventory'].includes(process.env.NEXT_PUBLIC_INVENTRIX_AI_MODE))) {
+    return <ChatHistory user={user}>{content}</ChatHistory>;
+  }
+  return content;
 }

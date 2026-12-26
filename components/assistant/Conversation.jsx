@@ -1,6 +1,7 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useChatHistory } from './ChatHistory';
 import { ArrowUp, ArrowUpRight, LoaderCircle, Plus, Sparkles, X } from 'lucide-react';
 import Response from './Response';
 
@@ -11,7 +12,7 @@ const suggestions = [
   'Which low-stock products have suppliers whose delivery time exceeds seven days?'
 ];
 
-export default function Conversation({ request, admin, offline, pending, syncedAt, mode = 'demo' }) {
+export default function Conversation({ request, admin, offline: disconnected, pending, syncedAt, mode = 'demo' }) {
   const inventory = mode === 'inventory';
   const prompts = inventory
     ? ['List low stock products', ...(admin ? ['Show inventory summary'] : [])]
@@ -19,7 +20,8 @@ export default function Conversation({ request, admin, offline, pending, syncedA
   const dialog = useRef(null);
   const log = useRef(null);
   const active = useRef(null);
-  const [turns, setTurns] = useState([]);
+  const { turns, setTurns, open, countdown, expired, checking, denied, failed, retry,
+    blocked } = useChatHistory(disconnected, request);
   const [draft, setDraft] = useState('');
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
@@ -37,9 +39,9 @@ export default function Conversation({ request, admin, offline, pending, syncedA
     setDraft('');
     setTurns([]);
     setError('');
-  }, [cancel]);
+  }, [cancel, setTurns]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     window.addEventListener('pagehide', reset);
     return () => {
       active.current?.abort();
@@ -48,9 +50,17 @@ export default function Conversation({ request, admin, offline, pending, syncedA
     };
   }, [reset]);
 
-  useEffect(() => {
-    if (offline) reset();
-  }, [offline, reset]);
+  useLayoutEffect(() => {
+    if (open.current && !dialog.current.open) dialog.current.showModal();
+  }, [open]);
+
+  useLayoutEffect(() => {
+    if (blocked) cancel();
+    if (expired || denied) {
+      setDraft('');
+      setError('');
+    }
+  }, [blocked, expired, denied, cancel]);
 
   useEffect(() => {
     if (expanded) log.current.querySelector('blockquote')?.scrollIntoView({ block: 'nearest' });
@@ -62,7 +72,7 @@ export default function Conversation({ request, admin, offline, pending, syncedA
   }, [turns, busy, error]);
 
   async function send(question, source) {
-    if (offline || active.current || (!source && !question)) return;
+    if (blocked || !navigator.onLine || active.current || (!source && !question)) return;
     setError('');
     setExpanded(null);
     if (source && expanded?.source === source) return;
@@ -112,10 +122,10 @@ export default function Conversation({ request, admin, offline, pending, syncedA
   return <>
     <button aria-label="Open inventory assistant" title="Inventory assistant"
       className="flex items-center gap-2 rounded-xl bg-indigo-50 p-2 font-semibold text-indigo-700 hover:bg-indigo-100"
-      onClick={() => dialog.current.showModal()}>
+      onClick={() => { open.current = true; dialog.current.showModal(); }}>
       <Sparkles size={19} aria-hidden /><span className="hidden text-sm lg:inline">Ask Inventrix</span>
     </button>
-    <dialog ref={dialog} aria-labelledby="assistant-title" onClose={cancel}
+    <dialog ref={dialog} aria-labelledby="assistant-title" onClose={() => { open.current = false; cancel(); }}
       className="fixed inset-0 m-0 ml-auto h-dvh max-h-dvh w-full max-w-md bg-white text-sm text-slate-900 shadow-2xl backdrop:bg-slate-950/35">
       <div className="flex h-full flex-col">
         <header className="flex items-center gap-3 border-b border-slate-200 p-4">
@@ -134,7 +144,15 @@ export default function Conversation({ request, admin, offline, pending, syncedA
             : 'Demo data only. Live stock and pending edits are excluded.'}</p>
           {mode === 'gemini' && <p>Questions go to Gemini. Use sample data only.</p>}
           {pending > 0 && <p>{pending} local changes pending. Last refresh {syncedAt ? new Date(syncedAt).toLocaleString() : 'unknown'}.</p>}
-          {offline && <p role="alert" className="font-semibold">Offline. Reconnect to ask a question.</p>}
+          {blocked && <div className="font-semibold">
+            <span role="status">{denied ? 'Access changed. Refresh your workspace to continue.'
+              : checking ? failed ? 'Could not verify access. ' : 'Checking workspace access…'
+              : 'You’re offline. Reconnect to ask a question.'}</span>
+            {checking && failed && <button onClick={retry} className="underline">Retry</button>}
+            {expired ? <p>Conversation cleared for privacy.</p>
+              : turns.length > 0 && !denied && <p>Chat clears in <span role="timer"
+                className="tabular-nums">{countdown}</span> unless access is verified.</p>}
+          </div>}
         </div>
         <div ref={log} className="min-h-0 flex-1 space-y-6 overflow-y-auto p-5" aria-live="polite">
           {!turns.length && !busy && <section>
@@ -143,14 +161,14 @@ export default function Conversation({ request, admin, offline, pending, syncedA
               ? 'Enter “Stock for SKU ABC” with your product code or choose a question below.'
               : 'Choose a question or enter your own. Use sample SKUs A, B or C.'}</p>
             {prompts.map(q =>
-              <button key={q} disabled={offline} onClick={() => send(q)}
+              <button key={q} disabled={blocked} onClick={() => send(q)}
                 className="mb-2 flex w-full items-center justify-between gap-3 rounded-xl border border-slate-200 p-3 text-left leading-5 hover:border-indigo-300 hover:bg-indigo-50 disabled:opacity-50">
                 {q}<ArrowUpRight size={16} className="shrink-0 text-indigo-600" aria-hidden />
               </button>)}
           </section>}
-          {turns.map(({ question, answer }, i) => <article key={i} className="space-y-4">
+          {!checking && turns.map(({ question, answer }, i) => <article key={i} className="space-y-4">
             <p className="ml-auto w-fit max-w-[90%] break-words rounded-2xl rounded-br-sm bg-indigo-600 px-4 py-3 text-white">{question}</p>
-            <Response answer={answer} expanded={expanded} busy={!!busy} openSource={s => send('', s)} />
+            <Response answer={answer} expanded={expanded} busy={blocked || !!busy} openSource={s => send('', s)} />
           </article>)}
           {busy && <p role="status" className="flex items-center gap-2 text-indigo-700">
             <LoaderCircle size={16} className="animate-spin" />{busy === 'source' ? 'Checking source access…' : 'Checking sample data…'}
@@ -160,10 +178,10 @@ export default function Conversation({ request, admin, offline, pending, syncedA
         </div>
         <form className="border-t border-slate-200 p-4" onSubmit={e => { e.preventDefault(); send(draft.trim()); }}>
           <div className="flex items-center rounded-2xl border border-slate-300 p-1.5 focus-within:border-indigo-500">
-            <input aria-label="Ask a question" disabled={offline || !!busy} maxLength={500} autoComplete="off"
+            <input aria-label="Ask a question" disabled={blocked || !!busy} maxLength={500} autoComplete="off"
               className="min-w-0 flex-1 px-3 py-2 outline-none" value={draft} onChange={e => setDraft(e.target.value)}
               placeholder={inventory ? 'Stock for SKU…' : 'Ask about sample stock…'} />
-            <button type="submit" disabled={offline || !!busy || !draft.trim()} aria-label="Send question"
+            <button type="submit" disabled={blocked || !!busy || !draft.trim()} aria-label="Send question"
               className="rounded-xl bg-indigo-600 p-2.5 text-white disabled:bg-slate-300"><ArrowUp size={18} /></button>
           </div>
           <p className="mt-2 text-center text-xs text-slate-500">Last 12 questions in this view. Ask each independently.</p>

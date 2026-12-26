@@ -1,5 +1,11 @@
 # Evaluation protocol
 
+## Phase 1J.2E.1 offline grace period
+
+The [headless Chrome chat test](../tests/browser/chat.jsx) passed in Gemini fixture mode. It observed a real countdown tick, disabled input and source buttons, cancellation of an outstanding source request and rejection of the late reply. A controlled clock covered successful restoration at 119 seconds across a simulated dashboard unmount, a failed session check and repeated disconnect with one millisecond remaining, expiry at 120 seconds, fresh chat after expiry, manual retry, a 130-second sleep simulation, permission loss and A → B → A workspace isolation. The test checks for accidental browser persistence. Session and inventory hooks, provider replies and the elapsed time jumps were simulated.
+
+The separate Chromium IndexedDB offline workflow passed. The isolated NextAuth login and inventory integration passed with a disposable database, and all 86 Node security tests passed. These separate checks do not establish a full real-account reconnect in Chrome. Repeat the [manual checks](../ai-backend/README.md) with the development launcher. No live Gemini call or physical device sleep was required.
+
 ## Phase 1J.2E integration checks
 
 On 2026-12-26 all 334 Python tests passed in 142.53 seconds with warnings treated as errors. All 86 Node security tests passed. ESLint passed on changed JS, JSX and MJS files. The locked non-development environment imported the Gemini application without ONNX Runtime or Tokenizers. The launcher rejected a dummy invalid endpoint before starting Next.js.
@@ -8,7 +14,9 @@ The [Chrome test](../tests/browser/chat.test.mjs) exercised the React panel, rea
 
 The [inventory integration](../tests/ai/inventory.test.mjs) used an owned disposable MongoDB replica with two organizations. Gateway calls through the inventory worker verified scoped stock, foreign-SKU exclusion, low-stock results and summary counts. The replica uses no database authentication. It cannot establish actual cloud permissions.
 
-The [signed session test](../tests/ai/chat-next.test.mjs) passed with a real NextAuth credentials login, the Next.js chat route and a launcher-started FastAPI inventory worker on a disposable replica. Staff retrieved 12 units, received HTTP 403 for the administrator summary and lost access after membership suspension. Initial startup timeouts prompted changes to worker readiness detection and the Next.js test entry point. Live Gemini through the signed-in panel and production hosting remain unverified. Use the [interactive check](../ai-backend/README.md) before closing this phase.
+The [signed session test](../tests/ai/chat-next.test.mjs) passed with a real NextAuth credentials login, the Next.js chat route and a launcher-started FastAPI inventory worker on a disposable replica. Staff retrieved 12 units, received HTTP 403 for the administrator summary and lost access after membership suspension. Initial startup timeouts prompted changes to worker readiness detection and the Next.js test entry point. Production hosting remains unverified.
+
+The owner screenshot of the signed-in Gemini sample panel showed SKU A with five units, a minimum of ten and a low-stock label. The Hinglish delivery answer gave ten calendar days from written order confirmation, noted the custom-order exception and displayed the expanded Northstar Components source at version 2, page 4. The follow-up hybrid screenshots showed three low-stock cards and three agreement references. Only A exceeded seven days (10 days). B was within the limit (7 days). C remained uncertain (5–10 days), triggering the expected incomplete coverage notice. The owner confirmed offline reset and staff restrictions. The staff screenshot shows stock access and no supplier or summary details. In headless Chrome the actual Assistant component started empty on A, B and return to A and received workspace-specific replies. This scenario used mocked session, inventory and request hooks for the same user. It does not exercise the organization selector or live session transition. The owner has one organization.
 
 ## Phase 1J.2D guardrail evaluation
 

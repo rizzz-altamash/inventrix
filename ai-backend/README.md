@@ -36,7 +36,16 @@ across authorized demo users. It does not read workspace products.
    second reply before using the hybrid suggestion. Check SKU C uncertainty
    and the final coverage notice. A rate limit may require a later retry.
 4. Confirm that staff cannot open supplier sources and that switching the
-   workspace or going offline resets the conversation.
+   workspace immediately clears the conversation.
+5. In Chrome DevTools, select **Network → Offline** without refreshing.
+   Check that answers stay visible, the timer counts down from two minutes
+   and sending questions or opening sources is disabled. Restore **No
+   throttling** after 30 seconds. The same authorized session should recover
+   the chat. A temporary access check may hide it during reconnection.
+6. Go offline again and wait at least 120 seconds. Confirm the privacy
+   message and empty history, then reconnect. The old answers must stay
+   cleared. The deadline includes session verification time. Retry a failed
+   verification while online without sending a new Gemini question.
 
 ### Separate MongoDB inventory preview
 

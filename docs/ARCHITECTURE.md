@@ -168,6 +168,14 @@ For a supplied SKU and business date the registry derives eligible IDs before qu
 
 Only fixture administrators can use this internal workflow. No live membership integration, public search endpoint, language-based SKU resolution, generation or HNSW server benchmark is included.
 
+## Phase 1J.2E.1 offline chat
+
+The development [chat history provider](../components/assistant/ChatHistory.jsx) sits above the temporary NextAuth loading screen. It scopes the last 12 completed turns to the user, login selection, organization, membership, role and permissions. The dashboard still unmounts during session refresh. Logout, scope changes and page exit discard the conversation. No chat data enters shared storage or the inventory queue.
+
+Browser or inventory disconnection cancels pending chat work and collapses source excerpts. The first loss sets a 120-second deadline. Timers, visibility, focus, page restoration and session responses check elapsed wall time. A suspended browser can only clear memory when execution resumes. Previously authorized answers are readable during the offline window. Remote revocation cannot be detected while disconnected.
+
+On reconnect the panel hides turns and blocks input while fetching the uncached NextAuth session. Only a current matching grant before the deadline preserves turns. Access denial clears history immediately. A transient failure leaves the panel locked with a retry option. Expiry clears chat even while the dashboard is temporarily unmounted. Reconnection after expiry starts fresh.
+
 ## Phase 1J.2E application preview
 
 The [launcher](../scripts/ai-chat-dev.mjs) starts a single loopback [FastAPI worker](../ai-backend/app/chat.py) and a Next.js development server using a temporary signing pair. The nonsecret UI setting NEXT_PUBLIC_INVENTRIX_AI_MODE selects the panel and server gateway mode. INVENTRIX_AI_CHAT_MODE selects exactly one Python service. The default application has no chat routes. The gateway and preview factory reject production activation. The gateway checks current access, origin, rate and workspace before forwarding and verifies access again before returning private uncached results.
@@ -231,7 +239,7 @@ The [layout](../components/Layout/Layout.js) loads an opt-in [panel](../componen
 
 The separate [FastAPI demo](../ai-backend/evaluation/chat_service.py) verifies the signature, type, action, time, replay ID and body digest. All authorized organizations intentionally see the same synthetic A/B/C inventory. The verified role selects a fixed fixture scope. Staff have no document access. Opening an excerpt requires another signed POST with a fresh eligible-chunk lookup, topic validation and admin authorization. No real inventory database, external inference or PDF download is involved.
 
-The panel keeps the latest 12 turns in component memory. Each request is independent. Closing cancels outstanding work and drops expanded quotes. A new chat, identity change, lost connectivity, page exit or unmount clears the conversation. The existing offline queue and inventory quantities are never merged into the demo. Markdown supports only bold and inline code. React renders remaining content as text.
+The panel keeps the latest 12 turns in memory. Each request is independent. Closing cancels outstanding work and drops expanded quotes. A new chat, identity change or page exit clears the conversation. Phase 1J.2E.1 supersedes the original immediate offline reset. The existing offline queue and inventory quantities are never merged into the demo. Markdown supports only bold and inline code. React renders remaining content as text.
 
 ### Local Phase 1G boundary
 

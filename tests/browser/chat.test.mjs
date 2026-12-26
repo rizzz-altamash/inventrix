@@ -59,7 +59,14 @@ test('assistant panel through signed ' + mode + ' gateway and local FastAPI', { 
   });
   const bundle = new Promise((done, fail) => webpack({
     mode: 'development', devtool: false, entry: resolve('tests/browser/chat.jsx'),
-    output: { path: temp.path, filename: 'app.js' }, resolve: { extensions: ['.js', '.jsx'] },
+    output: { path: temp.path, filename: 'app.js' },
+    plugins: [new webpack.DefinePlugin({ 'process.env.NEXT_PUBLIC_INVENTRIX_AI_MODE': JSON.stringify(mode) })],
+    resolve: { extensions: ['.js', '.jsx'], alias: {
+      'next-auth/react$': resolve('tests/browser/chat-session.js'),
+      '@/hooks/useWorkspaceFetch$': resolve('tests/browser/chat-session.js'),
+      '@/context/InventoryContext$': resolve('tests/browser/chat-session.js'),
+      '@/lib/workspace$': resolve('lib/workspace.js')
+    } },
     module: { rules: [{ test: /\.jsx$/, loader: 'babel-loader', options: {
       presets: [[require.resolve('next/dist/compiled/babel/preset-react'), { runtime: 'automatic' }]]
     } }] }

@@ -68,6 +68,10 @@ Use uv 0.14.0 with standard CPython 3.14.11 x64 and a project-local environment.
 - D26. Preserve the first 150-case results. Reuse those questions for development and regression only. Compare the previous and revised agents against the same 50 newly authored labels and all three sample products. Record regressions and replay stability. Once examined, these questions also become regression material.
 - D27. Recover explicit intents before existing access checks and narrow hybrid retrieval to the standard delivery clause first. Preserve the strict calendar-day comparison, model, retrieval threshold, authorization and retry limits. A new exception or unfamiliar phrasing can still require clarification.
 
+## Phase 1J.2E.1 offline chat
+
+- D38. Keep completed answers readable in memory for up to 120 seconds after connectivity loss. Sending and source requests remain online-only. Successful verification of the same session and access before expiry preserves the conversation. Repeated connectivity changes cannot extend the original deadline. The owner accepts the brief visibility of previously authorized answers while offline.
+
 ## Phase 1J.2E integration decisions
 
 - D36. Separate the hosted synthetic assistant from workspace inventory reads. Give each mode a separate authorization boundary. Keep activation limited to explicit development sessions. Retain the existing local demo to reproduce earlier results.
