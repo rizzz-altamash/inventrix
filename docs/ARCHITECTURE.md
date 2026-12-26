@@ -162,7 +162,7 @@ This is a controlled fixture pipeline. Real uploads still require separate desig
 
 ## Phase 1F local dense retrieval
 
-The [encoder](../ai-backend/app/retrieval/embeddings.py) verifies local model files and processes up to 16 texts per batch. The [index](../ai-backend/app/retrieval/search.py) builds a separate in-memory collection from authorized published versions including historical evidence. It verifies the point count before swapping. Each of up to 512 points has a deterministic UUID, normalized vector and minimal metadata. Source text stays in the registry.
+The [Gemini encoder](../ai-backend/app/retrieval/gemini.py) validates and normalizes batches of up to 16 vectors. The [index](../ai-backend/app/retrieval/search.py) builds a separate in-memory collection from authorized published versions including historical evidence. It verifies the point count before swapping. Each of up to 512 points has a deterministic UUID, normalized vector and minimal metadata. Source text stays in the registry.
 
 For a supplied SKU and business date the registry derives eligible IDs before query embedding. A supplier restriction can narrow the scope. Requests are limited to 500 characters and five hits. The [Qdrant filter](https://qdrant.tech/documentation/search/filtering/) combines the point allowlist with organization, supplier, model and access checks. Recheck each citation and metadata against the current registry before returning text. Deleted versions become ineligible immediately. Rebuild to remove stale vectors. Missing eligible points cause explicit failure.
 

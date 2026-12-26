@@ -127,7 +127,7 @@ const chatRequest = (payload = { question: 'Stock for SKU A?' }, headers = {}) =
   request({ 'Content-Type': 'application/json', ...headers }, JSON.stringify(payload));
 const sample = { text: 'Sample', products: [], retrieved: null, status: 'ok', sources: [] };
 function demo() {
-  return { ...config, enabled: true, production: false, service: 'http://127.0.0.1:8000',
+  return { ...config, mode: 'gemini', enabled: true, production: false, service: 'http://127.0.0.1:8000',
     send: async (url, options) => {
       calls.push([url, options]);
       return Response.json(sample);
@@ -180,13 +180,13 @@ test('chat signs the exact request and never forwards browser credentials', asyn
   assert.equal(options.redirect, 'error');
   assert.equal(options.headers.Cookie, undefined);
   const claims = JSON.parse(Buffer.from(options.headers.Authorization.split('.')[1], 'base64url'));
-  assert.equal(claims.scope, 'demo:chat');
+  assert.equal(claims.scope, 'gemini:chat');
   assert.equal(claims.role, 'staff');
   assert.equal(claims.digest.length, 64);
 });
 
 test('demo rejects disabled, remote, stale, anonymous, oversized and unauthorized requests', async () => {
-  for (const overrides of [{ production: true }, { enabled: false }, { service: 'https://example.invalid' }]) {
+  for (const overrides of [{ mode: 'demo' }, { mode: undefined }, { production: true }, { enabled: false }, { service: 'https://example.invalid' }]) {
     assert.equal((await handleChat(chatRequest(), { ...demo(), ...overrides })).status, 503);
   }
   for (const input of [{ question: 'a'.repeat(501) }, { question: 'stock', role: 'admin' },

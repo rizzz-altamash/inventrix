@@ -68,6 +68,10 @@ Use uv 0.14.0 with standard CPython 3.14.11 x64 and a project-local environment.
 - D26. Preserve the first 150-case results. Reuse those questions for development and regression only. Compare the previous and revised agents against the same 50 newly authored labels and all three sample products. Record regressions and replay stability. Once examined, these questions also become regression material.
 - D27. Recover explicit intents before existing access checks and narrow hybrid retrieval to the standard delivery clause first. Preserve the strict calendar-day comparison, model, retrieval threshold, authorization and retry limits. A new exception or unfamiliar phrasing can still require clarification.
 
+## Local model retirement
+
+- D41. Retire the CPU inference paths and local demo grants at the owner's request. This supersedes D37. Use Gemini 3.5 Flash-Lite and Gemini Embedding 2 for inference. Preserve historical reports and deterministic fixtures for offline tests. Workspace inventory remains a distinct read-only mode.
+
 ## Phase 1J.2F evaluation
 
 - D39. Run the 50 newly authored questions first and report them separately from the 200 regression questions. Preserve the original hybrid snapshots, fixed labels and application verification. Repeat the 69 former holdout cases and 50 previous fresh cases separately. Do not tune on independent outcomes.

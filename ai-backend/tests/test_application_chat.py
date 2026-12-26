@@ -13,7 +13,6 @@ from app.core.config import Settings
 from app.tools import inventory
 from tests.chat_fixtures import sample_cloud
 from tests.test_access import bearer, key  # noqa: F401
-from tests.test_chat import signed
 from tests.test_inventory import STOCK, SUMMARY, issue
 
 
@@ -26,19 +25,19 @@ def test_worker_imports():
     probe = """import sys
 import app.chat
 import evaluation.chat_service
-assert not {'app.retrieval.embeddings','evaluation.local_model','scripts.fetch_qwen'} & sys.modules.keys()
+assert 'app.retrieval.gemini' not in sys.modules
 """
     subprocess.run([sys.executable, "-c", probe], check=True, timeout=60)
 
 
-@pytest.mark.parametrize("mode", ["gemini", "inventory", "unknown"])
+@pytest.mark.parametrize("mode", ["gemini", "inventory", "unknown", "demo"])
 def test_no_accidental_activation(key, mode, monkeypatch):
     monkeypatch.setenv("INVENTRIX_AI_CHAT_MODE", mode)
     with pytest.raises(RuntimeError):
         create_chat(settings(key).model_copy(update={"environment": "production"}))
     with pytest.raises(RuntimeError):
         create_chat(Settings(environment="test", public_key=""))
-    if mode == "unknown":
+    if mode not in ("gemini", "inventory"):
         with pytest.raises(RuntimeError):
             create_chat(settings(key))
 
@@ -61,7 +60,9 @@ async def test_gemini_chat(key, monkeypatch):
             assert response.status_code == 200 and response.headers["cache-control"] == "no-store"
             assert "10 calendar din" in response.json()["text"]
             assert response.json()["sources"][0]["page"] == 4
-            for invalid in (headers, signed(key, body), grant(body + b" ")):
+            for invalid in (headers, bearer(key, typ="inventrix-demo+jwt", scope="demo:chat",
+                                           role="admin", action="POST /v1/chat", digest=sha256(body).hexdigest()),
+                            grant(body + b" ")):
                 assert (await session.post("/v1/chat", headers=invalid, content=body)).status_code == 401
             source = response.json()["sources"][0]
             lookup = json.dumps({"sku": "A", "chunk": source["chunk"]}).encode()

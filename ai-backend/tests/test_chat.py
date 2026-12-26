@@ -8,7 +8,8 @@ from httpx import ASGITransport, AsyncClient
 from app.agents.planner import Action
 from app.agents.workflow import Agent
 from app.core.config import Settings
-from evaluation.chat_service import create_demo, read_sample
+from app.chat import create_chat
+from evaluation.chat_service import read_sample
 from evaluation.corpus import ADMIN, AS_OF, CATALOG, load_registry
 from tests.test_access import bearer, key  # noqa: F401
 
@@ -17,16 +18,19 @@ pytestmark = pytest.mark.anyio
 
 def signed(key, body, role="admin"):
     return {"Content-Type": "application/json", **bearer(
-        key, typ="inventrix-demo+jwt", scope="demo:chat", role=role, action="POST /v1/chat",
+        key, typ="inventrix-gemini+jwt", scope="gemini:chat", role=role, action="POST /v1/chat",
         digest=sha256(body).hexdigest())}
 
 
 @pytest.fixture
-async def demo(key):
+async def demo(key, monkeypatch):
+    monkeypatch.setenv("INVENTRIX_AI_CHAT_MODE", "gemini")
     public = key.public_key().public_bytes(Encoding.PEM, PublicFormat.SubjectPublicKeyInfo)
-    app = create_demo(Settings(environment="test", public_key=public.decode()))
+    app = create_chat(Settings(environment="test", public_key=public.decode()))
     agent = Agent(lambda: ADMIN, AsyncMock(return_value=Action.STOCK), read_sample, CATALOG,
                   load_registry(), None, AS_OF)
+    app.state.generator = AsyncMock()
+    app.state.generator.compose.return_value = ("en", "SKU A has 5 units in stock.")
     app.state.agents = {"admin": agent, "staff": agent}
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as session:
         yield session, agent
@@ -71,4 +75,4 @@ async def test_sources_are_role_and_sku_scoped(demo, key):
 
 async def test_production_disabled():
     with pytest.raises(RuntimeError):
-        create_demo(Settings(environment="production", public_key="disabled"))
+        create_chat(Settings(environment="production", public_key="disabled"))

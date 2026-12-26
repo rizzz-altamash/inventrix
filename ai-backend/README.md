@@ -1,8 +1,44 @@
 # Inventrix AI service
 
-Phase 1I adds an opt-in assistant panel and a separate local demo application.
-The default HTTP service still exposes only probes, development documentation
-and the signed access check. Keep both applications on loopback with one worker.
+## Local startup for the signed assistant
+
+Run from the repository root in Git Bash. Stop any dev server on port 3000.
+Next.js needs MONGODB_URI, NEXTAUTH_SECRET, NEXTAUTH_URL (http://localhost:3000)
+and enabled organization onboarding for the test workspace. Use a development
+database and an approved organization account. Keep provider credentials out
+of frontend variables.
+
+For hidden prompts, run
+
+~~~bash
+bash scripts/ai-chat-dev.sh gemini
+~~~
+
+Alternatively, on the installed Node 24 runtime, set the following three
+values in the ignored ai-backend/.env file and use the command below.
+Supply the cluster HTTPS endpoint and a collection-scoped read-only key.
+Use a current Gemini key. Keep management credentials out of this file.
+
+~~~dotenv
+GEMINI_API_KEY=replace_me
+QDRANT_URL=https://your-cluster.cloud.qdrant.io
+QDRANT_READ_API_KEY=replace_me
+~~~
+
+~~~bash
+node --env-file=ai-backend/.env scripts/ai-chat-dev.mjs gemini
+~~~
+
+Choose one launcher. Both start the chat worker on a random loopback port,
+create temporary signing keys and start Next.js on port 3000. The worker
+pins the Gemini models and sample collection in code. Existing shell
+variables take precedence over the Node env file. The Bash launcher always
+prompts. Neither requires a separate Uvicorn or npm command.
+
+Open http://localhost:3000/dashboard and sign in. The Gemini panel uses
+synthetic inventory and sample agreements. Workspace inventory mode is a
+separate deterministic preview. See the signed preview section for details.
+The standalone app.main service described below does not serve chat.
 
 ## Phase 1J.2F Gemini evaluation
 
@@ -124,7 +160,7 @@ hybrid answers require a verified workspace registry before integration.
 ### Reproduce the offline integration tests
 
 ```bash
-INVENTRIX_TEST_GEMINI=1 node --test tests/browser/chat.test.mjs
+node --test tests/browser/chat.test.mjs
 node --test tests/security/*.test.mjs
 INVENTRIX_MONGOD="$(cygpath -m "$TEMP")/inventrix-mongo-8.0.16/mongod.exe" node --test --test-concurrency=1 tests/ai/inventory.test.mjs tests/ai/chat-next.test.mjs
 cd ai-backend
@@ -133,10 +169,7 @@ cd ai-backend
 
 The browser test uses simulated Gemini responses and a local fixture index.
 The database test starts a disposable replica and a separate inventory
-worker. The production flag remains disabled. MiniLM and Qwen remain
-available for historical development tests. The Gemini application does
-not load their weights or require the development-only ONNX and tokenizer
-packages. Preserve development dependencies for the full evaluation suite.
+worker. The production flag remains disabled.
 
 ## Phase 1J.2D guardrail checks
 
@@ -255,8 +288,8 @@ and collection are fixed to the values in [.env.example](.env.example).
 
 Use the locked Python environment. The [provider](app/providers/gemini.py)
 uses the official Google Gen AI SDK and accepts one structured routing
-decision. The signed demo and browser remain unchanged. Local MiniLM
-artifacts are still required for the three synthetic graph checks.
+decision. The graph smoke check uses Gemini Embedding 2 with an in-memory
+Qdrant index over the synthetic fixture documents.
 
 From the repository root in Windows Git Bash, run the offline checks first.
 
@@ -284,8 +317,8 @@ The CLI calls Gemini directly and runs the graph in process. FastAPI and
 Next.js do not need to be running. The optional `--check` requests model
 metadata first and stops on failure.
 An OK result confirms metadata access only. Generation is checked separately.
-The [smoke runner](evaluation/gemini_smoke.py) sends only its three fixed
-questions and routing instructions. It checks a stock answer, a Hinglish
+The [smoke runner](evaluation/gemini_smoke.py) sends fixed synthetic questions and routing
+instructions to the planner and sample chunks and queries to the embedding API. It checks a stock answer, a Hinglish
 delivery question and a partial hybrid comparison. Only case numbers,
 outcomes, sanitized failure codes and aggregate usage are printed. If a
 planner call fails, share only the diagnostic JSON line. Never send the
@@ -323,161 +356,7 @@ cd ai-backend
 .venv/Scripts/python.exe -m pytest tests/test_optimization.py -q -W error
 ```
 
-To rerun inference with both local models installed, use a new output directory.
-
-```bash
-out=$(mktemp -d .tools/optimization-XXXXXXXX)
-for split in dev hold fresh; do
-  .venv/Scripts/python.exe -m evaluation.trial "$split" "$out/$split.jsonl" || break
-done
-.venv/Scripts/python.exe -c 'from evaluation.score import score; from pathlib import Path; import sys; print(score(Path(sys.argv[1])))' "$out/fresh.jsonl"
-```
-
-The original 69 holdout questions are now regression cases. For the new 50-question baseline use an isolated copy with the current evaluation directory and the agent code from revision 199f3f5. The fresh trial always uses the full A/B/C sample for low-stock reads. The historical trials retain their original split-specific snapshots. Compare outcomes with [round two](evaluation/round2.json). Startup and graph timings vary.
-
-## Phase 1J evaluation
-
-Use the locked Windows environment with both local models installed. The
-following Git Bash commands run from the repository root. Scoring the
-committed synthetic traces requires no inference or live credentials.
-
-```bash
-cd ai-backend
-.venv/Scripts/python.exe -m evaluation.score
-.venv/Scripts/python.exe -m pytest tests/test_phase_j.py -q -W error
-```
-
-For a fresh run, use new output paths. Each command starts its own local
-model and refuses to overwrite an existing report.
-
-```bash
-out=$(mktemp -d .tools/phase-j-XXXXXXXX)
-.venv/Scripts/python.exe -m evaluation.trial dev "$out/dev.jsonl"
-.venv/Scripts/python.exe -m evaluation.trial hold "$out/hold.jsonl"
-.venv/Scripts/python.exe -c 'from evaluation.score import score; from pathlib import Path; import sys; print(score(Path(sys.argv[1])))' "$out/hold.jsonl"
-```
-
-To reproduce the original development baseline in an isolated copy, use
-the workflow from 84b8790 with the current evaluation files and the same
-locked models. See [measurements and limitations](../docs/EVALUATION.md).
-
-## Assistant panel verification
-
-Use Windows x64 Git Bash at the repository root with the locked Node and Python
-dependencies, Chrome or Edge, and the local artifacts described below.
-These checks require no environment files, MongoDB account or live sign-in.
-
-```bash
-cd ai-backend
-.venv/Scripts/python.exe -m scripts.fetch_minilm
-.venv/Scripts/python.exe -m scripts.fetch_qwen
-.venv/Scripts/python.exe -m pytest -q -W error
-cd ..
-node --test tests/security/*.test.mjs
-node --test tests/browser/chat.test.mjs
-node --test tests/browser/offline.test.mjs
-```
-
-The chat test bundles the React conversation panel with the installed Webpack
-and Babel tooling. It opens headless Chromium in a temporary profile, injects
-synthetic membership and session lookups, and signs requests with a temporary
-RSA pair. Uvicorn starts the real demo with local Qwen and Qdrant. The test
-also simulates revoked access, service failure and unsafe Markdown.
-
-### Optional interactive development
-
-Use only an isolated development organization with a working NextAuth session,
-local authentication database and dedicated matching service keys as described
-below. Membership resolution and the gateway rate counter use the configured
-application database. Inventory answers always come from three fixed samples.
-The automated browser check above is independent of this setup.
-
-With the public key in the Python process environment, run in Git Bash from
-the repository root.
-
-```bash
-cd ai-backend
-.venv/Scripts/python.exe -m uvicorn evaluation.chat_service:create_demo --factory --host 127.0.0.1 --port 8000 --no-access-log
-```
-
-In a second terminal at the repository root, supply the server-only private
-key and the local NEXTAUTH_URL through the existing development configuration.
-
-```bash
-NEXT_PUBLIC_INVENTRIX_AI_DEMO=1 INVENTRIX_AI_URL=http://127.0.0.1:8000 npm run dev
-```
-
-Open **Ask Inventrix** in the signed-in header. Check SKU A for five units.
-As an administrator, ask the suggested low-stock delivery question and open
-Northstar v2 page 4. New chat clears history. Stop both processes with Ctrl+C.
-Restart without the flag to hide the panel. Production always rejects the demo.
-
-## Guardrail comparison
-
-Run in Windows Git Bash after the locked sync from the repository root.
-
-```bash
-cd ai-backend
-.venv/Scripts/python.exe -m scripts.fetch_minilm
-.venv/Scripts/python.exe -m evaluation.guardrails
-.venv/Scripts/python.exe -m pytest tests/test_guardrails.py -q -W error
-cd ..
-```
-
-The runner prints redacted JSON. The replay test checks all 21 outcomes
-against the [saved run](evaluation/guardrails_1h.json) when MiniLM is installed.
-For independent baseline reconstruction, use an isolated copy of revision
-524c60d with the same locked environment, MiniLM files and the current
-`evaluation/guardrails.py` copied into its evaluation directory. Compare
-with the [original run](evaluation/guardrails_1g.json). The runner fixes
-planner decisions. Use the demonstration below to exercise real routing.
-
-## Local agent demonstration
-
-Use Windows x64 Git Bash after the locked sync. From the repository root,
-verify the ignored artifacts or download them once. Qwen and the Windows
-llama.cpp archive total about 667 MB in addition to MiniLM.
-
-```bash
-cd ai-backend
-.venv/Scripts/python.exe -m scripts.fetch_minilm
-.venv/Scripts/python.exe -m scripts.fetch_qwen
-.venv/Scripts/python.exe -m pytest -q -W error
-cd ..
-INVENTRIX_MONGOD="$(cygpath -w "$TEMP/inventrix-mongo-8.0.16/mongod.exe")" \
-  INVENTRIX_TEST_AGENT=1 node --test tests/ai/inventory.test.mjs
-```
-
-Use the path to an existing local mongod executable if yours differs.
-The harness starts its own disposable replica, signs two inventory calls,
-builds Qdrant in memory and launches a temporary CPU model server on
-loopback. The eight [cases](evaluation/agent_demo.py) must pass, including
-a partial hybrid answer and an unsupported shipping charge. The default
-Node test without the agent flag still exercises the original nine grants.
-See [evaluation](../docs/EVALUATION.md) for trace interpretation.
-
-## Semantic retrieval
-
-After the locked sync below, run from the repository root in Windows Git Bash.
-The fetch command verifies existing files or downloads about 91 MB from
-Hugging Face into ignored `.tools/minilm`. No API key is required.
-
-```bash
-cd ai-backend
-.venv/Scripts/python.exe -m scripts.fetch_minilm
-.venv/Scripts/python.exe -m pytest tests/test_retrieval.py -q -W error
-.venv/Scripts/python.exe -m evaluation.benchmark
-```
-
-Tests use a deterministic encoder and real Qdrant local mode. The benchmark
-loads the pinned ONNX model on CPU, builds the collection, calibrates on
-development cases and prints JSON. All inference runs offline. Compare
-rankings with the [first run](evaluation/baseline.json). Timing varies.
-
-Use [DenseIndex](app/retrieval/search.py) with fixture scopes only. Empty
-results mean no eligible hits cleared the cutoff. Permission denials and
-retrieval failures raise distinct exceptions. Always close the local client.
-See the [evaluation](../docs/EVALUATION.md) for limitations.
+The saved CPU traces remain available for offline scoring. New inference runs use the Gemini commands above.
 
 ## PDF ingestion verification
 
@@ -634,8 +513,9 @@ This grant cannot authorize a business read.
 
 ## Configuration and privacy
 
-The service reads process variables only. The placeholder file documents
-defaults. No dotenv file is loaded and no keys are needed.
+Python reads process variables only. The standalone probe service needs
+no keys. For Gemini chat, use the launcher and credentials above. Node
+loads the backend environment file only when explicitly requested.
 
 | Variable | Default | Allowed values |
 | --- | --- | --- |

@@ -416,8 +416,7 @@ export default function Layout({ children }) {
               </div>
 
               <div className="flex items-center space-x-2 lg:space-x-4">
-                {process.env.NODE_ENV !== 'production' && (process.env.NEXT_PUBLIC_INVENTRIX_AI_DEMO === '1' ||
-                  ['gemini', 'inventory'].includes(process.env.NEXT_PUBLIC_INVENTRIX_AI_MODE)) &&
+                {process.env.NODE_ENV !== 'production' && ['gemini', 'inventory'].includes(process.env.NEXT_PUBLIC_INVENTRIX_AI_MODE) &&
                   <Assistant />}
                 {/* Mobile Search Button */}
                 <button className="p-2 rounded-lg text-gray-400 hover:text-gray-600 hover:bg-gray-100 md:hidden">

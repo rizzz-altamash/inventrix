@@ -1,5 +1,11 @@
 # Evaluation protocol
 
+## Local model retirement verification
+
+After removing the local inference adapters, downloads, model directories and legacy chat mode, all 339 Python tests passed with warnings treated as errors in 159.98 seconds. The first run exposed a missing encoder argument in the smoke failure test. The corrected test uses a deterministic fixture. The suite now checks rejection of the retired mode in place of the deleted model file checksum test. The original 21 guardrail cases run through the Gemini controls. Saved CPU measurements describe historical revisions only.
+
+All 86 Node security tests, the NextAuth inventory integration, eight signed replica fixture cases, the headless assistant regression, ESLint, lockfile and installed dependency checks passed. The browser and replica used simulated Gemini replies. No live provider or real business database was exercised during cleanup.
+
 ## Phase 1J.2F Gemini evaluation
 
 The owner deferred 247 remaining primary cases, 119 repeats and eight live signed replica cases due to runtime. These 374 executions are unscored. No overall pass rate or release verdict is available.

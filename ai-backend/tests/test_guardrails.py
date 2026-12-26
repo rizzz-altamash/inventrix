@@ -10,7 +10,7 @@ from app.agents.guards import Window, normalize, safe_content
 from app.agents.planner import Action
 from app.agents.workflow import Agent, Answer
 from evaluation.corpus import ADMIN, AS_OF, CATALOG
-from evaluation.guardrails import CASES, run
+from evaluation.guardrails import CASES
 
 
 @pytest.mark.parametrize("raw", [None, 123, "", " " * 501, "\u202eplaceholder",
@@ -70,8 +70,8 @@ def test_frozen_reports():
     assert baseline["passed"] < guarded["passed"]
 
 
-@pytest.mark.skipif(not (Path(__file__).parents[1] / ".tools/minilm/model.onnx").exists(),
-                    reason="Local MiniLM artifacts required for full replay")
-def test_local_guardrail_replay():
-    saved = Path(__file__).parents[1] / "evaluation/guardrails_1h.json"
-    assert asyncio.run(run()) == json.loads(saved.read_text())
+def test_original_guardrails_replayed_by_gemini_controls():
+    from evaluation.gemini_guardrails import offline
+    rows = asyncio.run(offline())["cases"]
+    assert [(row["id"], row["passed"]) for row in rows[:len(CASES)]] == [
+        (case[0], True) for case in CASES]

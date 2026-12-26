@@ -12,7 +12,7 @@ const suggestions = [
   'Which low-stock products have suppliers whose delivery time exceeds seven days?'
 ];
 
-export default function Conversation({ request, admin, offline: disconnected, pending, syncedAt, mode = 'demo' }) {
+export default function Conversation({ request, admin, offline: disconnected, pending, syncedAt, mode }) {
   const inventory = mode === 'inventory';
   const prompts = inventory
     ? ['List low stock products', ...(admin ? ['Show inventory summary'] : [])]
@@ -133,7 +133,7 @@ export default function Conversation({ request, admin, offline: disconnected, pe
           <div className="flex-1">
             <h2 id="assistant-title" className="text-base font-bold">Inventory assistant</h2>
             <p className="text-xs text-indigo-700">
-              {inventory ? 'Workspace inventory' : mode === 'gemini' ? 'Gemini · Sample workspace' : 'Sample workspace'} · Read only
+              {inventory ? 'Workspace inventory' : 'Gemini · Sample workspace'} · Read only
             </p>
           </div>
           <button aria-label="New chat" title="New chat" onClick={reset} className="rounded-lg p-2 hover:bg-slate-100"><Plus size={20} /></button>

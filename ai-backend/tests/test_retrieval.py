@@ -1,13 +1,10 @@
 from datetime import date
-from pathlib import Path
-from tempfile import TemporaryDirectory
 
 import numpy as np
 import pytest
 from pydantic import ValidationError
 
 from app.retrieval.search import COLLECTION, DenseIndex, Query, RetrievalError
-from app.retrieval.embeddings import verify_files
 from evaluation.benchmark import calibrate, metrics
 from evaluation.corpus import ADMIN, AS_OF, FILES, label, load_registry
 
@@ -142,13 +139,6 @@ def test_scoring_and_threshold_calibration():
     result = metrics(rows, cutoff)
     assert result["recall_at_5"] == result["mrr_at_5"] == 0.5
     assert result["precision_at_5"] == 0.2 and result["correct_abstentions"] == 1
-
-
-def test_wrong_local_model_rejected_before_loading():
-    with TemporaryDirectory() as tmp:
-        (Path(tmp) / "model.onnx").write_bytes(b"wrong")
-        with pytest.raises(ValueError, match="checksum"):
-            verify_files(Path(tmp))
 
 
 def test_stale_evidence_during_search_is_withheld(index, monkeypatch):

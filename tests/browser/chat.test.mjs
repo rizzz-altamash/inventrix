@@ -18,7 +18,7 @@ import Organization from '../../models/Organization.js';
 
 const require = createRequire(import.meta.url);
 
-const mode = process.env.INVENTRIX_TEST_GEMINI === '1' ? 'gemini' : 'demo';
+const mode = 'gemini';
 test('assistant panel through signed ' + mode + ' gateway and local FastAPI', { timeout: 180000 }, async t => {
   const browser = process.env.INVENTRIX_BROWSER || [
     'C:/Program Files/Google/Chrome/Application/chrome.exe',

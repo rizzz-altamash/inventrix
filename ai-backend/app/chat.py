@@ -107,7 +107,6 @@ def create_chat(settings: Settings | None = None):
     if settings.environment == "production" or not settings.public_key or mode not in ("gemini", "inventory"):
         raise RuntimeError("A development chat mode and verification key are required")
     app = create_app(settings)
-    app.state.gemini_chat = mode == "gemini"
 
     @asynccontextmanager
     async def runtime(service):

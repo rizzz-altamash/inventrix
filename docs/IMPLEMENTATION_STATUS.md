@@ -1,14 +1,19 @@
 # Implementation status
 
-**2026-12-26 - Phase 1J.2F closed with partial live evidence at the owner's request. Phase 1K release preparation proposed. Production activation deferred.**
+**2026-12-26 - Gemini-only inference for local development. Phase 1J.2F closed with partial live evidence. Production activation deferred.**
 
-The owner describes Vercel as a test deployment with approximately one or two test users and two or three products. Counts and Atlas tier were not checked remotely. Keep development free of paid services. A local vector index is rebuilt on demand. The opt-in chat demo uses synthetic data. Supplier migration and production activation remain pending.
+## 2026-12-26 - Local model retirement
+
+- Removed the original local planner, encoder, fetch scripts, local model files, development inference dependencies and demo assertion path. Preserved historical evidence, fixture cases and the old trial checkpoint. The current runtime fingerprint differs from the old trial. Do not append new results to that checkpoint.
+- The [launcher instructions](../ai-backend/README.md) cover hidden prompts and the optional Node environment file. Real environment files were left untouched. Gemini uses synthetic data. Workspace mode uses fixed inventory requests. Combining live products and supplier documents remains pending.
+
+The owner describes Vercel as a test deployment with approximately one or two test users and two or three products. Counts and Atlas tier were not checked remotely. Keep development free of paid services. Gemini chat reads the verified synthetic Qdrant Cloud index. The separate inventory preview uses deterministic MongoDB reads. Supplier migration and production activation remain pending.
 
 ## 2026-12-26 - Phase 1J.2F handover
 
 - Added the [Gemini trial](../ai-backend/evaluation/gemini_trial.py), [signed replica evaluation](../ai-backend/evaluation/gemini_replica.py), 50 new labels, hosted scoring, local resumable budgets and regression tests. The shared trial and scorer retain historical CPU behavior. No dependency, real environment file or production configuration changes.
 - All 339 Python tests passed with warnings treated as errors in 225.14 seconds. An initial change to the historical guardrail runner broke its pinned checksum. Restoring the original runner fixed the replay without changing saved evidence. The fixture run exercised 250 primary and 119 repeat cases. All eight signed replica fixture cases, two database integrations, the Chrome assistant regression and 86 Node security tests passed. The locked non-development environment imported the two new live runners without local inference packages.
-- The owner completed g001 through g003 with three exact passes and chose to skip the remaining live runs due to elapsed time. The checkpoint is preserved for an optional [resumption](../ai-backend/README.md) at g004 with the same evaluation fingerprint. Overall accuracy, stability, live signed replica behavior, provider billing and production performance remain unverified. Carry these limitations into Phase 1K. Release preparation and deployment require separate approval.
+- The owner completed g001 through g003 with three exact passes and chose to skip the remaining live runs due to elapsed time. The preserved checkpoint belongs to the pre-cleanup revision. Its fingerprint prevents resuming on changed code. Overall accuracy, stability, live signed replica behavior, provider billing and production performance remain unverified. Carry these limitations into Phase 1K. Release preparation and deployment require separate approval.
 
 ## 2026-12-26 - Phase 1J.2E.1 handover
 
@@ -79,14 +84,14 @@ The owner describes Vercel as a test deployment with approximately one or two te
 
 ## 2026-12-25 - Phase 1G handover
 
-- Owner authorized orchestration from revision 2b58183. Added [agent modules](../ai-backend/app/agents), [model setup](../ai-backend/scripts/fetch_qwen.py), [local runner](../ai-backend/evaluation/local_model.py), [integration cases](../ai-backend/evaluation/agent_demo.py) and [tests](../ai-backend/tests/test_agent.py). Updated inventory grant binding, Node replica harness, Python manifest and lock, service README and project documentation.
+- Owner authorized orchestration from revision 2b58183. Added [agent modules](../ai-backend/app/agents), the since-retired CPU model setup and runner, [integration cases](../ai-backend/evaluation/agent_demo.py) and [tests](../ai-backend/tests/test_agent.py). Updated inventory grant binding, Node replica harness, Python manifest and lock, service README and project documentation.
 - LangGraph 1.3.6 uses local Qwen for constrained action selection. Python verifies citations, compares standard calendar days and returns direct evidence. HTTPX 0.29.0 and LangSmith 0.18.3 are explicit dependencies. Remote tracing is disabled. See [decisions](DECISIONS.md) and [limits](ARCHITECTURE.md).
 - Passed 173 Python tests with warnings treated as errors, the original nine-grant replica test, two eight-case local agent runs, targeted ESLint and offline lock, sync and package checks. A test originally assumed both linked suppliers covered F. The registry correctly rejected the A-only agreement. Separate tests now verify partial coverage and rejection. See [redacted traces](EVALUATION.md) and [Git Bash verification](../ai-backend/README.md).
 - Current limits include explicit SKU syntax for individual products, a single low-stock help topic, three inventory actions, four agreement topics and a fixed strict seven-day comparison. The graph uses synthetic scope, a controlled PDF format and extractive answers. No open-ended generation, hosted inference, real sign-in, cloud changes, live data, browser testing or deployment. Guardrail impact and held-out accuracy remain unmeasured.
 
 ## 2026-12-25 - Phase 1F handover
 
-- Owner requested Phase 1F. Starting revision 7e9cd8f. Added [retrieval](../ai-backend/app/retrieval), [model setup](../ai-backend/scripts/fetch_minilm.py), [tests](../ai-backend/tests/test_retrieval.py) and [evaluation](../ai-backend/evaluation). Updated the registry, dependency files and docs. Locked Qdrant Client 1.21.0, ONNX Runtime 1.32.0, NumPy 2.5.5 and Tokenizers 1.0.1. The pinned public MiniLM artifacts stay in ignored local storage.
+- Owner requested Phase 1F. Starting revision 7e9cd8f. Added [retrieval](../ai-backend/app/retrieval), the since-retired local encoder setup, [tests](../ai-backend/tests/test_retrieval.py) and [evaluation](../ai-backend/evaluation). Updated the registry, dependency files and docs. Locked Qdrant Client 1.21.0, ONNX Runtime 1.32.0, NumPy 2.5.5 and Tokenizers 1.0.1. The local model artifacts have since been removed.
 - Git Bash passed 138/138 Python tests including 24 retrieval tests using deterministic vectors and real local Qdrant. Offline lock, sync and package checks passed. Actual MiniLM inference verified batch padding invariance and rejection above 256 tokens. A second run reproduced all 22 raw rankings, scores, cutoff and metrics. See the [report](../ai-backend/evaluation/baseline.json), [failures](EVALUATION.md) and [manual commands](../ai-backend/README.md).
 - The development-selected cutoff of 0.45 retained 5/6 held-out relevant pages and produced 4/4 correct empty results. Retain the missed Hinglish question and the unsupported development shipping-cost hit for review. No Qdrant server benchmark, generation, remote inference, production data, Node/browser run, live sign-in, billing or deployment.
 

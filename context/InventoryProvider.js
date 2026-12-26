@@ -59,8 +59,7 @@ export default function InventoryProvider({ children }) {
   const key = [user.id, user.selectionId, user.organizationId, user.role, user.permissions].join(':');
   const content = status === 'authenticated' ? <Workspace key={key}>{children}</Workspace> : <AccessScreen />;
   if (process.env.NODE_ENV !== 'production' && user.organizationAccount &&
-      (process.env.NEXT_PUBLIC_INVENTRIX_AI_DEMO === '1' ||
-       ['gemini', 'inventory'].includes(process.env.NEXT_PUBLIC_INVENTRIX_AI_MODE))) {
+      ['gemini', 'inventory'].includes(process.env.NEXT_PUBLIC_INVENTRIX_AI_MODE)) {
     return <ChatHistory user={user}>{content}</ChatHistory>;
   }
   return content;

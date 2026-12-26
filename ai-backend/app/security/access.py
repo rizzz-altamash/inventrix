@@ -31,15 +31,11 @@ class AccessClaims(ServiceClaims):
     action: Literal["POST /v1/access"]
 
 
-class DemoClaims(ServiceClaims):
-    scope: Literal["demo:chat"]
+class GeminiClaims(ServiceClaims):
+    scope: Literal["gemini:chat"]
     role: Literal["admin", "staff"]
     action: Literal["POST /v1/chat"]
     digest: Annotated[str, StringConstraints(pattern=r"^[a-f0-9]{64}$")]
-
-
-class GeminiClaims(DemoClaims):
-    scope: Literal["gemini:chat"]
 
 
 class ToolClaims(ServiceClaims):
@@ -64,9 +60,6 @@ class AccessVerifier:
 
     def verify_tool(self, token: str) -> ToolClaims:
         return self._verify(token, ToolClaims, "inventrix-tool+jwt", 5)
-
-    def verify_demo(self, token: str) -> DemoClaims:
-        return self._verify(token, DemoClaims, "inventrix-demo+jwt", 30)
 
     def verify_gemini(self, token: str) -> GeminiClaims:
         return self._verify(token, GeminiClaims, "inventrix-gemini+jwt", 30)

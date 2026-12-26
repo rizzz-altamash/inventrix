@@ -63,7 +63,7 @@ async function scenario() {
   mode = 'normal';
   suggestion('Which low-stock').click();
   await until(() => document.querySelectorAll('[aria-expanded=false]').length === 3, 'hybrid sources');
-  const uncertainty = window.chatMode === 'gemini' ? 'uncertain whether' : 'Uncertain: C';
+  const uncertainty = 'uncertain whether';
   if (!text().includes(uncertainty) || !text().includes('Within 7 days') ||
       !text().includes('Over 7 days')) throw Error('hybrid comparison');
   mode = 'delayed';

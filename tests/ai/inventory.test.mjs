@@ -17,8 +17,9 @@ import User from '../../models/User.js';
 const id = () => new mongoose.Types.ObjectId();
 
 const mode = process.env.INVENTRIX_TEST_AGENT;
+if (mode === '1') throw Error('Choose gemini-fixture or gemini-live explicitly.');
 const gemini = ['gemini-live', 'gemini-fixture'].includes(mode);
-const agent = mode === '1' || gemini;
+const agent = gemini;
 test(agent ? 'agent joins signed reads and PDF evidence (' + mode + ')' :
   'signed operations use the owned disposable replica only', { timeout: gemini ? 600000 : agent ? 180000 : 60000 }, async t => {
   const stop = await startReplica();
@@ -84,7 +85,7 @@ test(agent ? 'agent joins signed reads and PDF evidence (' + mode + ')' :
     }
   }
   const entry = gemini ? ['evaluation.gemini_replica', mode] :
-    [agent ? 'evaluation.agent_demo' : 'tests.inventory_replica'];
+    ['tests.inventory_replica'];
   const child = spawn(cwd + python, ['-m', ...entry], {
     cwd, windowsHide: true, stdio: ['pipe', 'pipe', 'inherit'],
     env

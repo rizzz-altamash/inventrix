@@ -12,6 +12,7 @@ from app.providers.gemini import FUNCTION, planner
 from app.providers.usage import Budget
 from evaluation.corpus import ADMIN, AS_OF, CATALOG
 from evaluation.gemini_smoke import check_access, diagnose_request, run
+from evaluation.gemini_guardrails import FixtureEncoder
 
 
 def settings(**kwargs):
@@ -101,7 +102,7 @@ async def test_smoke_through_graph(network):
     replies, requests = network
     replies.extend(payload(action) for action in ("stock", "delivery", "hybrid"))
     async with planner(settings()) as model:
-        assert await run(model)
+        assert await run(model, FixtureEncoder())
     assert len(requests) == 3
     assert all("Northstar" not in r.content.decode() for r in requests)
 
@@ -145,7 +146,7 @@ async def test_smoke_reports_only_safe_reason(network, capsys):
     replies, _ = network
     replies.append(400)
     async with planner(settings()) as model:
-        assert not await run(model)
+        assert not await run(model, FixtureEncoder())
     output = capsys.readouterr().out
     assert '"diagnostic": "http_400"' in output
     assert "sensitive" not in output and "dummy-key" not in output

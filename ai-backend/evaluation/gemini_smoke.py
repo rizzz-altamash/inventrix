@@ -23,10 +23,9 @@ CASES = (
 )
 
 
-async def run(model):
-    from app.retrieval.embeddings import MiniLM
+async def run(model, encoder):
     registry = load_registry()
-    index = DenseIndex(registry, MiniLM())
+    index = DenseIndex(registry, encoder)
     try:
         index.rebuild(ADMIN)
         async def diagnose(question):
@@ -36,7 +35,7 @@ async def run(model):
                 print(json.dumps({"stage": "gemini_planner", "diagnostic": str(failure)}))
                 raise
 
-        agent = Agent(lambda: ADMIN, diagnose, read_sample, CATALOG, registry, index, AS_OF)
+        agent = Agent(lambda: ADMIN, diagnose, read_sample, CATALOG, registry, index, AS_OF, retrieval_threshold=0.70)
         passed = True
         for i, (question, route, status) in enumerate(CASES):
             result = await agent.ask(question)
@@ -124,11 +123,13 @@ async def main():
                 return False
             if args.diagnose:
                 return await diagnose_request(model)
-            return await run(model)
+            from app.retrieval.gemini import gemini_encoder
+            with gemini_encoder(model.settings.api_key.get_secret_value()) as encoder:
+                return await run(model, encoder)
     except ValidationError:
         raise SystemExit("Missing or invalid Gemini server configuration.") from None
     except Exception:
-        raise SystemExit("Gemini smoke check unavailable. Check configuration and local artifacts.") from None
+        raise SystemExit("Gemini smoke check unavailable. Check configuration and provider connectivity.") from None
 
 
 if __name__ == "__main__":
