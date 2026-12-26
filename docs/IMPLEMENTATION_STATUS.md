@@ -1,8 +1,14 @@
 # Implementation status
 
-**2026-12-26 - Phase 1J.2B complete. Live synthetic ingestion and calibration verified. Application activation deferred.**
+**2026-12-26 - Phase 1J.2C complete. All three live synthetic answer checks passed. Application activation deferred.**
 
 The owner describes Vercel as a test deployment with approximately one or two test users and two or three products. Counts and Atlas tier were not checked remotely. Keep development free of paid services. A local vector index is rebuilt on demand. The opt-in chat demo uses synthetic data. Supplier migration and production activation remain pending.
+
+## 2026-12-26 - Phase 1J.2C handover
+
+- The owner repeated the Phase 1J.2B evaluation with a reported read-only key. Results matched including the known h06 miss. The owner authorized the next phase. Added [constrained composition](../ai-backend/app/providers/generation.py), [evidence validation](../ai-backend/app/agents/grounded.py), shared planner admission and separate usage totals, a configurable retrieval cutoff and an opt-in [synthetic check](../ai-backend/evaluation/gemini_answers.py). No new dependencies, real inventory, dotenv, UI or deployment changes.
+- All 308 offline tests passed in 114.37 seconds with warnings treated as errors, including [29 generation tests](../ai-backend/tests/test_gemini_answers.py). Git Bash syntax and rejection of a dummy invalid endpoint were verified.
+- The first live run passed two cases. After local language selection and footer placement, the owner's [live rerun](../ai-backend/evaluation/gemini_answers_live.json) passed all three, including the expected partial hybrid answer. [Evaluation](EVALUATION.md) records the 1,506 reported planner and composition tokens and missing embedding counts. The [answers command](../ai-backend/README.md) uses synthetic inventory and controlled sentences. Phase 1J.2D guardrail integration requires separate approval.
 
 ## 2026-12-26 - Phase 1J.2B handover
 

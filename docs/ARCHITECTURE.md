@@ -168,6 +168,12 @@ For a supplied SKU and business date the registry derives eligible IDs before qu
 
 Only fixture administrators can use this internal workflow. No live membership integration, public search endpoint, language-based SKU resolution, generation or HNSW server benchmark is included.
 
+## Phase 1J.2C constrained composition
+
+The opt-in [smoke command](../ai-backend/evaluation/gemini_answers.py) uses the live planner, the fixture inventory reader and the read-only cloud index. The [answer adapter](../ai-backend/app/agents/grounded.py) keeps the canonical graph result separate from the display text. Refusals, clarification, help, missing inventory and insufficient evidence skip generation. For supported answers, Python derives bilingual sentences from validated stock rows, summary counts and complete approved clauses. Hybrid comparisons remain deterministic. Partial answers require an explicit warning.
+
+The [composer](../ai-backend/app/providers/generation.py) receives a normalized synthetic question and approved sentences in one language. Language selection uses a limited heuristic for English and Hinglish. It receives no raw document, product name, document ID, credentials or executable tools. Its JSON output must contain each required sentence exactly once with the expected multiplicity in one language. Python restores the closing caveats in order and attaches citation position, version and page, then rechecks scope and eligible clauses after generation. On invalid generation, timeout, revoked access or exhausted budget, the adapter returns a generic refusal without evidence. Planning and generation share admission limits and retain separate usage totals. The graph and composition each have a 30-second deadline.
+
 ## Phase 1J.2B synthetic cloud retrieval
 
 The opt-in [retrieval runner](../ai-backend/evaluation/gemini_retrieval.py) uses the fixture registry. Ingestion sends authorized synthetic text to Gemini in batches of up to 16 separate inputs. It validates all vectors before creating a dedicated collection. Qdrant receives normalized vectors, point IDs and minimal payloads. The reader verifies the vector configuration, exact count and all IDs and payloads against a fresh registry snapshot before embedding eligible questions. The shared search path retains the scope filters and validates each citation again after ranking. Query vectors are held only for the benchmark replay. The live application remains unchanged.

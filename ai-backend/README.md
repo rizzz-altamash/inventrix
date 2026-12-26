@@ -4,6 +4,33 @@ Phase 1I adds an opt-in assistant panel and a separate local demo application.
 The default HTTP service still exposes only probes, development documentation
 and the signed access check. Keep both applications on loopback with one worker.
 
+## Phase 1J.2C grounded answer check
+
+Run the following command in Git Bash from `ai-backend` after the synthetic
+collection passes the read-only evaluation. Check project quota first.
+
+```bash
+bash evaluation/gemini_retrieval.sh answers
+```
+
+Enter the Qdrant HTTPS endpoint, a collection-scoped read-only database key
+and the Gemini key at the hidden key prompts. The helper ignores dotenv files.
+It does not create or update collections. No web server is required.
+
+This opt-in check uses real Gemini planning, embeddings and constrained answer
+composition with Qdrant Cloud and synthetic inventory. A normal successful
+run uses three planner calls and three answer calls plus retrieval embeddings.
+Transient failures can add retries. The default five-request planner and
+generation budget causes a 61-second pause before the third case. The pause
+does not indicate a hung process. Embedding usage is reported separately.
+
+Inspect the printed synthetic replies and diagnostics. Expected results are
+stock of five units for A in English, a Hinglish standard delivery reply with
+version 2 page 4 and a partial English hybrid reply keeping A over seven days,
+B within seven days and C uncertain. Missing evidence can prevent generation.
+Share only the synthetic output. Never paste keys or headers. The browser
+and default API do not use this path.
+
 ## Phase 1J.2B synthetic embedding and cloud checks
 
 Use Git Bash in `ai-backend` with the locked virtual environment. Review

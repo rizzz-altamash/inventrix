@@ -1,0 +1,56 @@
+{
+  "cases": [
+    {
+      "case": 0,
+      "route": "STRUCTURED",
+      "status": "ok",
+      "language": "en",
+      "diagnostic": null,
+      "text": "SKU A has 5 units in stock.",
+      "passed": true
+    },
+    {
+      "case": 1,
+      "route": "SEMANTIC",
+      "status": "ok",
+      "language": "hinglish",
+      "diagnostic": null,
+      "text": "SKU A ki standard delivery written order confirmation ke 10 calendar din baad hoti hai. Custom orders ki date alag se confirm karni hogi. [1, v2, p4]",
+      "passed": true
+    },
+    {
+      "case": 2,
+      "route": "HYBRID",
+      "status": "partial",
+      "language": "en",
+      "diagnostic": null,
+      "text": "SKU A (5 units), standard delivery in 10 calendar days, over seven days. [1, v2, p4]\nSKU C (4 units), standard delivery in 5-10 calendar days, uncertain whether this exceeds seven days. [3, v1, p6]\nSKU B (8 units), standard delivery in 7 calendar days, within seven days. [2, v1, p2]\nTimes start at written order confirmation. Custom dates require separate confirmation.\nCoverage is incomplete.",
+      "passed": true
+    }
+  ],
+  "budget_wait_seconds": 61,
+  "planner": {
+    "attempts": 3,
+    "retries": 0,
+    "input_tokens": 898,
+    "output_tokens": 54,
+    "thinking_tokens": 0,
+    "total_tokens": 952,
+    "metered_responses": 3
+  },
+  "generation": {
+    "attempts": 3,
+    "retries": 0,
+    "input_tokens": 407,
+    "output_tokens": 147,
+    "thinking_tokens": 0,
+    "total_tokens": 554,
+    "metered_responses": 3
+  },
+  "embeddings": {
+    "embedding_requests": 5,
+    "inputs": 5,
+    "metered_responses": 0,
+    "reported_tokens": null
+  }
+}

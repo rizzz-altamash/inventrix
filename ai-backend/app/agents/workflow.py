@@ -116,6 +116,7 @@ class Agent:
     index: DenseIndex
     as_of: date
     window: Window = field(default_factory=Window, repr=False, compare=False)
+    retrieval_threshold: float = 0.45
 
     async def ask(self, question: str) -> Answer:
         trace = []
@@ -221,7 +222,8 @@ class Agent:
                     check()
                     searches += 1
                     trace.append("refine" if retry else "search")
-                    hits = await asyncio.to_thread(self.index.search, scope, query, threshold=0.45)
+                    hits = await asyncio.to_thread(self.index.search, scope, query,
+                                                   threshold=self.retrieval_threshold)
                     check()
                     allowed = self.registry.eligible(scope, sku=sku, as_of=self.as_of)
                     clauses = []

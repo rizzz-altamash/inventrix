@@ -1,5 +1,15 @@
 # Evaluation protocol
 
+## Phase 1J.2C grounded answer protocol
+
+The [offline tests](../ai-backend/tests/test_gemini_answers.py) simulate the Gemini SDK transport, including reordered claims, tampering, partial replies, timeout, revoked scope and quota errors. A controlled in-memory Qdrant test exercises the 0.70 threshold with a return clause below and above the cutoff. Its vectors are synthetic. It does not remeasure live h06.
+
+The [live check](../ai-backend/evaluation/gemini_answers.py) requires the three routes and statuses from Phase 1J.2A, verified evidence, expected language and validated answer sentences. Report planner, composition and embedding usage separately. The cloud path uses different embeddings and a different cutoff from the original planner smoke test. The first owner run passed stock and delivery but failed the English hybrid language check. The expected partial response was in Hinglish and placed the coverage warning before SKU B. Planning reported 952 tokens and composition 753, with three attempts each and no retries. Five embedding calls reported no token counts.
+
+After moving language selection and footer placement into Python, all three cases passed on the [owner's live rerun](../ai-backend/evaluation/gemini_answers_live.json). A local replay with fixture evidence verified the reported sentences and citation references. Stock was five units, the Hinglish delivery answer included the custom-order exception and the English hybrid answer kept SKU C uncertain. The coverage warning appeared last. The partial hybrid status was expected.
+
+Planning reported 898 input and 54 output tokens. Composition reported 407 input and 147 output tokens. Each stage made three attempts with no retries and zero reported thinking tokens. The combined 1,506 tokens exclude five unmetered embedding requests. The 61-second local budget pause preceded case 2. These fixed examples do not establish general accuracy or production latency. Full model evaluation remains scheduled for Phase 1J.2F.
+
 ## Phase 1J.2B retrieval protocol
 
 The [runner](../ai-backend/evaluation/gemini_retrieval.py) uses the same 17 synthetic chunks and [22 frozen queries](../ai-backend/evaluation/cases.json) as Phase 1F. Select a cosine cutoff using the existing grid and objective on 12 development cases before embedding the 10 held-out cases. Report raw and filtered precision, recall, reciprocal rank and correct abstentions by split. Replay all 22 queries against the selected threshold with the same query vectors and verify the ordered page labels. Usage covers the current command only. Query batching and reuse make this unsuitable for single-request latency estimates.
@@ -15,7 +25,7 @@ Offline tests use simulated SDK responses, local cosine search and mocked payloa
 
 Precision@5 divides relevant hits by five even when fewer pages survive. Exact filtered page sets matched 12/12 development and 9/10 held-out cases. For h06 the correct return-request page ranked first at 0.68584734 and was excluded. Lowering the threshold enough to admit it would also admit an irrelevant page for d10 at 0.6866734. Preserve the development selection and evaluate new cases before any tuning. Application thresholds remain unchanged.
 
-Ingestion used two requests for 17 inputs. Evaluation used two requests for 22 inputs. Neither reported token counts. Cost and end-to-end chatbot accuracy remain unmeasured.
+Ingestion used two requests for 17 inputs. Evaluation used two requests for 22 inputs. Neither reported token counts. The owner repeated evaluation with a reported read-only key at 02:36 UTC on 2026-12-26. The cutoff, both splits and 22 replay checks matched. No write permission test was performed. Cost and end-to-end chatbot accuracy remain unmeasured.
 
 ## Phase 1J.2A Gemini adapter checks
 

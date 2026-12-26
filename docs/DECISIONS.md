@@ -68,6 +68,11 @@ Use uv 0.14.0 with standard CPython 3.14.11 x64 and a project-local environment.
 - D26. Preserve the first 150-case results. Reuse those questions for development and regression only. Compare the previous and revised agents against the same 50 newly authored labels and all three sample products. Record regressions and replay stability. Once examined, these questions also become regression material.
 - D27. Recover explicit intents before existing access checks and narrow hybrid retrieval to the standard delivery clause first. Preserve the strict calendar-day comparison, model, retrieval threshold, authorization and retry limits. A new exception or unfamiliar phrasing can still require clarification.
 
+## Phase 1J.2C grounded generation decisions
+
+- D32. Preserve the original verified graph answer. Provide [Gemini structured output](https://ai.google.dev/gemini-api/docs/structured-output) with verified facts in the selected language. Python uses Hindi inventory markers with an English default. Gemini orders the facts. Python places timing exceptions and the coverage warning last. Accept only an exact multiset of complete sentences in one language. Bind references locally and withhold unsupported output. This deliberately limits paraphrasing and applies only to the reviewed synthetic clauses.
+- D33. Use the frozen 0.70 cutoff for the opt-in Gemini cloud smoke path. Leave earlier local runs at 0.45. Share the planner's request budget and retry policy while counting generation separately. Use a 768-token answer cap to fit multiple cited claims and coverage warnings.
+
 ## Phase 1J.2B synthetic retrieval decisions
 
 - D30. Use [Gemini Embedding 2](https://ai.google.dev/gemini-api/docs/embeddings) with separate document and search query prefixes, 768 dimensions, unit vectors and cosine similarity. Use the existing locked SDKs. Re-embed synthetic chunks in a separate collection. Preserve the historical local baseline.

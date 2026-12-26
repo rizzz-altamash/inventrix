@@ -110,17 +110,20 @@ class GeminiPlanner:
         self.usage = Usage()
 
     async def __call__(self, question: str) -> Action:
-        question = normalize(question)
+        return parse(await self.request(normalize(question), self.config, self.usage))
+
+    async def request(self, contents, config, usage):
+        """Share one admission budget across planning and answer generation."""
         for attempt in range(3):
             self.budget.admit()
-            self.usage.attempts += 1
-            self.usage.retries += int(attempt > 0)
+            usage.attempts += 1
+            usage.retries += int(attempt > 0)
             try:
                 async with asyncio.timeout(self.settings.timeout_seconds):
                     response = await self.models.generate_content(
-                        model=self.settings.model, contents=question, config=self.config)
-                self.usage.record(response.usage_metadata)
-                return parse(response)
+                        model=self.settings.model, contents=contents, config=config)
+                usage.record(response.usage_metadata)
+                return response
             except errors.APIError as error:
                 if error.code == 429:
                     self.budget.pause()

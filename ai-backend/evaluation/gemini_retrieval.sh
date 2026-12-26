@@ -6,7 +6,7 @@
   unset GEMINI_API_KEY QDRANT_INGEST_API_KEY QDRANT_READ_API_KEY QDRANT_URL
   case "${1:-}" in
     local) ;;
-    ingest|evaluate)
+    ingest|evaluate|answers)
       read -r -p 'Qdrant cluster HTTPS endpoint> ' QDRANT_URL
       export QDRANT_URL
       if [[ "$1" == ingest ]]; then
@@ -18,10 +18,14 @@
       fi
       printf '\n'
       ;;
-    *) echo 'Choose local, ingest or evaluate.' >&2; exit 2 ;;
+    *) echo 'Choose local, ingest, evaluate or answers.' >&2; exit 2 ;;
   esac
   read -rs -p 'Gemini API key (hidden)> ' GEMINI_API_KEY
   printf '\n'
   export GEMINI_API_KEY
-  .venv/Scripts/python.exe -m evaluation.gemini_retrieval "$1"
+  if [[ "$1" == answers ]]; then
+    .venv/Scripts/python.exe -m evaluation.gemini_answers
+  else
+    .venv/Scripts/python.exe -m evaluation.gemini_retrieval "$1"
+  fi
 )
