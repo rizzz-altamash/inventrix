@@ -4,6 +4,73 @@ Phase 1I adds an opt-in assistant panel and a separate local demo application.
 The default HTTP service still exposes only probes, development documentation
 and the signed access check. Keep both applications on loopback with one worker.
 
+## Phase 1J.2E signed application preview
+
+Use Git Bash from the repository root with Node dependencies, the locked
+Python environment and an isolated development organization. The existing
+NextAuth configuration must support a signed-in organization user with
+inventory access. Use the local origin configured in NEXTAUTH_URL on port
+3000. Stop an existing Next.js dev server first. The launcher starts both
+services on loopback, generates a temporary signing key pair and sends the
+verification key to Python. Each new launch generates a new pair. Use Ctrl+C
+to stop the preview. No AI dotenv file or persistent signing key is needed.
+
+### Gemini with the sample workspace
+
+```bash
+bash scripts/ai-chat-dev.sh gemini
+```
+
+Enter the Qdrant HTTPS endpoint, collection-scoped read-only key and Gemini
+key. The keys are hidden. The launcher waits for the verified collection
+before starting Next.js. Questions are sent to Gemini. Use sample data only.
+The preview shares the synthetic inventory, fixture PDFs and cloud collection
+across authorized demo users. It does not read workspace products.
+
+1. Sign in as a development administrator. Open **Ask Inventrix** in the
+   header and confirm that the panel identifies the Gemini sample workspace.
+2. Ask `Stock for SKU A?` and verify five units. Ask
+   `SKU A delivery kitne din mein hogi?` and open the source for version 2,
+   page 4. Check the standard ten-day condition and custom-order exception.
+3. With the default five-call budget, wait at least 61 seconds after the
+   second reply before using the hybrid suggestion. Check SKU C uncertainty
+   and the final coverage notice. A rate limit may require a later retry.
+4. Confirm that staff cannot open supplier sources and that switching the
+   workspace or going offline resets the conversation.
+
+### Separate MongoDB inventory preview
+
+```bash
+bash scripts/ai-chat-dev.sh inventory
+```
+
+Use a dedicated read-only MongoDB URI with a database name for the same
+isolated development database as Next.js. Keep the existing application
+write credential out of this worker. The code issues only fixed reads.
+The operator must provision and verify database permissions separately.
+Try `Stock for SKU ABC` with an existing product code, `List low stock products`
+and, as an administrator, `Show inventory summary`. These exact request
+forms use server-side parsing and deterministic responses. No provider
+receives the question or stock data in this mode. Supplier documents and
+hybrid answers require a verified workspace registry before integration.
+
+### Reproduce the offline integration tests
+
+```bash
+INVENTRIX_TEST_GEMINI=1 node --test tests/browser/chat.test.mjs
+node --test tests/security/*.test.mjs
+INVENTRIX_MONGOD="$(cygpath -m "$TEMP")/inventrix-mongo-8.0.16/mongod.exe" node --test --test-concurrency=1 tests/ai/inventory.test.mjs tests/ai/chat-next.test.mjs
+cd ai-backend
+.venv/Scripts/python.exe -m pytest -q -W error
+```
+
+The browser test uses simulated Gemini responses and a local fixture index.
+The database test starts a disposable replica and a separate inventory
+worker. The production flag remains disabled. MiniLM and Qwen remain
+available for historical development tests. The Gemini application does
+not load their weights or require the development-only ONNX and tokenizer
+packages. Preserve development dependencies for the full evaluation suite.
+
 ## Phase 1J.2D guardrail checks
 
 From `ai-backend` in Git Bash, replay the fixed controls offline first.

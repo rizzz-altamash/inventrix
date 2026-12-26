@@ -16,5 +16,6 @@ export default function Assistant() {
   const disconnected = Boolean(data.offline || offline);
   return <Conversation key={[workspaceKey(user), user.membershipId, user.selectionId, disconnected].join('/')}
     request={request} admin={user.role === 'admin'} offline={disconnected}
+    mode={process.env.NEXT_PUBLIC_INVENTRIX_AI_MODE || 'demo'}
     pending={pending} syncedAt={syncedAt} />;
 }

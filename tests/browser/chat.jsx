@@ -26,9 +26,10 @@ async function scenario() {
     return fetch(url, { ...options, headers: { ...options.headers, 'X-Inventrix-Workspace': window.fixture } });
   };
   const show = offline => flushSync(() => root.render(
-    <Conversation request={request} admin offline={offline} pending={2} />));
+    <Conversation mode={window.chatMode} request={request} admin offline={offline} pending={2} />));
   show(false);
   click('Open inventory assistant');
+  if (window.chatMode === 'gemini' && !text().includes('Questions go to Gemini')) throw Error('provider notice');
   if (!text().includes('2 local changes pending')) throw Error('pending');
   suggestion('How much stock').click();
   await until(() => select('[role=status]'), 'loading');
@@ -51,7 +52,8 @@ async function scenario() {
   mode = 'normal';
   suggestion('Which low-stock').click();
   await until(() => document.querySelectorAll('[aria-expanded=false]').length === 3, 'hybrid sources');
-  if (!text().includes('Uncertain: C') || !text().includes('Within 7 days') ||
+  const uncertainty = window.chatMode === 'gemini' ? 'uncertain whether' : 'Uncertain: C';
+  if (!text().includes(uncertainty) || !text().includes('Within 7 days') ||
       !text().includes('Over 7 days')) throw Error('hybrid comparison');
   click('New chat');
   await until(() => suggestion('How much stock'), 'second reset');
@@ -64,6 +66,16 @@ async function scenario() {
   if (select('article img, article a')) throw Error('unsafe markup');
   show(true);
   await until(() => text().includes('Reconnect') && !select('article') && select('input').disabled, 'offline');
+  const stock = async () => Response.json({
+    text: 'Low-stock products', products: [{ name: 'Example', sku: 'ABC', currentStock: 3, minimumStock: 5 }],
+    sources: [], retrieved: new Date().toISOString()
+  });
+  flushSync(() => root.render(<Conversation key="inventory" mode="inventory" request={stock}
+    admin={false} offline={false} pending={0} />));
+  click('Open inventory assistant');
+  if (text().includes('Sample workspace') || suggestion('Show inventory summary')) throw Error('workspace mode');
+  suggestion('List low stock').click();
+  await until(() => text().includes('3 units') && text().includes('Retrieved at'), 'inventory card');
   if (localStorage.length || sessionStorage.length || (await caches.keys()).length) throw Error('persistence');
 }
 

@@ -11,7 +11,11 @@ const suggestions = [
   'Which low-stock products have suppliers whose delivery time exceeds seven days?'
 ];
 
-export default function Conversation({ request, admin, offline, pending, syncedAt }) {
+export default function Conversation({ request, admin, offline, pending, syncedAt, mode = 'demo' }) {
+  const inventory = mode === 'inventory';
+  const prompts = inventory
+    ? ['List low stock products', ...(admin ? ['Show inventory summary'] : [])]
+    : suggestions.slice(0, admin ? 4 : 2);
   const dialog = useRef(null);
   const log = useRef(null);
   const active = useRef(null);
@@ -118,21 +122,27 @@ export default function Conversation({ request, admin, offline, pending, syncedA
           <div className="rounded-xl bg-indigo-600 p-2 text-white"><Sparkles size={20} aria-hidden /></div>
           <div className="flex-1">
             <h2 id="assistant-title" className="text-base font-bold">Inventory assistant</h2>
-            <p className="text-xs text-indigo-700">Sample workspace · Read only</p>
+            <p className="text-xs text-indigo-700">
+              {inventory ? 'Workspace inventory' : mode === 'gemini' ? 'Gemini · Sample workspace' : 'Sample workspace'} · Read only
+            </p>
           </div>
           <button aria-label="New chat" title="New chat" onClick={reset} className="rounded-lg p-2 hover:bg-slate-100"><Plus size={20} /></button>
           <button aria-label="Close assistant" onClick={() => dialog.current.close()} className="rounded-lg p-2 hover:bg-slate-100"><X size={20} /></button>
         </header>
         <div className="space-y-1 bg-amber-50 px-5 py-3 text-xs leading-5 text-amber-950">
-          <p>Demo data only. Live stock and pending edits are excluded.</p>
+          <p>{inventory ? 'Saved inventory only. Pending changes and supplier agreements are excluded.'
+            : 'Demo data only. Live stock and pending edits are excluded.'}</p>
+          {mode === 'gemini' && <p>Questions go to Gemini. Use sample data only.</p>}
           {pending > 0 && <p>{pending} local changes pending. Last refresh {syncedAt ? new Date(syncedAt).toLocaleString() : 'unknown'}.</p>}
           {offline && <p role="alert" className="font-semibold">Offline. Reconnect to ask a question.</p>}
         </div>
         <div ref={log} className="min-h-0 flex-1 space-y-6 overflow-y-auto p-5" aria-live="polite">
           {!turns.length && !busy && <section>
-            <h3 className="mt-4 text-xl font-semibold tracking-tight">Explore the sample inventory</h3>
-            <p className="mb-5 mt-2 text-slate-600">Choose a question or enter your own. Use sample SKUs A, B or C.</p>
-            {suggestions.slice(0, admin ? 4 : 2).map(q =>
+            <h3 className="mt-4 text-xl font-semibold tracking-tight">{inventory ? 'Check your inventory' : 'Explore the sample inventory'}</h3>
+            <p className="mb-5 mt-2 text-slate-600">{inventory
+              ? 'Enter “Stock for SKU ABC” with your product code or choose a question below.'
+              : 'Choose a question or enter your own. Use sample SKUs A, B or C.'}</p>
+            {prompts.map(q =>
               <button key={q} disabled={offline} onClick={() => send(q)}
                 className="mb-2 flex w-full items-center justify-between gap-3 rounded-xl border border-slate-200 p-3 text-left leading-5 hover:border-indigo-300 hover:bg-indigo-50 disabled:opacity-50">
                 {q}<ArrowUpRight size={16} className="shrink-0 text-indigo-600" aria-hidden />
@@ -152,7 +162,7 @@ export default function Conversation({ request, admin, offline, pending, syncedA
           <div className="flex items-center rounded-2xl border border-slate-300 p-1.5 focus-within:border-indigo-500">
             <input aria-label="Ask a question" disabled={offline || !!busy} maxLength={500} autoComplete="off"
               className="min-w-0 flex-1 px-3 py-2 outline-none" value={draft} onChange={e => setDraft(e.target.value)}
-              placeholder="Ask about sample stock…" />
+              placeholder={inventory ? 'Stock for SKU…' : 'Ask about sample stock…'} />
             <button type="submit" disabled={offline || !!busy || !draft.trim()} aria-label="Send question"
               className="rounded-xl bg-indigo-600 p-2.5 text-white disabled:bg-slate-300"><ArrowUp size={18} /></button>
           </div>

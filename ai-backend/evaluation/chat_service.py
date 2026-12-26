@@ -11,13 +11,11 @@ from app.agents.evidence import TOPICS, extract
 from app.agents.workflow import Agent
 from app.core.config import Settings, load_settings
 from app.main import create_app
-from app.retrieval.embeddings import MiniLM
 from app.retrieval.search import DenseIndex
 from app.tools.contracts import (
     LowStockCall, Result, Sku, Stock, StockCall, StrictModel, Summary, SummaryCall,
 )
 from .corpus import ADMIN, AS_OF, CATALOG, load_registry
-from .local_model import planner
 
 
 class Ask(StrictModel):
@@ -53,6 +51,9 @@ async def read_sample(scope, call):
 
 @asynccontextmanager
 async def runtime(app: FastAPI):
+    from app.retrieval.embeddings import MiniLM
+    from .local_model import planner
+
     registry = load_registry()
     index = DenseIndex(registry, MiniLM())
     try:
@@ -72,7 +73,9 @@ async def chat(request: Request):
     headers = request.headers.getlist("authorization")
     if len(headers) != 1 or not headers[0].startswith("Bearer "):
         raise HTTPException(401)
-    claims = request.app.state.access_verifier.verify_demo(headers[0][7:])
+    verifier = request.app.state.access_verifier
+    hosted = getattr(request.app.state, "gemini_chat", False)
+    claims = (verifier.verify_gemini if hosted else verifier.verify_demo)(headers[0][7:])
     if request.url.query or request.headers.get("content-type") != "application/json":
         raise HTTPException(400)
     body = bytearray()
@@ -98,7 +101,13 @@ async def chat(request: Request):
             raise HTTPException(404)
         return {"quote": chunk.text}
 
-    result = await agent.ask(question)
+    if hosted:
+        from app.agents.grounded import ask_grounded
+
+        reply = await ask_grounded(agent, request.app.state.generator, question)
+        result = reply.answer
+    else:
+        result = await agent.ask(question)
     if result.status == "rate_limited":
         raise HTTPException(429)
     if result.status in ("timeout", "unavailable"):
@@ -121,6 +130,8 @@ async def chat(request: Request):
                         f"{summary.lowStockProducts} low on stock, {summary.outOfStockProducts} out of stock.")
             else:
                 text = "No low-stock products."
+    if hosted and reply.language:
+        text = reply.text
     return {
         "text": text, "status": result.status, "products": products,
         "retrieved": inventory.retrieved_at.isoformat().replace("+00:00", "Z") if inventory else None,

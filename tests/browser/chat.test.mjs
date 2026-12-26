@@ -18,7 +18,8 @@ import Organization from '../../models/Organization.js';
 
 const require = createRequire(import.meta.url);
 
-test('assistant panel through signed demo gateway and local FastAPI', { timeout: 180000 }, async t => {
+const mode = process.env.INVENTRIX_TEST_GEMINI === '1' ? 'gemini' : 'demo';
+test('assistant panel through signed ' + mode + ' gateway and local FastAPI', { timeout: 180000 }, async t => {
   const browser = process.env.INVENTRIX_BROWSER || [
     'C:/Program Files/Google/Chrome/Application/chrome.exe',
     'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', '/usr/bin/chromium'
@@ -39,7 +40,7 @@ test('assistant panel through signed demo gateway and local FastAPI', { timeout:
     'Scripts/python.exe' : 'bin/python'), ['-m', 'tests.chat_server'], {
     cwd: resolve('ai-backend'), windowsHide: true, stdio: ['pipe', 'ignore', 'pipe'],
     env: { PATH: process.env.PATH, SYSTEMROOT: process.env.SYSTEMROOT, INVENTRIX_AI_ENVIRONMENT: 'test',
-      INVENTRIX_AI_PUBLIC_KEY: publicKey.export({ type: 'spki', format: 'pem' }) }
+      INVENTRIX_AI_CHAT_MODE: mode, INVENTRIX_AI_PUBLIC_KEY: publicKey.export({ type: 'spki', format: 'pem' }) }
   });
   const closed = once(python, 'close');
   t.after(async () => {
@@ -68,13 +69,14 @@ test('assistant panel through signed demo gateway and local FastAPI', { timeout:
   }));
   const [service] = await Promise.all([endpoint, bundle]);
   let result, gate, origin;
-  const config = { enabled: true, production: false, service, session: async () => ({ user }),
+  const config = { mode, enabled: true, production: false, service, session: async () => ({ user }),
     signingKey: privateKey.export({ type: 'pkcs8', format: 'pem' }), limit: async () => true, send: fetch };
   const server = createServer(async (req, res) => {
     if (req.url === '/') {
       res.setHeader('Content-Type', 'text/html');
       res.end('<div id="app"></div><img src="/gate"><script>window.fixture=' +
-        JSON.stringify(workspaceKey(user)) + '</script><script src="/app.js"></script>');
+        JSON.stringify(workspaceKey(user)) + ';window.chatMode=' + JSON.stringify(mode) +
+        '</script><script src="/app.js"></script>');
     } else if (req.url === '/app.js') {
       res.setHeader('Content-Type', 'text/javascript');
       res.end(readFileSync(join(temp.path, 'app.js')));

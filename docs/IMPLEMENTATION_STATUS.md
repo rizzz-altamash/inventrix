@@ -1,8 +1,15 @@
 # Implementation status
 
-**2026-12-26 - Phase 1J.2D complete. All 11 live synthetic guardrail cases passed. Application activation deferred.**
+**2026-12-26 - Phase 1J.2E development integration implemented. Signed-in live preview pending. Production activation deferred.**
 
 The owner describes Vercel as a test deployment with approximately one or two test users and two or three products. Counts and Atlas tier were not checked remotely. Keep development free of paid services. A local vector index is rebuilt on demand. The opt-in chat demo uses synthetic data. Supplier migration and production activation remain pending.
+
+## 2026-12-26 - Phase 1J.2E handover
+
+- The owner approved application integration. Added a [development launcher](../scripts/ai-chat-dev.sh), two explicit [FastAPI worker modes](../ai-backend/app/chat.py), separate signed Gemini assertions, inventory-only grants, gateway routing and mode-specific assistant labels. The default service and production UI remain disabled for chat. No real environment file, live inventory, account or deployment changes.
+- The Gemini sample worker uses the verified cloud collection and synthetic inventory. Workspace mode supports three deterministic requests with signed MongoDB reads. It never links real products to sample agreements. Verified supplier mapping and a hosted data policy remain prerequisites for combining those paths.
+- Kept MiniLM and Qwen for earlier evaluations and the legacy development demo. Moved the two local inference packages to the development group without version changes. The Gemini application imported in an isolated locked environment without ONNX Runtime or Tokenizers.
+- The NextAuth integration test passed with isolated inventory, including staff restrictions and session access loss after suspension. See [test evidence](EVALUATION.md) and [Git Bash instructions](../ai-backend/README.md). A signed-in check using real provider credentials remains pending. Do not activate production. Phase 1J.2F requires separate approval.
 
 ## 2026-12-26 - Phase 1J.2D handover
 

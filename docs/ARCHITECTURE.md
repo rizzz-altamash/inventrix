@@ -133,7 +133,7 @@ The [gateway helper](../lib/aiGateway.js) checks the supplied server session, ac
 
 The [typed contracts](../ai-backend/app/tools/contracts.py) and [dispatcher](../ai-backend/app/tools/inventory.py) apply the role policy before using a server-supplied PyMongo async database. Queries use BSON organization ownership, fixed projections, limited results, a 1,200 ms server query limit and a two-second operation deadline. Movement lookup additionally checks active product ownership and binds both IDs. See [tool contracts and tests](../ai-backend/README.md).
 
-The disposable harness is the only integration caller. No HTTP inventory endpoint, live connection pool, model or browser integration is configured. A dedicated least-privilege database account, shared replay tracking and live authorization checks remain prerequisites for real-data activation.
+Phase 1J.2E adds an opt-in development inventory endpoint backed by a pooled client. A dedicated least-privilege database account, shared replay tracking and live authorization checks remain prerequisites for production activation.
 
 ## Phase 1D synthetic supplier relationships
 
@@ -167,6 +167,15 @@ The [encoder](../ai-backend/app/retrieval/embeddings.py) verifies local model fi
 For a supplied SKU and business date the registry derives eligible IDs before query embedding. A supplier restriction can narrow the scope. Requests are limited to 500 characters and five hits. The [Qdrant filter](https://qdrant.tech/documentation/search/filtering/) combines the point allowlist with organization, supplier, model and access checks. Recheck each citation and metadata against the current registry before returning text. Deleted versions become ineligible immediately. Rebuild to remove stale vectors. Missing eligible points cause explicit failure.
 
 Only fixture administrators can use this internal workflow. No live membership integration, public search endpoint, language-based SKU resolution, generation or HNSW server benchmark is included.
+
+## Phase 1J.2E application preview
+
+The [launcher](../scripts/ai-chat-dev.mjs) starts a single loopback [FastAPI worker](../ai-backend/app/chat.py) and a Next.js development server using a temporary signing pair. The nonsecret UI setting NEXT_PUBLIC_INVENTRIX_AI_MODE selects the panel and server gateway mode. INVENTRIX_AI_CHAT_MODE selects exactly one Python service. The default application has no chat routes. The gateway and preview factory reject production activation. The gateway checks current access, origin, rate and workspace before forwarding and verifies access again before returning private uncached results.
+
+- Gemini sample mode uses a separate inventrix-gemini+jwt assertion bound to the exact request body. Existing local demo and access assertions cannot authorize this mode. Signed roles select the permitted fixture scope. Admin-only source lookups recheck eligibility and clause format. The shared Gemini planner, composer and Qdrant reader use the Phase 1J.2D controls. External calls cover user questions and synthetic evidence. No organization inventory database is attached.
+- Inventory mode signs a five-second single-use inventory grant for an explicit stock, low-stock or administrator summary request. The inventory worker accepts no request body and uses the signed organization and role to execute the allowed read. It returns stock cards or deterministic summaries. It has no Gemini or fixture retrieval flow. The launcher supplies no cloud inference credentials to this worker.
+
+The separate modes prevent sample SKUs from being treated as verified workspace supplier relationships. Live supplier retrieval and cross-source joins require the pending registry migration and a data handling decision. Neither mode changes the offline workflow.
 
 ## Phase 1J.2D application guardrails
 

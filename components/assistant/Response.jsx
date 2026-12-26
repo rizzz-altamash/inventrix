@@ -28,7 +28,7 @@ export default function Response({ answer, openSource, expanded, busy }) {
       </div>
     </div>)}
     {answer.retrieved && <p className="text-xs text-slate-500">
-      Sample read at {new Date(answer.retrieved).toLocaleString()}
+      Retrieved at {new Date(answer.retrieved).toLocaleString()}
     </p>}
     {answer.sources.length > 0 && <section aria-label="Agreement sources" className="space-y-2">
       <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">Agreement sources</h3>

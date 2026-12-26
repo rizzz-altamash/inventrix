@@ -35,9 +35,12 @@ async def _find(collection, query, projection, order, limit):
 
 
 async def execute_inventory(token: str, verifier: AccessVerifier, db: AsyncDatabase, *,
-                            expected: tuple[str, str, ToolCall] | None = None) -> Result:
+                            expected: tuple[str, str, ToolCall] | None = None,
+                            chat_only: bool = False) -> Result:
     """Only entry point. The signed call is the entire input to the query builder."""
     grant = verifier.verify_tool(token)
+    if chat_only and not isinstance(grant.call, (StockCall, LowStockCall, SummaryCall)):
+        raise HTTPException(403)
     if expected is not None and (grant.org, grant.role, grant.call) != expected:
         raise HTTPException(403)
     if grant.role == "staff" and not isinstance(grant.call, (StockCall, LowStockCall)):

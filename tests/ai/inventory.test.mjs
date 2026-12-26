@@ -6,7 +6,7 @@ import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
 import mongoose from 'mongoose';
 import { startReplica } from '../database/replica.mjs';
-import { issueToolGrant } from '../../lib/aiGateway.js';
+import { handleChat, issueToolGrant } from '../../lib/aiGateway.js';
 import { workspaceKey } from '../../lib/workspace.js';
 import Product from '../../models/Product.js';
 import Movement from '../../models/InventoryMovement.js';
@@ -97,4 +97,48 @@ test(agent ? 'local agent joins signed reads and PDF evidence' :
   }
   assert.equal(await closed, 0);
   assert.equal(count, agent ? 2 : 9);
+  if (!agent) {
+    const { port, name, client } = mongoose.connection;
+    const replica = client.options.replicaSet;
+    assert.match(replica, /^inventrix_[a-f0-9]{32}$/);
+    const worker = spawn(cwd + python, ['-m', 'uvicorn', 'app.chat:create_chat', '--factory',
+      '--host', '127.0.0.1', '--port', '0', '--no-access-log'], {
+      cwd, windowsHide: true, stdio: ['ignore', 'ignore', 'pipe'],
+      env: { PATH: process.env.PATH, SYSTEMROOT: process.env.SYSTEMROOT,
+        INVENTRIX_AI_ENVIRONMENT: 'test', INVENTRIX_AI_CHAT_MODE: 'inventory',
+        INVENTRIX_AI_PUBLIC_KEY: publicKey.export({ type: 'spki', format: 'pem' }),
+        MONGODB_READONLY_URI: `mongodb://127.0.0.1:${port}/${name}?directConnection=true&replicaSet=${replica}` }
+    });
+    const closedWorker = new Promise(resolve => worker.once('close', resolve));
+    try {
+      const service = await new Promise((done, fail) => {
+        const lines = createInterface({ input: worker.stderr });
+        lines.on('line', line => {
+          const endpoint = line.match(/http:\/\/127\.0\.0\.1:\d+/)?.[0];
+          if (endpoint) done(endpoint);
+        });
+        worker.once('error', fail);
+        lines.once('close', () => fail(new Error('Inventory chat worker stopped')));
+      });
+      async function ask(question) {
+        const response = await handleChat(new Request(origin + '/api/ai/chat', {
+          method: 'POST', headers: { origin, 'Content-Type': 'application/json',
+            'X-Inventrix-Workspace': workspaceKey(user) }, body: JSON.stringify({ question })
+        }), { ...config, enabled: true, mode: 'inventory', production: false, service, send: fetch });
+        assert.equal(response.status, 200);
+        assert.equal(response.headers.get('cache-control'), 'private, no-store');
+        return response.json();
+      }
+      const stock = await ask('Stock for SKU A');
+      assert.equal(stock.products[0].currentStock, 8);
+      assert.equal(stock.products.length, 1);
+      assert.doesNotMatch(JSON.stringify(stock), /private|costPrice|Foreign/);
+      assert.equal((await ask('Stock for SKU F')).status, 'not_found');
+      assert.deepEqual((await ask('List low stock products')).products.map(p => p.sku), ['A', 'B']);
+      assert.match((await ask('Show inventory summary')).text, /19 units across 3 active products/);
+    } finally {
+      worker.kill();
+      await closedWorker;
+    }
+  }
 });

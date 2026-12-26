@@ -134,6 +134,43 @@ function demo() {
     } };
 }
 
+test('Gemini mode uses a separate body-bound assertion', async () => {
+  const response = await handleChat(chatRequest(), { ...demo(), mode: 'gemini' });
+  assert.equal(response.status, 200);
+  const [[url, options]] = calls;
+  assert.equal(url.pathname, '/v1/chat');
+  const [header, claims] = options.headers.Authorization.slice(7).split('.').slice(0, 2)
+    .map(value => JSON.parse(Buffer.from(value, 'base64url')));
+  assert.equal(header.typ, 'inventrix-gemini+jwt');
+  assert.equal(claims.scope, 'gemini:chat');
+  assert.equal(claims.digest.length, 64);
+  assert.equal(claims.role, 'staff');
+  assert.equal((await handleChat(chatRequest(), { ...demo(), mode: 'gemini', production: true })).status, 503);
+});
+
+test('inventory mode permits only explicit authorized reads and forwards no prompt', async () => {
+  const settings = { ...demo(), mode: 'inventory' };
+  for (const question of ['Show inventory summary', 'Delete SKU A', 'Stock for SKU A and B', 'Delivery for SKU A?']) {
+    const response = await handleChat(chatRequest({ question }), settings);
+    if (question.includes('summary')) assert.equal(response.status, 403);
+    else assert.equal((await response.json()).status, 'clarify');
+  }
+  assert.equal((await handleChat(chatRequest({ sku: 'A', chunk: 'a'.repeat(64) }), settings)).status, 403);
+  assert.equal(calls.length, 0);
+  await handleChat(chatRequest({ question: 'Stock for SKU abc-42?' }), settings);
+  await handleChat(chatRequest({ question: 'List low stock products' }), settings);
+  for (const [i, [url, options]] of calls.entries()) {
+    assert.equal(url.pathname, '/v1/chat/inventory');
+    assert.equal(options.body, undefined);
+    const claims = JSON.parse(Buffer.from(options.headers.Authorization.split('.')[1], 'base64url'));
+    assert.equal(claims.scope, 'inventory:read');
+    assert.equal(claims.exp - claims.iat, 5);
+    assert.deepEqual(claims.call, i ? { tool: 'get_low_stock_products', limit: 20 }
+      : { tool: 'get_product_stock', sku: 'ABC-42' });
+  }
+  assert.equal(calls.length, 2);
+});
+
 test('chat signs the exact request and never forwards browser credentials', async () => {
   const response = await handleChat(chatRequest(undefined, { Cookie: 'private' }), demo());
   assert.deepEqual(await response.json(), sample);

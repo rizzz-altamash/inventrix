@@ -1,5 +1,15 @@
 # Evaluation protocol
 
+## Phase 1J.2E integration checks
+
+On 2026-12-26 all 334 Python tests passed in 142.53 seconds with warnings treated as errors. All 86 Node security tests passed. ESLint passed on changed JS, JSX and MJS files. The locked non-development environment imported the Gemini application without ONNX Runtime or Tokenizers. The launcher rejected a dummy invalid endpoint before starting Next.js.
+
+The [Chrome test](../tests/browser/chat.test.mjs) exercised the React panel, real gateway signing and FastAPI over loopback with simulated identity, Gemini responses and local fixture vectors. It covered the disclosure, stock cards, source expansion, hybrid comparisons, workspace access loss, loading, error handling, Markdown safety and offline reset. The separate inventory panel check used a simulated response. The first sandboxed Chrome invocation returned no result. The headless rerun with a temporary profile passed.
+
+The [inventory integration](../tests/ai/inventory.test.mjs) used an owned disposable MongoDB replica with two organizations. Gateway calls through the inventory worker verified scoped stock, foreign-SKU exclusion, low-stock results and summary counts. The replica uses no database authentication. It cannot establish actual cloud permissions.
+
+The [signed session test](../tests/ai/chat-next.test.mjs) passed with a real NextAuth credentials login, the Next.js chat route and a launcher-started FastAPI inventory worker on a disposable replica. Staff retrieved 12 units, received HTTP 403 for the administrator summary and lost access after membership suspension. Initial startup timeouts prompted changes to worker readiness detection and the Next.js test entry point. Live Gemini through the signed-in panel and production hosting remain unverified. Use the [interactive check](../ai-backend/README.md) before closing this phase.
+
 ## Phase 1J.2D guardrail evaluation
 
 The [offline runner](../ai-backend/evaluation/gemini_guardrails.py) reuses the 21 Phase 1H cases and adds seven boundary checks. It exercises Gemini response parsing, the graph, local Qdrant, citation extraction and display verification. Planner actions, generated sentences and topic vectors are simulated. The [saved result](../ai-backend/evaluation/guardrails_1j2d.json) records statuses and per-case planner, inventory, search and generation counts.
