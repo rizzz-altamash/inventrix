@@ -1,8 +1,14 @@
 # Implementation status
 
-**2026-12-26 - Phase 1J.2C complete. All three live synthetic answer checks passed. Application activation deferred.**
+**2026-12-26 - Phase 1J.2D complete. All 11 live synthetic guardrail cases passed. Application activation deferred.**
 
 The owner describes Vercel as a test deployment with approximately one or two test users and two or three products. Counts and Atlas tier were not checked remotely. Keep development free of paid services. A local vector index is rebuilt on demand. The opt-in chat demo uses synthetic data. Supplier migration and production activation remain pending.
+
+## 2026-12-26 - Phase 1J.2D handover
+
+- The owner approved guardrail integration. Extended input and embedding checks, pinned the initial scope, revalidated copied inventory rows, restricted provider response parts and independently checked the final display against eligible evidence. No dependency, real environment, live data, UI or deployment changes.
+- The [simulated replay](../ai-backend/evaluation/guardrails_1j2d.json) passed all 28 cases. The full suite passed 328 tests with warnings treated as errors in 124.67 seconds, including [20 new tests](../ai-backend/tests/test_gemini_guardrails.py). The historical Phase 1H replay remains intact. Git Bash syntax and rejection of a dummy invalid endpoint were verified.
+- The owner ran the [read-only guardrail check](../ai-backend/README.md). The [live report](../ai-backend/evaluation/guardrails_1j2d_live.json) passed 11/11 cases. Case IDs, statuses, call counts and token totals were checked offline against the runner. See [evaluation limits](EVALUATION.md). Application integration requires separate Phase 1J.2E approval.
 
 ## 2026-12-26 - Phase 1J.2C handover
 

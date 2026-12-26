@@ -163,7 +163,10 @@ class Agent:
             trace.append(call.tool)
             result = await self.read(scope, call)
             check()
-            if result.tool != call.tool:
+            if (type(result) is not Result or result.tool != call.tool
+                    or result.window_start is not None or result.window_end is not None
+                    or result.status not in ("ok", "partial", "not_found")
+                    or (result.status == "not_found" and result.rows)):
                 raise ValueError
             if isinstance(call, (StockCall, SummaryCall)):
                 expected_type = Stock if isinstance(call, StockCall) else Summary
@@ -179,6 +182,9 @@ class Agent:
                 ) or len({row.sku for row in result.rows}) != len(result.rows)
             ):
                 raise ValueError
+            # A copied Pydantic instance can contain unvalidated replacement fields.
+            for row in result.rows:
+                type(row).model_validate(vars(row))
             verify_inventory(result)
             return {"inventory": result}
 

@@ -168,6 +168,12 @@ For a supplied SKU and business date the registry derives eligible IDs before qu
 
 Only fixture administrators can use this internal workflow. No live membership integration, public search endpoint, language-based SKU resolution, generation or HNSW server benchmark is included.
 
+## Phase 1J.2D application guardrails
+
+The [grounded adapter](../ai-backend/app/agents/grounded.py) pins the initial scope for each turn and preserves the existing rolling request window. The graph checks that scope around provider and tool calls. Input filtering covers selected credential formats, control characters, markup, write requests and instruction overrides. The hosted encoder validates each batch before sending it. Synthetic PDF extraction still requires complete reviewed clauses.
+
+Both Gemini stages accept one completed response part of the expected kind. Mixed tool and text or binary content is rejected. Python constructs tool calls, validates the returned tool and row types and rechecks field constraints even on copied Pydantic rows. Authorized citations are checked against the current registry after composition. A separate display check reconstructs the approved language, complete claims and exact citation suffixes from verified evidence. It preserves multiplicity and checks the closing exceptions and coverage warning in order. Failures withhold the evidence. These controls apply to the fixture workflow. They do not establish production identity, distributed rate limits or complete detection of sensitive content.
+
 ## Phase 1J.2C constrained composition
 
 The opt-in [smoke command](../ai-backend/evaluation/gemini_answers.py) uses the live planner, the fixture inventory reader and the read-only cloud index. The [answer adapter](../ai-backend/app/agents/grounded.py) keeps the canonical graph result separate from the display text. Refusals, clarification, help, missing inventory and insufficient evidence skip generation. For supported answers, Python derives bilingual sentences from validated stock rows, summary counts and complete approved clauses. Hybrid comparisons remain deterministic. Partial answers require an explicit warning.

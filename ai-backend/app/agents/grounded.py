@@ -2,10 +2,12 @@
 
 import asyncio
 import re
-from dataclasses import dataclass
+from collections import Counter
+from dataclasses import dataclass, replace
+from uuid import uuid4
 
 from ..providers.contracts import ProviderFailure, RateLimited
-from ..providers.generation import GeminiGenerator, Line
+from ..providers.generation import GeminiGenerator, Line, answer_language
 from ..tools.contracts import Summary
 from .evidence import DELIVERY, TOPICS, extract
 from .guards import normalize, verify_inventory
@@ -110,19 +112,44 @@ def _facts(agent, scope, answer):
     return tuple(lines)
 
 
+def _verify_display(question, lines, language, text):
+    """Independently bind each rendered claim to its own source and closing caveats."""
+    if language != answer_language(question) or not isinstance(text, str) or len(text) > 12000:
+        raise PermissionError
+    body, footer = [], []
+    for line in lines:
+        sentence = line.english if language == "en" else line.hinglish
+        (footer if line.footer else body).append(sentence + line.source)
+    rendered = text.split("\n")
+    if Counter(rendered[:len(body)]) != Counter(body) or rendered[len(body):] != footer:
+        raise PermissionError
+
+
 async def ask_grounded(agent: Agent, generator: GeminiGenerator, question: str) -> Reply:
-    scope = agent.scope()
-    answer = await agent.ask(question)
+    try:
+        scope = agent.scope()
+    except Exception:
+        denied = Answer("REFUSAL", "denied", "Unable to answer safely.", (), uuid4().hex)
+        return Reply(denied, denied.text, diagnostic="scope_unavailable")
+
+    def pinned_scope():
+        if agent.scope() != scope:
+            raise PermissionError
+        return scope
+
+    answer = await replace(agent, scope=pinned_scope).ask(question)
     if answer.route not in ("STRUCTURED", "SEMANTIC", "HYBRID") or answer.status not in ("ok", "partial"):
         return Reply(answer, answer.text)
     try:
         lines = _facts(agent, scope, answer)
         if not lines:
             return Reply(answer, answer.text)
+        question = normalize(question)
         async with asyncio.timeout(30):
-            language, text = await generator.compose(normalize(question), lines)
-        if _facts(agent, scope, answer) != lines or len(text) > 12000:
+            language, text = await generator.compose(question, lines)
+        if _facts(agent, scope, answer) != lines:
             raise PermissionError
+        _verify_display(question, lines, language, text)
         return Reply(answer, text, language)
     except RateLimited:
         status, diagnostic = "rate_limited", "rate_limited"
@@ -131,7 +158,14 @@ async def ask_grounded(agent: Agent, generator: GeminiGenerator, question: str) 
     except PermissionError:
         status, diagnostic = "denied", "evidence_changed"
     except ProviderFailure as exc:
-        status, diagnostic = "unavailable", str(exc)
+        status = "unavailable"
+        code = str(exc)
+        diagnostic = code if code in {
+            "invalid_evidence", "invalid_generation", "unsupported_generation",
+            "transport_error", "sdk_validation", "sdk_error", "unavailable",
+        } else "generation_error"
+        if re.fullmatch(r"http_[45][0-9]{2}(?:_[a-zA-Z0-9_]+)?", code):
+            diagnostic = code[:8]
     except Exception:
         status, diagnostic = "unavailable", "generation_error"
     denied = Answer("REFUSAL", status, "Unable to answer safely.", answer.trace, answer.request_id)

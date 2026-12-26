@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from google.genai import types
 
 from .contracts import ProviderFailure
-from .gemini import GeminiPlanner
+from .gemini import GeminiPlanner, single_part
 from .usage import Usage
 
 
@@ -61,15 +61,9 @@ class GeminiGenerator:
             automatic_continuation=False,
         )
         response = await self.planner.request(prompt, config, self.usage)
-        candidates = response.candidates or []
-        if len(candidates) != 1 or candidates[0].finish_reason != types.FinishReason.STOP:
-            raise ProviderFailure("invalid_generation")
-        content = candidates[0].content
-        parts = content.parts if content else None
-        if not parts or len(parts) != 1 or parts[0].thought or parts[0].function_call:
-            raise ProviderFailure("invalid_generation")
+        part = single_part(response, "text", "invalid_generation")
         try:
-            sentences = json.loads(parts[0].text)
+            sentences = json.loads(part.text)
         except (TypeError, ValueError, RecursionError):
             raise ProviderFailure("invalid_generation") from None
         if not isinstance(sentences, list) or not all(isinstance(s, str) for s in sentences):

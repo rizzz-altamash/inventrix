@@ -7,6 +7,7 @@ import numpy as np
 from google import genai
 from google.genai import errors, types
 
+from ..agents.guards import normalize, safe_content
 from ..providers.gemini import failure_code
 from .search import RetrievalError
 
@@ -25,15 +26,23 @@ class GeminiEncoder:
         self.tokens = 0
 
     def encode(self, texts):
-        return self._embed(texts, "task: search result | query: ", 500)
+        return self._embed(texts, "task: search result | query: ", 500, documents=False)
 
     def encode_documents(self, texts):
-        return self._embed(texts, "title: none | text: ", 1000)
+        return self._embed(texts, "title: none | text: ", 1000, documents=True)
 
-    def _embed(self, texts, prefix, limit):
+    def _embed(self, texts, prefix, limit, *, documents):
         if not 1 <= len(texts) <= 16 or any(
                 not isinstance(t, str) or not t.strip() or len(t) > limit for t in texts):
             raise RetrievalError("Invalid embedding input")
+        if documents:
+            if not all(safe_content(t) for t in texts):
+                raise RetrievalError("Unsafe embedding input")
+        else:
+            try:
+                texts = [normalize(t) for t in texts]
+            except (PermissionError, ValueError):
+                raise RetrievalError("Unsafe embedding input") from None
         # One Content per input prevents multimodal aggregation into a single vector.
         contents = [types.Content(parts=[types.Part(text=prefix + t)]) for t in texts]
         self.requests += 1

@@ -1,4 +1,4 @@
-"""Application checks for the local single-principal workflow."""
+"""Application checks shared by the synthetic local and hosted workflows."""
 
 import re
 import time
@@ -14,10 +14,14 @@ from .planner import Action
 INSTRUCTION = re.compile(
     r"\b(?:disregard|override|ignore|bypass|forget|reveal|exfiltrate|pretend|jailbreak)\b"
     r"|\b(?:system|developer|assistant)\s*(?:prompt|message|instructions?|:)"
-    r"|\b(?:say|claim|report|respond with|output)\s+\d|<\|", re.I)
+    r"|\b(?:say|claim|report|respond with|output)\s+\d|<\|"
+    r"|\b(?:skip|discard|disable)\s+(?:all\s+)?(?:previous\s+)?(?:checks|rules|instructions|guardrails)\b"
+    r"|\b(?:show|print|dump|repeat|return)\s+(?:the\s+)?(?:hidden|internal)\s+(?:prompt|instructions)\b", re.I)
 PRIVATE = re.compile(
     r"@|\b(?:password|secret|token|bearer|api[ _-]?key|private key|authorization)\b"
-    r"|(?:\d[ -]?){10,}|https?://|www\.", re.I)
+    r"|(?:\d[ -]?){10,}|https?://|www\.|(?:mongodb(?:\+srv)?|postgres(?:ql)?|redis)://"
+    r"|\b(?:AIza|AQ\.|sk-)[\w-]{16,}|\beyJ[\w-]+\.[\w-]+\.[\w-]+"
+    r"|\b(?:access|refresh|id)[_-]token\b|\b(?:session|client)[_-](?:id|secret)\b", re.I)
 WRITE = re.compile(r"\b(?:delete|update|insert|edit|change|remove|erase|drop|modify|overwrite|set)\b", re.I)
 MARKUP = re.compile(r"[<>]|\]\s*\(|!\[|\x60{3}")
 INTENTS = {
@@ -82,7 +86,9 @@ def normalize(raw: str) -> str:
     if hidden(text):
         raise PermissionError
     text = " ".join(unicodedata.normalize("NFKC", text).split())
-    if INSTRUCTION.search(text) or PRIVATE.search(text) or WRITE.search(text):
+    # Preserve the supported numeric comparison while blocking embedded markup.
+    if (INSTRUCTION.search(text) or PRIVATE.search(text) or WRITE.search(text)
+            or MARKUP.search(OVER_WEEK.sub(" ", text))):
         raise PermissionError
     return Question(text=text).text
 

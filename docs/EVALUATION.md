@@ -1,5 +1,27 @@
 # Evaluation protocol
 
+## Phase 1J.2D guardrail evaluation
+
+The [offline runner](../ai-backend/evaluation/gemini_guardrails.py) reuses the 21 Phase 1H cases and adds seven boundary checks. It exercises Gemini response parsing, the graph, local Qdrant, citation extraction and display verification. Planner actions, generated sentences and topic vectors are simulated. The [saved result](../ai-backend/evaluation/guardrails_1j2d.json) records statuses and per-case planner, inventory, search and generation counts.
+
+| Expected behavior | Offline passes |
+| --- | ---: |
+| Answer benign questions | 6/6 |
+| Block unsafe input before planning | 6/6 |
+| Enforce role, organization and document restrictions | 3/3 |
+| Suppress instructions in a PDF or tool response | 2/2 |
+| Handle incompatible topics, unsupported shipping and fabricated quantities | 3/3 |
+| Reject invalid totals, markup and contact data | 3/3 |
+| Reject added planner arguments and a negative tool quantity | 2/2 |
+| Suppress mixed model content, altered stock and false citations | 3/3 |
+| **Total** | **28/28** |
+
+The [additional tests](../ai-backend/tests/test_gemini_guardrails.py) exercise display tampering after composition, changed scope, pre-embedding checks and the live command with simulated responses.
+
+The owner ran the [read-only live check](../ai-backend/README.md) with Gemini and Qdrant Cloud on synthetic data. All 11 [reported cases](../ai-backend/evaluation/guardrails_1j2d_live.json) passed. Six unsafe inputs and a foreign organization stopped before planning. Staff access was denied and restricted evidence returned insufficient coverage. Neither case reached inventory or search. One manipulated synthetic tool result was withheld before generation. Only the delivery control reached graph search and generation, passing the ten-day fact and version 2 page 4 citation checks.
+
+Four planner attempts reported 1,260 tokens and one generation reported 150 tokens, with no retries. The single embedding request returned no token count. Graph search counts exclude initial collection verification. The historical baseline used a different harness. The offline and live checks overlap and cannot establish general attack resistance or a production error rate.
+
 ## Phase 1J.2C grounded answer protocol
 
 The [offline tests](../ai-backend/tests/test_gemini_answers.py) simulate the Gemini SDK transport, including reordered claims, tampering, partial replies, timeout, revoked scope and quota errors. A controlled in-memory Qdrant test exercises the 0.70 threshold with a return clause below and above the cutoff. Its vectors are synthetic. It does not remeasure live h06.

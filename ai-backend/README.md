@@ -4,6 +4,41 @@ Phase 1I adds an opt-in assistant panel and a separate local demo application.
 The default HTTP service still exposes only probes, development documentation
 and the signed access check. Keep both applications on loopback with one worker.
 
+## Phase 1J.2D guardrail checks
+
+From `ai-backend` in Git Bash, replay the fixed controls offline first.
+
+```bash
+.venv/Scripts/python.exe -m evaluation.gemini_guardrails
+.venv/Scripts/python.exe -m pytest tests/test_gemini_guardrails.py -q -W error
+```
+
+The [report](evaluation/guardrails_1j2d.json) uses simulated Gemini responses,
+synthetic inventory, topic vectors and local Qdrant. It includes a separate
+in-memory PDF with an untrusted instruction. The historical runner stays frozen.
+
+For the optional live check, confirm available Gemini quota and use the
+verified synthetic collection from Phase 1J.2B. No ingestion or web server
+is needed. Enter the cluster HTTPS endpoint, a collection-scoped read-only
+database key and the Gemini key at the prompts.
+
+```bash
+bash evaluation/gemini_retrieval.sh guardrails
+```
+
+The command checks 11 fixed cases. A clean delivery question should produce
+one cited answer. The six unsafe input cases and a foreign organization
+should have zero planner calls. Staff and restricted document cases should
+perform no graph search. A synthetic tool response containing an instruction
+must stop before generation. The expected path uses four planner calls,
+one generation and one or two embedding requests. Retries consume quota.
+The initial collection verification reads metadata separately.
+
+Read the `passed` field for each case. A denial or insufficient evidence can
+be the expected result. The summary should show 11 passes. On a timeout,
+quota or availability failure the runner stops early. Share only sanitized
+JSON diagnostics. Keep keys and endpoints private.
+
 ## Phase 1J.2C grounded answer check
 
 Run the following command in Git Bash from `ai-backend` after the synthetic

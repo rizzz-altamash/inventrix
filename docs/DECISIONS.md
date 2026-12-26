@@ -68,6 +68,11 @@ Use uv 0.14.0 with standard CPython 3.14.11 x64 and a project-local environment.
 - D26. Preserve the first 150-case results. Reuse those questions for development and regression only. Compare the previous and revised agents against the same 50 newly authored labels and all three sample products. Record regressions and replay stability. Once examined, these questions also become regression material.
 - D27. Recover explicit intents before existing access checks and narrow hybrid retrieval to the standard delivery clause first. Preserve the strict calendar-day comparison, model, retrieval threshold, authorization and retry limits. A new exception or unfamiliar phrasing can still require clarification.
 
+## Phase 1J.2D guardrail decisions
+
+- D34. Keep authorization, data checks and final display verification in application code. Validate the composed text against locally bound facts before release, including the source attached to each sentence. Do not add a second model to judge the first.
+- D35. Preserve the Phase 1H runner and measurements. Reuse its cases in a separate deterministic simulation and keep the opt-in live check limited to fixed synthetic examples with read-only cloud access. Do not upload the manipulated PDF to the cloud.
+
 ## Phase 1J.2C grounded generation decisions
 
 - D32. Preserve the original verified graph answer. Provide [Gemini structured output](https://ai.google.dev/gemini-api/docs/structured-output) with verified facts in the selected language. Python uses Hindi inventory markers with an English default. Gemini orders the facts. Python places timing exceptions and the coverage warning last. Accept only an exact multiset of complete sentences in one language. Bind references locally and withhold unsupported output. This deliberately limits paraphrasing and applies only to the reviewed synthetic clauses.

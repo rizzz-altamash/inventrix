@@ -82,15 +82,23 @@ def configuration(settings):
     )
 
 
-def parse(response) -> Action:
+def single_part(response, field, diagnostic):
+    """Allow exactly one finished payload and optional SDK signature metadata."""
     candidates = response.candidates or []
     if len(candidates) != 1 or candidates[0].finish_reason != types.FinishReason.STOP:
-        raise ProviderFailure("invalid_response")
+        raise ProviderFailure(diagnostic)
     content = candidates[0].content
     parts = content.parts if content else None
-    if not parts or len(parts) != 1:
-        raise ProviderFailure("invalid_response")
+    if not parts or len(parts) != 1 or content.role not in (None, "model"):
+        raise ProviderFailure(diagnostic)
     part = parts[0]
+    if part.thought or set(part.model_dump(exclude_none=True)) - {field, "thought", "thought_signature"}:
+        raise ProviderFailure(diagnostic)
+    return part
+
+
+def parse(response) -> Action:
+    part = single_part(response, "function_call", "invalid_response")
     call = part.function_call
     if (not call or call.name != FUNCTION or part.text or part.thought or
             call.will_continue or call.partial_args):

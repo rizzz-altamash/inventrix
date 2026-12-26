@@ -1,5 +1,6 @@
 """Opt-in end-to-end synthetic smoke check using read-only retrieval."""
 
+import argparse
 import asyncio
 import json
 import os
@@ -60,6 +61,13 @@ async def run(model, registry, index):
 
 
 async def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("mode", nargs="?", default="answers", choices=("answers", "guardrails"))
+    args = parser.parse_args()
+    check = run
+    if args.mode == "guardrails":
+        from .gemini_guardrails import live
+        check = live
     if os.getenv("QDRANT_INGEST_API_KEY"):
         raise SystemExit("Remove ingestion credentials before testing.")
     if os.getenv("GEMINI_EMBEDDING_MODEL", MODEL) != MODEL or os.getenv("QDRANT_COLLECTION", COLLECTION) != COLLECTION:
@@ -71,7 +79,7 @@ async def main():
             index = CloudIndex(client, registry, ADMIN, encoder)
             try:
                 async with planner() as model:
-                    passed = await run(model, registry, index)
+                    passed = await check(model, registry, index)
                 print(json.dumps({"embedding_requests": encoder.requests, "inputs": encoder.inputs,
                                   "metered_responses": encoder.metered_responses,
                                   "reported_tokens": encoder.tokens if encoder.metered_responses else None}))
