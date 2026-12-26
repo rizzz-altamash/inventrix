@@ -4,6 +4,57 @@ Phase 1I adds an opt-in assistant panel and a separate local demo application.
 The default HTTP service still exposes only probes, development documentation
 and the signed access check. Keep both applications on loopback with one worker.
 
+## Phase 1J.2B synthetic embedding and cloud checks
+
+Use Git Bash in `ai-backend` with the locked virtual environment. Review
+[Gemini pricing](https://ai.google.dev/gemini-api/docs/pricing#gemini-embedding-2)
+and the project's [active limits](https://aistudio.google.com/rate-limit)
+before live calls. These scripts use only synthetic fixtures. Keep keys out of
+chat, source files, command arguments and browser code. The helper reads them
+without echo in a subshell and does not load dotenv files.
+
+1. Sign in to [Qdrant Cloud](https://cloud.qdrant.io/). Under Clusters choose
+   Create Cluster, Free, and an available region near the intended backend.
+   Use a dedicated empty cluster such as `inventrix-dev`. The
+   [free tier](https://qdrant.tech/pricing/) is suitable for this test and
+   has no high availability. Wait until the cluster is ready.
+2. Copy the cluster HTTPS REST endpoint ending in `.cloud.qdrant.io` with
+   optional port 6333. In the cluster's [API Keys](https://qdrant.tech/documentation/cloud/authentication/)
+   section create a short-lived Database API key with manage/write access
+   for initial collection creation. Keep it in a password manager.
+3. Run the following command once. Enter the endpoint, temporary database
+   key and Gemini key when prompted. This sends 17 synthetic chunks in two
+   batches to Gemini. It creates `inventrix_synthetic_ge2_768_v1` with four
+   keyword indexes and verifies 17 IDs and payloads. It never replaces an
+   existing collection. If a write fails, inspect the error and collection
+   before any further action. No automatic deletion or repair occurs.
+
+   ```bash
+   bash evaluation/gemini_retrieval.sh ingest
+   ```
+
+4. After `verified_points` equals 17, create a separate read-only Database
+   API key restricted to this collection under Collections. Revoke the
+   temporary manage key. Run the next command with the endpoint, read-only
+   database key and Gemini key. No FastAPI server is required.
+
+   ```bash
+   bash evaluation/gemini_retrieval.sh evaluate
+   ```
+
+5. Check the collection name, point count, selected cutoff, development and
+   held-out metrics and 22 threshold replays. A completed replay verifies
+   filtering consistency. Review retrieval quality separately. Only share
+   synthetic report JSON or sanitized diagnostics. The report shows null
+   tokens when the service supplies no usage metadata.
+
+Optional while waiting for the cluster, run
+`bash evaluation/gemini_retrieval.sh local`. This uses live Gemini with
+in-memory Qdrant and consumes additional quota. It cannot verify cloud access.
+The helper selects either `QDRANT_INGEST_API_KEY` or `QDRANT_READ_API_KEY`
+for each process. Use `QDRANT_URL` for the endpoint. The embedding model
+and collection are fixed to the values in [.env.example](.env.example).
+
 ## Phase 1J.2A Gemini planner
 
 Use the locked Python environment. The [provider](app/providers/gemini.py)

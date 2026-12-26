@@ -1,8 +1,15 @@
 # Implementation status
 
-**2026-12-26 - Phase 1J.2A complete. All three live Gemini planner smoke cases passed. Activation deferred.**
+**2026-12-26 - Phase 1J.2B complete. Live synthetic ingestion and calibration verified. Application activation deferred.**
 
 The owner describes Vercel as a test deployment with approximately one or two test users and two or three products. Counts and Atlas tier were not checked remotely. Keep development free of paid services. A local vector index is rebuilt on demand. The opt-in chat demo uses synthetic data. Supplier migration and production activation remain pending.
+
+## 2026-12-26 - Phase 1J.2B handover
+
+- The owner approved Gemini Embedding 2 and Qdrant Cloud integration. Added [embedding](../ai-backend/app/retrieval/gemini.py) and [cloud](../ai-backend/app/retrieval/cloud.py) adapters, shared the existing authorization and citation path, and added a [runner](../ai-backend/evaluation/gemini_retrieval.py), Git Bash helper, placeholder settings and [tests](../ai-backend/tests/test_gemini_retrieval.py). Kept google-genai 3.12.0 and qdrant-client 1.21.0. No dependency, real environment, browser or deployment changes.
+- The full offline suite passed 279 tests with warnings treated as errors in 115.54 seconds. Git Bash syntax and a dummy invalid-endpoint run verified the helper's rejection path.
+- The owner ran live ingestion and evaluation. The [recorded results](../ai-backend/evaluation/gemini_retrieval_live.json) show 17 verified points and 22 consistent threshold replays. Offline rescoring reproduced the 0.70 development cutoff and both splits. One held-out answer was withheld. See [evaluation](EVALUATION.md). Token usage was unavailable.
+- For a repeat, use only the [read-only evaluation command](../ai-backend/README.md). Temporary key revocation and collection permissions were not independently verified. Phase 1J.2C grounded generation requires owner approval.
 
 ## 2026-12-26 - Phase 1J.2A handover
 

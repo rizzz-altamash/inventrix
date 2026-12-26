@@ -69,6 +69,7 @@ class DenseIndex:
         self._encoder = encoder
         self._model = encoder.model_id
         self._dimension = encoder.dimension
+        self._collection = COLLECTION
         self._client = None
         self._ids = set()
         self._lock = RLock()
@@ -80,14 +81,27 @@ class DenseIndex:
                 self._client = None
             self._ids.clear()
 
-    def _vectors(self, texts):
+    def _vectors(self, texts, *, documents=False):
         if (self._encoder.model_id, self._encoder.dimension) != (self._model, self._dimension):
             raise RetrievalError("Embedding configuration changed")
-        values = np.asarray(self._encoder.encode(texts), dtype=np.float32)
+        encode = self._encoder.encode
+        if documents:
+            encode = getattr(self._encoder, "encode_documents", encode)
+        values = np.asarray(encode(texts), dtype=np.float32)
         if (values.shape != (len(texts), self._dimension) or not np.isfinite(values).all()
                 or not np.allclose(np.linalg.norm(values, axis=1), 1, atol=1e-4)):
             raise RetrievalError("Invalid embedding batch")
         return values.tolist()
+
+    def _batches(self, chunks):
+        for start in range(0, len(chunks), 16):
+            batch = chunks[start:start + 16]
+            vectors = self._vectors([chunk.text for chunk in batch], documents=True)
+            yield [
+                models.PointStruct(id=_point_id(chunk), vector=vector,
+                                   payload=_payload(chunk, self._model))
+                for chunk, vector in zip(batch, vectors, strict=True)
+            ]
 
     def rebuild(self, scope: FixtureScope) -> int:
         chunks = self._registry.indexable(scope)
@@ -99,18 +113,14 @@ class DenseIndex:
                 size=self._dimension, distance=models.Distance.COSINE,
             ))
             ids = set()
-            for start in range(0, len(chunks), 16):
-                batch = chunks[start:start + 16]
-                vectors = self._vectors([chunk.text for chunk in batch])
-                points = [
-                    models.PointStruct(id=_point_id(chunk), vector=vector,
-                                       payload=_payload(chunk, self._model))
-                    for chunk, vector in zip(batch, vectors, strict=True)
-                ]
+            for points in self._batches(chunks):
                 staged.upsert(COLLECTION, points=points, wait=True)
                 ids.update(point.id for point in points)
             if len(ids) != len(chunks) or staged.count(COLLECTION, exact=True).count != len(ids):
                 raise RetrievalError("Incomplete vector batch")
+        except RetrievalError:
+            staged.close()
+            raise
         except Exception:
             staged.close()
             raise RetrievalError("Vector rebuild failed") from None
@@ -142,9 +152,11 @@ class DenseIndex:
             ])
             try:
                 points = self._client.query_points(
-                    COLLECTION, query=self._vectors([query.text])[0], query_filter=filters,
+                    self._collection, query=self._vectors([query.text])[0], query_filter=filters,
                     limit=query.k, score_threshold=threshold, with_payload=True, with_vectors=False,
                 ).points
+            except RetrievalError:
+                raise
             except Exception:
                 raise RetrievalError("Vector search failed") from None
             current = self._allowed(scope, query)

@@ -68,6 +68,11 @@ Use uv 0.14.0 with standard CPython 3.14.11 x64 and a project-local environment.
 - D26. Preserve the first 150-case results. Reuse those questions for development and regression only. Compare the previous and revised agents against the same 50 newly authored labels and all three sample products. Record regressions and replay stability. Once examined, these questions also become regression material.
 - D27. Recover explicit intents before existing access checks and narrow hybrid retrieval to the standard delivery clause first. Preserve the strict calendar-day comparison, model, retrieval threshold, authorization and retry limits. A new exception or unfamiliar phrasing can still require clarification.
 
+## Phase 1J.2B synthetic retrieval decisions
+
+- D30. Use [Gemini Embedding 2](https://ai.google.dev/gemini-api/docs/embeddings) with separate document and search query prefixes, 768 dimensions, unit vectors and cosine similarity. Use the existing locked SDKs. Re-embed synthetic chunks in a separate collection. Preserve the historical local baseline.
+- D31. Use a temporary [Qdrant database key](https://qdrant.tech/documentation/cloud/authentication/) for create-only ingestion on a dedicated empty cluster and a collection-scoped read-only key for evaluation. No automatic replacement, deletion, production data or application activation. Select the cutoff on development data only.
+
 ## Phase 1J.2A Gemini planner decisions
 
 - D28. Pin [google-genai 3.12.0](https://pypi.org/project/google-genai/3.12.0/) and [gemini-3.5-flash-lite](https://ai.google.dev/gemini-api/docs/models/gemini-3.5-flash-lite). Use a manual function declaration for intent selection. Reject unexpected arguments, multiple calls, truncated responses and free text. Avoid autonomous tool execution and silent model fallback.

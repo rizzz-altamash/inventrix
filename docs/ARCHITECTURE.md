@@ -168,6 +168,10 @@ For a supplied SKU and business date the registry derives eligible IDs before qu
 
 Only fixture administrators can use this internal workflow. No live membership integration, public search endpoint, language-based SKU resolution, generation or HNSW server benchmark is included.
 
+## Phase 1J.2B synthetic cloud retrieval
+
+The opt-in [retrieval runner](../ai-backend/evaluation/gemini_retrieval.py) uses the fixture registry. Ingestion sends authorized synthetic text to Gemini in batches of up to 16 separate inputs. It validates all vectors before creating a dedicated collection. Qdrant receives normalized vectors, point IDs and minimal payloads. The reader verifies the vector configuration, exact count and all IDs and payloads against a fresh registry snapshot before embedding eligible questions. The shared search path retains the scope filters and validates each citation again after ranking. Query vectors are held only for the benchmark replay. The live application remains unchanged.
+
 ## Phase 1J.2A Gemini routing boundary
 
 The [Gemini adapter](../ai-backend/app/providers/gemini.py) implements the existing async planner contract. The opt-in smoke runner injects it into LangGraph. The provider gets the normalized question, static instructions and a single function declaration. SDK tool execution, automatic continuation and SDK retries are disabled. The application accepts one completed function call with one allowlisted action. Python retains SKU parsing, typed tool arguments, authorization, retrieval, numerical checks and final rendering. No database, scope, grants, retrieved documents or product rows go into the request.

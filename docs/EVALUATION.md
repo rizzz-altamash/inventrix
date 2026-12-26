@@ -1,5 +1,22 @@
 # Evaluation protocol
 
+## Phase 1J.2B retrieval protocol
+
+The [runner](../ai-backend/evaluation/gemini_retrieval.py) uses the same 17 synthetic chunks and [22 frozen queries](../ai-backend/evaluation/cases.json) as Phase 1F. Select a cosine cutoff using the existing grid and objective on 12 development cases before embedding the 10 held-out cases. Report raw and filtered precision, recall, reciprocal rank and correct abstentions by split. Replay all 22 queries against the selected threshold with the same query vectors and verify the ordered page labels. Usage covers the current command only. Query batching and reuse make this unsuitable for single-request latency estimates.
+
+Offline tests use simulated SDK responses, local cosine search and mocked payload index creation. On 2026-12-26 the owner ran live Gemini Embedding 2 and Qdrant Cloud ingestion and evaluation. The [archived report](../ai-backend/evaluation/gemini_retrieval_live.json) contains the supplied rankings and summaries recomputed with the frozen labels. The 768-dimensional collection verified 17 points. The development cutoff was 0.70. All 22 threshold replays matched the offline filter.
+
+| Split | Precision@5 | Recall@5 | MRR@5 | Correct abstentions |
+| --- | ---: | ---: | ---: | ---: |
+| Development raw | 0.2250 | 1.0000 | 1.0000 | 0/4 |
+| Development filtered | 0.2250 | 1.0000 | 1.0000 | 4/4 |
+| Held-out raw | 0.2000 | 1.0000 | 1.0000 | 0/4 |
+| Held-out filtered | 0.1667 | 0.8333 | 0.8333 | 4/4 |
+
+Precision@5 divides relevant hits by five even when fewer pages survive. Exact filtered page sets matched 12/12 development and 9/10 held-out cases. For h06 the correct return-request page ranked first at 0.68584734 and was excluded. Lowering the threshold enough to admit it would also admit an irrelevant page for d10 at 0.6866734. Preserve the development selection and evaluate new cases before any tuning. Application thresholds remain unchanged.
+
+Ingestion used two requests for 17 inputs. Evaluation used two requests for 22 inputs. Neither reported token counts. Cost and end-to-end chatbot accuracy remain unmeasured.
+
 ## Phase 1J.2A Gemini adapter checks
 
 The [provider tests](../ai-backend/tests/test_gemini.py) use the installed Google SDK with a simulated HTTP transport. They verify request serialization, action labels, input filtering, function-call validation, retry limits, quota exhaustion, authentication errors, timeout behavior and usage metadata. The three-case [smoke path](../ai-backend/evaluation/gemini_smoke.py) combines synthetic model responses in tests with real graph execution, local MiniLM and Qdrant. Its separate live invocation requires a process key.
