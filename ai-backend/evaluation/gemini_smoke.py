@@ -12,7 +12,6 @@ from app.agents.workflow import Agent
 from app.agents.guards import normalize
 from app.providers.contracts import ProviderFailure, RateLimited
 from app.providers.gemini import failure_code, planner
-from app.retrieval.embeddings import MiniLM
 from app.retrieval.search import DenseIndex
 from .chat_service import read_sample
 from .corpus import ADMIN, AS_OF, CATALOG, load_registry
@@ -25,6 +24,7 @@ CASES = (
 
 
 async def run(model):
+    from app.retrieval.embeddings import MiniLM
     registry = load_registry()
     index = DenseIndex(registry, MiniLM())
     try:

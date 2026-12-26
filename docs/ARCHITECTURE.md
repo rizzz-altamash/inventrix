@@ -168,6 +168,12 @@ For a supplied SKU and business date the registry derives eligible IDs before qu
 
 Only fixture administrators can use this internal workflow. No live membership integration, public search endpoint, language-based SKU resolution, generation or HNSW server benchmark is included.
 
+## Phase 1J.2F evaluation boundary
+
+The opt-in [trial](../ai-backend/evaluation/gemini_trial.py) reuses the verified application graph with fixed synthetic identities and typed inventory fixtures. It sends only evaluation inputs to the configured Gemini adapters. Qdrant access is read-only. Only the scorer consumes business goals. A separate [integration runner](../ai-backend/evaluation/gemini_replica.py) accepts a loopback port and random replica name from the Node harness and requests one signed grant per inventory operation. It has no production database URI.
+
+The trial checkpoint is local to the evaluation directory and excluded from Git. Its rolling request journal covers planner and composition attempts by the trial and replica commands on this checkout. It cannot observe other clients, project usage or embedding quotas. Neither the application nor the browser reads this file.
+
 ## Phase 1J.2E.1 offline chat
 
 The development [chat history provider](../components/assistant/ChatHistory.jsx) sits above the temporary NextAuth loading screen. It scopes the last 12 completed turns to the user, login selection, organization, membership, role and permissions. The dashboard still unmounts during session refresh. Logout, scope changes and page exit discard the conversation. No chat data enters shared storage or the inventory queue.

@@ -16,9 +16,11 @@ import User from '../../models/User.js';
 
 const id = () => new mongoose.Types.ObjectId();
 
-const agent = process.env.INVENTRIX_TEST_AGENT === '1';
-test(agent ? 'local agent joins signed reads and PDF evidence' :
-  'signed operations use the owned disposable replica only', { timeout: agent ? 180000 : 60000 }, async t => {
+const mode = process.env.INVENTRIX_TEST_AGENT;
+const gemini = ['gemini-live', 'gemini-fixture'].includes(mode);
+const agent = mode === '1' || gemini;
+test(agent ? 'agent joins signed reads and PDF evidence (' + mode + ')' :
+  'signed operations use the owned disposable replica only', { timeout: gemini ? 600000 : agent ? 180000 : 60000 }, async t => {
   const stop = await startReplica();
   t.after(stop);
   const fixtureId = n => new mongoose.Types.ObjectId(n.toString(16).padStart(24, '0'));
@@ -74,9 +76,18 @@ test(agent ? 'local agent joins signed reads and PDF evidence' :
   };
   const cwd = fileURLToPath(new URL('../../ai-backend/', import.meta.url));
   const python = process.platform === 'win32' ? '.venv/Scripts/python.exe' : '.venv/bin/python';
-  const child = spawn(cwd + python, ['-m', agent ? 'evaluation.agent_demo' : 'tests.inventory_replica'], {
+  const env = { PATH: process.env.PATH, SYSTEMROOT: process.env.SYSTEMROOT };
+  if (mode === 'gemini-live') {
+    for (const key of ['GEMINI_API_KEY', 'QDRANT_URL', 'QDRANT_READ_API_KEY']) {
+      if (!process.env[key]) throw Error('Missing ' + key);
+      env[key] = process.env[key];
+    }
+  }
+  const entry = gemini ? ['evaluation.gemini_replica', mode] :
+    [agent ? 'evaluation.agent_demo' : 'tests.inventory_replica'];
+  const child = spawn(cwd + python, ['-m', ...entry], {
     cwd, windowsHide: true, stdio: ['pipe', 'pipe', 'inherit'],
-    env: { PATH: process.env.PATH, SYSTEMROOT: process.env.SYSTEMROOT }
+    env
   });
   t.after(() => { if (child.exitCode === null) child.kill(); });
   const closed = new Promise((resolve, reject) => {

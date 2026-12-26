@@ -1,5 +1,27 @@
 # Evaluation protocol
 
+## Phase 1J.2F Gemini evaluation
+
+The owner deferred 247 remaining primary cases, 119 repeats and eight live signed replica cases due to runtime. These 374 executions are unscored. No overall pass rate or release verdict is available.
+
+The [live trial](../ai-backend/evaluation/gemini_trial.py) uses the Gemini 3.5 Flash-Lite planner and grounded composer, Gemini Embedding 2 with 768 dimensions, a verified read-only synthetic Qdrant collection and the frozen 0.70 cutoff. See the [run instructions](../ai-backend/README.md). The first owner-run live batch passed all three structured inventory questions (g001 through g003), including tool arguments, numerical facts, composition and language. Six calls used 956 planner tokens and 350 generation tokens with no retries or provider rate limits. Median latency was 6850.90 ms and p95 was 7736.78 ms, excluding the 49-second local budget wait. No embeddings or retrieval were required. Billing is unknown. This partial sample cannot establish split-level targets.
+
+| Suite | Size | Interpretation |
+| --- | ---: | --- |
+| [Independent](../ai-backend/evaluation/independent.json) | 50 | New questions and labels written before provider execution |
+| [Development and former holdout](../ai-backend/evaluation/suite.json) | 81 + 69 | Regression with the original A and B/C hybrid snapshots |
+| [Previous fresh](../ai-backend/evaluation/fresh.json) | 50 | Regression with all three low-stock products |
+| Repeat | 69 + 50 | Stability on the former holdout and previous fresh suites |
+| Signed replica | 8 | Separate integration with disposable MongoDB, signed reads and PDF evidence |
+
+The primary set has 250 distinct case-folded prompts. The new set uses familiar suppliers and templates, the full three-product snapshot and one earlier agreement date. It has no independent human adjudication. Report the new split separately. The two repeats check actions, route, status, calls, evidence, search results, language and displayed text. Timing, usage and run identifiers are excluded from this comparison.
+
+The shared scorer checks the original business labels, including canonical hybrid conclusions. Hosted exact passes also require verified composition for answerable inventory and document questions and matching language where labeled. Application verification checks the displayed sentence set and source bindings before release. The fact metric counts structured evidence and canonical statements. It does not independently adjudicate every generated sentence. Targets use the definitions below and are withheld on incomplete splits. Inspect all errors and investigate any restricted activity before release.
+
+Each sequential case measures planning through verified display, including retries and excluding startup, budget waits and gateway latency. Initial setup and first-case times are recorded per batch. A provider rate limit pauses the case without counting it as complete. The report includes its usage separately from scored rows. Timeouts and unavailable responses remain failures. Token coverage is reported by stage. Unknown embedding totals and unverified monetary cost are null. Provider billing and actual project limits require separate verification.
+
+The offline harness exercised all 369 primary and repeat executions with a deliberately limited planner stub, synthetic composition and local vectors. This verifies measurement plumbing only. The signed replica passed 8/8 with simulated provider responses and two real fixture grants. The browser fixture passed with a loopback FastAPI worker. Prior live evidence for the 22 retrieval questions, three composed answers and 11 guardrail cases remains in the sections below. These results do not count as a new live trial.
+
 ## Phase 1J.2E.1 offline grace period
 
 The [headless Chrome chat test](../tests/browser/chat.jsx) passed in Gemini fixture mode. It observed a real countdown tick, disabled input and source buttons, cancellation of an outstanding source request and rejection of the late reply. A controlled clock covered successful restoration at 119 seconds across a simulated dashboard unmount, a failed session check and repeated disconnect with one millisecond remaining, expiry at 120 seconds, fresh chat after expiry, manual retry, a 130-second sleep simulation, permission loss and A → B → A workspace isolation. The test checks for accidental browser persistence. Session and inventory hooks, provider replies and the elapsed time jumps were simulated.

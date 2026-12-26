@@ -8,7 +8,6 @@ import sys
 from pymongo import AsyncMongoClient
 
 from app.agents.workflow import Agent
-from app.retrieval.embeddings import MiniLM
 from app.retrieval.search import DenseIndex
 from app.security.access import AccessVerifier
 from app.tools.inventory import execute_inventory
@@ -28,6 +27,7 @@ CASES = [
 
 
 async def main():
+    from app.retrieval.embeddings import MiniLM
     setup = json.loads(input())
     assert re.fullmatch(r"inventrix_[a-f0-9]{32}", setup["replica"])
     verifier = AccessVerifier(setup["publicKey"])

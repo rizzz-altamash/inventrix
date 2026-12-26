@@ -9,7 +9,6 @@ from pathlib import Path
 from statistics import mean, median
 from time import perf_counter
 
-from app.retrieval.embeddings import MiniLM
 from app.retrieval.search import DenseIndex, Query
 from .corpus import ADMIN, AS_OF, ROOT, label, load_registry
 
@@ -45,6 +44,7 @@ def calibrate(development):
 
 
 def main():
+    from app.retrieval.embeddings import MiniLM
     cases = json.loads(CASES.read_bytes())
     start = perf_counter()
     registry = load_registry()

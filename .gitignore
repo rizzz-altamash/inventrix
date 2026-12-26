@@ -40,6 +40,7 @@ yarn-error.log*
 /ai-backend/**/__pycache__/
 /ai-backend/.pytest_cache/
 /ai-backend/.coverage
+/ai-backend/.gemini-evaluation/
 
 # vercel
 .vercel

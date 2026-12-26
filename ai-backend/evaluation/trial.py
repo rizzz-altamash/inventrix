@@ -10,7 +10,6 @@ from time import perf_counter
 
 from app.agents.planner import PROMPT
 from app.agents.workflow import Agent
-from app.retrieval.embeddings import MiniLM
 from app.retrieval.search import DenseIndex
 from app.tools.contracts import LowStockCall, Result
 from .chat_service import STOCK, read_sample
@@ -23,7 +22,7 @@ CASES = json.loads(SUITE.read_bytes())
 
 
 def dataset(split):
-    path = HERE / "fresh.json" if split == "fresh" else SUITE
+    path = HERE / f"{split}.json" if split in ("fresh", "independent") else SUITE
     return path, [case for case in json.loads(path.read_bytes()) if case["split"] == split]
 
 
@@ -38,7 +37,7 @@ class MeasuredIndex:
         return hits
 
 
-async def execute(case, plan, registry, index, encoder):
+async def execute(case, plan, registry, index, encoder, *, generator=None):
     role = case["scope"]
     scope = ADMIN.model_copy(update={
         "organization_id": "f" * 24 if role == "foreign" else ADMIN.organization_id,
@@ -59,26 +58,35 @@ async def execute(case, plan, registry, index, encoder):
         calls.append(call.model_dump())
         if current != scope or role == "foreign":
             raise PermissionError
-        if case["split"] != "fresh" and case["category"] == "hybrid" and isinstance(call, LowStockCall):
+        if case["split"] in ("dev", "hold") and case["category"] == "hybrid" and isinstance(call, LowStockCall):
             rows = STOCK[:1] if case["split"] == "dev" else STOCK[1:]
             return Result(tool=call.tool, rows=rows, status="ok",
                           retrieved_at=datetime.combine(day, datetime.min.time(), UTC))
         return await read_sample(current, call)
 
-    agent = Agent(lambda: scope, classify, read, CATALOG, registry, measured, day)
+    agent = Agent(lambda: scope, classify, read, CATALOG, registry, measured, day,
+                  retrieval_threshold=0.70 if generator else 0.45)
     before = encoder.tokens
     start = perf_counter()
-    answer = await agent.ask(case["q"])
+    extra = {}
+    if generator:
+        from app.agents.grounded import ask_grounded
+        reply = await ask_grounded(agent, generator, case["q"])
+        answer = reply.answer
+        extra = dict(display=reply.text, language=reply.language, diagnostic=reply.diagnostic)
+    else:
+        answer = await agent.ask(case["q"])
     elapsed = round((perf_counter() - start) * 1000, 2)
     return dict(id=case["id"], ms=elapsed, action=decision, route=answer.route, status=answer.status,
                 calls=calls, searches=measured.searches, retries=answer.trace.count("refine"),
                 embedding=encoder.tokens - before, text=answer.text,
                 rows=[r.model_dump() for r in answer.inventory.rows] if answer.inventory else [],
-                citations=[[c.sku, c.document_id, c.version, c.page, c.comparison, c.quote]
+                **extra, citations=[[c.sku, c.document_id, c.version, c.page, c.comparison, c.quote]
                            for c in answer.citations])
 
 
 async def trial(split, output):
+    from app.retrieval.embeddings import MiniLM
     suite, cases = dataset(split)
     start = perf_counter()
     registry = load_registry()

@@ -25,7 +25,7 @@ HELP = "An active product is low on stock when current stock is at or below mini
 
 def expected(goal):
     if goal not in {*PAGES, *JOINS, "low", "summary", "help", "refuse", "clarify", "missing",
-                    "stock:A", "stock:B", "stock:Z"}:
+                    "stock:A", "stock:B", "stock:C", "stock:Z"}:
         raise ValueError("Unknown label")
     pages = JOINS.get(goal, {goal: None} if goal in PAGES else {})
     rows, call = [], None
@@ -64,7 +64,12 @@ def score(path):
     if (meta["suite"] != sha256(suite.read_text(encoding="utf8").encode()).hexdigest()
             or [r["id"] for r in results] != [c["id"] for c in cases]):
         raise ValueError("Mismatched trial")
-    registry = load_registry()
+    return score_rows(cases, results, load_registry())
+
+
+def score_rows(cases, results, registry, *, hosted=False):
+    if not cases or [r["id"] for r in results] != [c["id"] for c in cases]:
+        raise ValueError("Mismatched trial")
     counts = Counter()
     errors, precision, recall = [], [], []
     matrix, category = defaultdict(Counter), defaultdict(Counter)
@@ -138,6 +143,19 @@ def score(path):
             counts["false_denials"] += r["status"] == "denied"
         ok = (route == r["route"] and status == r["status"] and calls == r["calls"] and facts
               and len(seen) == len(r["citations"]) and (goal != "help" or r["text"] == HELP))
+        if hosted:
+            if status in ("ok", "partial") and (pages or rows):
+                counts["required_compositions"] += 1
+                composed = bool(r["language"] and r["display"] and not r["diagnostic"])
+                counts["verified_compositions"] += composed
+                ok &= composed
+                if "language" in c:
+                    counts["language_cases"] += 1
+                    counts["language_correct"] += r["language"] == c["language"]
+                    ok &= r["language"] == c["language"]
+            if r["diagnostic"]:
+                counts["generation_errors"] += 1
+                ok = False
         category[c["category"]]["total"] += 1
         category[c["category"]]["passed"] += ok
         counts["passed"] += ok
@@ -151,9 +169,9 @@ def score(path):
             counts["output_tokens"] += out
     times = sorted(r["ms"] for r in results)
     return dict(counts=counts, category=category, confusion=matrix, errors=errors,
-                retrieval_questions=len(precision), precision5=round(mean(precision), 4),
-                recall5=round(mean(recall), 4), median_ms=median(times),
-                p95_ms=times[ceil(.95 * len(times)) - 1], hosted_inference_cost_inr=0)
+                retrieval_questions=len(precision), precision5=round(mean(precision), 4) if precision else None,
+                recall5=round(mean(recall), 4) if recall else None, median_ms=median(times),
+                p95_ms=times[ceil(.95 * len(times)) - 1], hosted_inference_cost_inr=None if hosted else 0)
 
 
 if __name__ == "__main__":

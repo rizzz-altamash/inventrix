@@ -4,6 +4,64 @@ Phase 1I adds an opt-in assistant panel and a separate local demo application.
 The default HTTP service still exposes only probes, development documentation
 and the signed access check. Keep both applications on loopback with one worker.
 
+## Phase 1J.2F Gemini evaluation
+
+Run in Git Bash from `ai-backend` using the locked environment. No app server
+is required. Use the existing synthetic collection, a scoped read-only key
+and a current Gemini key at the hidden prompts. Do not ingest again. Keep
+the local checkpoint private. The report contains aggregate results and
+synthetic error IDs. No AI dotenv file is required.
+
+Start with a short live batch. The first command consumes provider requests.
+The report command only reads local results.
+
+```bash
+bash evaluation/gemini_retrieval.sh trial --limit 3
+bash evaluation/gemini_retrieval.sh report
+```
+
+Use the following command to resume the same run until it prints
+`"outcome": "complete"`. Run a single process. The default local planner and
+composition budget is five attempts per minute and 50 per rolling 24 hours.
+These are application settings, not a provider quota or a billing guarantee.
+Allow multiple days. The runner reserves room for two attempts before a case.
+It sleeps through short waits. For a daily pause, wait the printed number of
+seconds before resuming. A rate limit leaves the case pending. Check provider
+availability before resuming. A timeout or unavailable response is recorded
+as a failure and stops the batch. Diagnose it before continuing.
+
+```bash
+bash evaluation/gemini_retrieval.sh trial
+```
+
+After the primary run, repeat the original holdout and fresh suites for
+stability. The repeat command also resumes across invocations. Separately
+replay the eight signed MongoDB cases with a disposable replica. This needs
+the root Node dependencies and the test mongod binary used by Phase 1C.
+The replica run starts from case one each time. It shares the local request
+journal with the trials. Run it with sufficient budget and retain its output
+separately. The older smoke, guardrail, retrieval and app processes have
+separate budgets. Embedding requests are counted separately.
+
+```bash
+bash evaluation/gemini_retrieval.sh trial --repeat
+bash evaluation/gemini_retrieval.sh report
+bash evaluation/gemini_retrieval.sh replica
+```
+
+The local `.gemini-evaluation/trial.sqlite` checkpoint stores synthetic
+traces, source fingerprints, request timestamps and usage. Preserve it
+between runs. A changed fingerprint stops the run. Do not mix different
+revisions. See [evaluation definitions](../docs/EVALUATION.md).
+
+To verify the harness without credentials, run these commands from the repo root.
+
+```bash
+INVENTRIX_TEST_AGENT=gemini-fixture INVENTRIX_MONGOD="$(cygpath -m "$TEMP")/inventrix-mongo-8.0.16/mongod.exe" node --test tests/ai/inventory.test.mjs
+cd ai-backend
+.venv/Scripts/python.exe -m pytest -q -W error
+```
+
 ## Phase 1J.2E signed application preview
 
 Use Git Bash from the repository root with Node dependencies, the locked

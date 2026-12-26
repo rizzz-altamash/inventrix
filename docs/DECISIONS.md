@@ -68,6 +68,11 @@ Use uv 0.14.0 with standard CPython 3.14.11 x64 and a project-local environment.
 - D26. Preserve the first 150-case results. Reuse those questions for development and regression only. Compare the previous and revised agents against the same 50 newly authored labels and all three sample products. Record regressions and replay stability. Once examined, these questions also become regression material.
 - D27. Recover explicit intents before existing access checks and narrow hybrid retrieval to the standard delivery clause first. Preserve the strict calendar-day comparison, model, retrieval threshold, authorization and retry limits. A new exception or unfamiliar phrasing can still require clarification.
 
+## Phase 1J.2F evaluation
+
+- D39. Run the 50 newly authored questions first and report them separately from the 200 regression questions. Preserve the original hybrid snapshots, fixed labels and application verification. Repeat the 69 former holdout cases and 50 previous fresh cases separately. Do not tune on independent outcomes.
+- D40. Use a local SQLite checkpoint with a fingerprint of the evaluation inputs. Record model attempts before dispatch and include rate-limited work in usage. Keep signed replica runs separate from fixture trial metrics. Report unknown billing and unmetered embeddings explicitly. No new dependency or production activation.
+
 ## Phase 1J.2E.1 offline chat
 
 - D38. Keep completed answers readable in memory for up to 120 seconds after connectivity loss. Sending and source requests remain online-only. Successful verification of the same session and access before expiry preserves the conversation. Repeated connectivity changes cannot extend the original deadline. The owner accepts the brief visibility of previously authorized answers while offline.

@@ -1,8 +1,14 @@
 # Implementation status
 
-**2026-12-26 - Phase 1J.2E.1 offline grace period implemented and tested locally. Production activation deferred.**
+**2026-12-26 - Phase 1J.2F closed with partial live evidence at the owner's request. Phase 1K release preparation proposed. Production activation deferred.**
 
 The owner describes Vercel as a test deployment with approximately one or two test users and two or three products. Counts and Atlas tier were not checked remotely. Keep development free of paid services. A local vector index is rebuilt on demand. The opt-in chat demo uses synthetic data. Supplier migration and production activation remain pending.
+
+## 2026-12-26 - Phase 1J.2F handover
+
+- Added the [Gemini trial](../ai-backend/evaluation/gemini_trial.py), [signed replica evaluation](../ai-backend/evaluation/gemini_replica.py), 50 new labels, hosted scoring, local resumable budgets and regression tests. The shared trial and scorer retain historical CPU behavior. No dependency, real environment file or production configuration changes.
+- All 339 Python tests passed with warnings treated as errors in 225.14 seconds. An initial change to the historical guardrail runner broke its pinned checksum. Restoring the original runner fixed the replay without changing saved evidence. The fixture run exercised 250 primary and 119 repeat cases. All eight signed replica fixture cases, two database integrations, the Chrome assistant regression and 86 Node security tests passed. The locked non-development environment imported the two new live runners without local inference packages.
+- The owner completed g001 through g003 with three exact passes and chose to skip the remaining live runs due to elapsed time. The checkpoint is preserved for an optional [resumption](../ai-backend/README.md) at g004 with the same evaluation fingerprint. Overall accuracy, stability, live signed replica behavior, provider billing and production performance remain unverified. Carry these limitations into Phase 1K. Release preparation and deployment require separate approval.
 
 ## 2026-12-26 - Phase 1J.2E.1 handover
 
