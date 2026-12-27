@@ -1,26 +1,51 @@
 'use client';
 
 import Link from 'next/link';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
+import { Sparkles } from 'lucide-react';
+import DemoAccounts from './DemoAccounts';
 import { CubeIcon } from '@heroicons/react/24/outline';
 import { postJSON, requestError } from '@/lib/authNavigation';
 
 export const primary = 'block w-full rounded-xl bg-gradient-to-r from-blue-600 to-purple-700 p-3 text-center font-semibold text-white hover:brightness-110 disabled:opacity-60';
 export const link = 'font-semibold text-indigo-700 hover:underline disabled:opacity-60';
 
-export default function AuthLayout({ title, subtitle, children }) {
+export default function AuthLayout({ title, subtitle, children, demo }) {
+  const [visible, setVisible] = useState(false);
+  const trigger = useRef(null);
+  useEffect(() => {
+    if (demo && window.location.hash === '#demo') setVisible(true);
+  }, [demo]);
+  function close() {
+    setVisible(false);
+    trigger.current?.focus();
+    if (window.location.hash === '#demo') history.replaceState(history.state, '', location.pathname + location.search);
+  }
   return (
-    <main className="min-h-screen bg-gradient-to-br from-slate-900 via-purple-900 to-slate-900 grid place-items-center p-4 sm:py-10">
-      <section className="w-full min-w-0 max-w-md rounded-3xl bg-white p-5 sm:p-8 shadow-xl text-sm text-slate-700 space-y-5">
-        <Link href="/" className="flex items-center justify-center gap-2 text-lg font-bold text-indigo-800">
-          <CubeIcon className="size-8" /> Inventrix
-        </Link>
-        <header className="text-center space-y-1">
-          <h1 className="text-2xl font-bold text-slate-900">{title}</h1>
-          <p className="text-slate-600">{subtitle}</p>
-        </header>
-        {children}
-      </section>
+    <main className="min-h-screen bg-gradient-to-br from-slate-900 via-purple-900 to-slate-900 flex items-center justify-center p-4 sm:py-10"
+      onKeyDown={event => { if (visible && event.key === 'Escape') close(); }}>
+      <div className={'grid w-full min-w-0 items-center gap-6 ' + (demo ? 'max-w-md lg:max-w-[57.5rem] lg:grid-cols-2' : 'max-w-md')}>
+        <section className={'mx-auto w-full min-w-0 max-w-md rounded-3xl bg-white p-5 sm:p-8 shadow-xl text-sm text-slate-700 space-y-5 motion-safe:transition-transform duration-500 ease-out ' +
+          (demo && !visible ? 'lg:translate-x-[calc(50%+0.75rem)]' : '')}>
+          <Link href="/" className="flex items-center justify-center gap-2 text-lg font-bold text-indigo-800">
+            <CubeIcon className="size-8" /> Inventrix
+          </Link>
+          <header className="text-center space-y-1">
+            <h1 className="text-2xl font-bold text-slate-900">{title}</h1>
+            <p className="text-slate-600">{subtitle}</p>
+          </header>
+          {demo && <div className="space-y-1.5 text-center">
+            <button ref={trigger} type="button" aria-expanded={visible} aria-controls="demo-accounts"
+              onClick={() => visible ? close() : setVisible(true)}
+              className="flex w-full items-center justify-center gap-2 rounded-xl border border-indigo-200 bg-indigo-50 p-3 font-semibold text-indigo-800 hover:border-indigo-400 hover:bg-indigo-100">
+              <Sparkles size={17} aria-hidden />Try Demo
+            </button>
+            <p className="text-xs text-slate-600">Explore Inventrix. No sign-up required.</p>
+          </div>}
+          {children}
+        </section>
+        {demo && visible && <DemoAccounts page={demo} close={close} />}
+      </div>
     </main>
   );
 }

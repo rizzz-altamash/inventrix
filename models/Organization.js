@@ -10,6 +10,7 @@ const OrganizationSchema = new Schema({
     type: String, required: true, unique: true, trim: true, lowercase: true,
     maxlength: 80, match: /^[a-z0-9]+(-[a-z0-9]+)*$/
   },
+  publicDemo: { type: Boolean, immutable: true },
   ownerId: { type: Schema.Types.ObjectId, ref: 'User', required: true },
   businessEmail: {
     type: String, required: true, trim: true, lowercase: true,

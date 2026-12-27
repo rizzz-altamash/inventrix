@@ -49,6 +49,7 @@ const UserSchema = new mongoose.Schema({
   emailVerified: { type: Boolean, default: false },
   // Missing for the original test accounts. Never infer organization rights from global roles.
   organizationAccount: { type: Boolean, default: false },
+  demoOrganizationId: { type: mongoose.Schema.Types.ObjectId, ref: 'Organization', immutable: true },
   onboarding: {
     type: new mongoose.Schema({
       mode: { type: String, enum: ['create_organization', 'join_organization'], required: true },

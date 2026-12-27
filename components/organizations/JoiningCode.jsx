@@ -14,7 +14,7 @@ export default function JoiningCode({ user, manage = false }) {
   const [pending, setPending] = useState(null);
   const admin = user?.organizationAccount && user.organizationId && user.role === 'admin';
   useEffect(() => {
-    if (!admin || manage) return;
+    if (!admin || manage || user?.publicDemo) return;
     const controller = new AbortController();
     async function countRequests() {
       try {
@@ -26,8 +26,12 @@ export default function JoiningCode({ user, manage = false }) {
     }
     countRequests();
     return () => controller.abort();
-  }, [admin, manage, workspaceFetch]);
+  }, [admin, manage, workspaceFetch, user?.publicDemo]);
   if (!admin) return null;
+  if (user.publicDemo) return <section className="rounded-2xl border border-indigo-100 bg-white p-4 text-sm text-slate-700">
+    Public demo accounts share this workspace. Team access is fixed. Use fictional data only.
+    {!manage && <Link className={link + ' ml-2'} href="/team">View team</Link>}
+  </section>;
 
   async function reveal(rotate = false) {
     if (busy) return;

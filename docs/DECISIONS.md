@@ -1,5 +1,30 @@
 # Architecture decisions
 
+## Inventory access with attachments, 2026-12-28
+
+- D54 extends D52. Keep up to three active attachments in a chat. Preserve already indexed IDs when adding files. File counts and extractive summaries cover every selected file. Ordinary stock questions use the workspace planner. Explicit cross-checks require a separate, signed, single-use document stock grant. Only exact matches use current stock values. No change to agreement publication, offline inventory, credential scope or provider budgets.
+
+## PDF uploads and chat interaction, 2026-12-27
+
+- D52. Separate login-scoped PDF chat from catalog publication. Bind each file to a verified membership and login, including on shared demo accounts. Limit search to 24 hours. Use an independent collection-scoped credential and retain the read-only client for published agreements. Only non-sensitive text PDFs are supported. Use extractive answers to keep numbers and references traceable.
+- D53. Release authorized source text with the answer. The browser may open several already delivered excerpts instantly. A later revocation cannot recall bytes already released. Keep the bounded workspace history and two-minute offline privacy timer. Display the question while the request is pending and restore recoverable drafts.
+
+## Shared full-product demo, 2026-12-27
+
+- D50 supersedes D47 and the temporary session portion of D49. The owner requested six ordinary public accounts across two demonstration organizations. Use existing password authentication, team roles, stock writes and offline sync. Keep memberships fixed. Same-team activity is shared. Retain D48 for the optional signed-in PDF exercise.
+- D51. Ship three separate operator scripts. Preserve existing application data by default and require interactive confirmation for a full reset. Never auto-seed during deployment. Apply the shared provider demo budget to both public accounts and the PDF exercise.
+
+## Historical recruiter finalization, 2026-12-27
+
+- D47 supersedes D45. Keep the signed-in picker and add temporary guest access through an isolated cookie and restricted gateway. A guest never joins an organization or receives a NextAuth business session. Start with all eight agreements active.
+- D48 supersedes D46. Use persistent Qdrant Cloud collections for recruiter and organization evidence and retain the original evaluation collection. Publish the samples once with temporary credentials, keep originals for citation verification and use dedicated read-only runtime credentials. Keep stock in a separate immutable MongoDB collection. No per-session ingestion.
+- D49. Share generation and embedding budgets across production workers using the existing security database. Reserve capacity for business users, cap guest sessions and expire them after 20 minutes. Operator jobs and traffic from other applications require separate monitoring.
+
+## Historical signed-in recruiter demo, 2026-12-27
+
+- D45. Offer the sample gallery only within the authenticated inventory assistant. Permit staff to try the fictional agreements without widening their real permissions. Use only server-bundled PDFs and synthetic stock, reapply selected IDs on every request and clear demo state on exit. The owner chose signed-in access over an anonymous endpoint.
+- D46. Use the existing Qdrant local engine in memory for sample vectors. Batch up to three agreements per embedding call and reuse completed sample indexes for the process lifetime. Real organization snapshots keep their existing operator and cloud path.
+
 ## Phase 1K release preparation, 2026-12-27
 
 - D42. Supersede the separate user experience in D41 with one workspace assistant. Keep the two isolated development launchers for reproducible tests. Require explicit feature and data approval settings. Keep private signing material in Next.js and provider credentials in FastAPI.

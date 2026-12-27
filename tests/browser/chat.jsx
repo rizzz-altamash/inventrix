@@ -1,3 +1,4 @@
+import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { flushSync } from 'react-dom';
 import Conversation from '../../components/assistant/Conversation';
@@ -20,10 +21,34 @@ async function until(check, label) {
 
 async function scenario() {
   let mode = 'normal';
-  let pendingSource;
+  let pendingQuestion;
+  let sourceRequests = 0;
+  let uploads = [];
   const request = (url, options) => {
+    const payload = options.body && JSON.parse(options.body);
+    if (payload?.question === 'List low stock products' && !payload.demo)
+      return Promise.resolve(Response.json({ text: 'Workspace stock only', products: [], sources: [] }));
+    if (payload?.pdf) uploads.push(payload.filename);
+    if (payload?.pdf && options.headers['X-Inventrix-Upload'] === 'pdf')
+      return Promise.resolve(Response.json({ document: payload.filename, filename: payload.filename, expires: Math.floor(Date.now() / 1000) + 86400 }));
+    if (payload?.documents?.join() === 'one.pdf,two.pdf' && !payload.demo)
+      return Promise.resolve(Response.json({ text: 'Selected PDF answer', products: [],
+        sources: [{ document: 'one.pdf', filename: 'one.pdf', page: 1, quote: 'Terms in PDF' }] }));
+    if (payload?.chunk) sourceRequests++;
+    if (payload?.demo) {
+      if (payload.question && payload.demo.length === 8) return Promise.resolve(Response.json({
+        route: 'SEMANTIC', text: 'Sample delivery time', products: [],
+        sources: [{ quote: 'Sample delivery clause', sku: 'SCN-10', chunk: 'sample-chunk', supplier: 'Cobalt Optics', version: 2, page: 2 }]
+      }));
+      if (payload.preview) return Promise.resolve(Response.json({ pdf: 'JVBERi0=' }));
+      if (payload.prepare) return Promise.resolve(Response.json({ ready: payload.demo, chunks: payload.demo.length * 5 }));
+      if (payload.question && payload.demo.length === 1) return Promise.resolve(Response.json({
+        route: 'STRUCTURED', text: 'Fictional scanner stock', products: [], sources: []
+      }));
+      throw Error('unexpected demo action');
+    }
     if (mode === 'delayed') return new Promise(resolve => {
-      pendingSource = { resolve, signal: options.signal };
+      pendingQuestion = { resolve, signal: options.signal };
     });
     if (url === '/api/auth/session') return Promise.resolve(Response.json({
       user: fixtureUser(), expires: new Date(Date.now() + 3600000).toISOString()
@@ -36,14 +61,106 @@ async function scenario() {
     return fetch(url, { ...options, headers: { ...options.headers, 'X-Inventrix-Workspace': window.fixture } });
   };
   for (const admin of [true, false]) {
-    flushSync(() => root.render(<ChatHistory key={String(admin)} user={fixtureUser()}>
+    flushSync(() => root.render(<StrictMode><ChatHistory key={String(admin)} user={fixtureUser()}>
       <Conversation mode="workspace" request={request} admin={admin} offline={false} pending={0} />
-    </ChatHistory>));
+    </ChatHistory></StrictMode>));
     click('Open inventory assistant');
     if (!text().includes('Ask Inventrix') || !text().includes('Your workspace') ||
         text().includes('Sample workspace') || !suggestion('List low stock') ||
         Boolean(suggestion('Show inventory summary')) !== admin ||
         Boolean(suggestion('Which low-stock')) !== admin) throw Error('workspace actions');
+    const panel = select('dialog');
+    const composer = select('input');
+    function checkPanel() {
+      if (document.querySelectorAll('dialog[open]').length !== 1 || !panel.matches(':modal') ||
+          panel.getBoundingClientRect().left !== 0 || select('input') !== composer ||
+          document.activeElement !== composer || select('#recruiter-heading') ||
+          text().includes('Workspace stock only')) throw Error('demo must use the original left panel');
+    }
+    suggestion('List low stock').click();
+    await until(() => text().includes('Workspace stock only'), 'workspace baseline');
+    suggestion("I'm a recruiter").click();
+    // Wait for Strict Mode's effect cleanup and the queued native close event.
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    const gallery = select('dialog[aria-labelledby="recruiter-heading"]');
+    if (!gallery?.matches(':modal') || !gallery.getClientRects().length ||
+        !gallery.contains(document.activeElement)) throw Error('recruiter gallery did not stay open');
+    const rect = gallery.getBoundingClientRect();
+    if (Math.abs(rect.left + rect.width / 2 - innerWidth / 2) > 1 ||
+        Math.abs(rect.top + rect.height / 2 - innerHeight / 2) > 1 || gallery.querySelector('form'))
+      throw Error('expected centered document picker without a chat form');
+    if (document.querySelectorAll('[aria-pressed]').length !== 8) throw Error('PDF count');
+    click('Preview SCN-10');
+    await until(() => select('iframe'), 'PDF preview');
+    click('Back to documents');
+    await until(() => select('[aria-label="Select SCN-10"]'), 'library return');
+    click('Select SCN-10');
+    await until(() => suggestion('Activate (1)'), 'PDF selection');
+    suggestion('Activate').click();
+    await until(() => text().includes('5 active sections'), 'single activation');
+    checkPanel();
+    suggestion('Stock for SKU SCN-10').click();
+    await until(() => text().includes('Fictional scanner stock'), 'sample chat');
+    click('Change demo PDFs');
+    await until(() => suggestion('Add all 8'), 'return to library');
+    if (select('[aria-label="Select SCN-10"]').getAttribute('aria-pressed') !== 'true') throw Error('lost selection');
+    click('Close document picker');
+    await until(() => !select('#recruiter-heading'), 'cancel picker');
+    if (!text().includes('Fictional scanner stock')) throw Error('lost active demo');
+    click('Change demo PDFs');
+    await until(() => suggestion('Add all 8'), 'bulk selection');
+    suggestion('Add all 8').click();
+    await until(() => text().includes('40 active sections'), 'all PDFs');
+    checkPanel();
+    if (text().includes('Fictional scanner stock')) throw Error('old selection leaked');
+    suggestion('How long does standard delivery').click();
+    await until(() => select('[aria-expanded=false]'), 'demo source');
+    select('[aria-expanded=false]').click();
+    await until(() => text().includes('Sample delivery clause'), 'demo excerpt');
+    click('Exit recruiter demo');
+    await until(() => text().includes('Workspace stock only') && !text().includes('Sample delivery'), 'restore workspace');
+    if (text().includes('Fictional scanner stock') || !select('dialog').open) throw Error('workspace isolation');
+    if (text().includes('Gemini processes your questions') || text().includes('Last 12 questions')) throw Error('old notices');
+    click('Upload PDFs');
+    await until(() => select('input[type=file]'), 'upload picker');
+    uploads = [];
+    async function choose(...names) {
+      const files = new DataTransfer();
+      for (const name of names) files.items.add(new File(['%PDF-1'], name, { type: 'application/pdf' }));
+      const picker = select('input[type=file]');
+      picker.files = files.files;
+      picker.dispatchEvent(new Event('change', { bubbles: true }));
+      await until(() => !suggestion('Upload and chat')?.disabled && select('[aria-label="Remove ' + names[0] + '"]'), 'add files');
+    }
+    await choose('one.pdf');
+    if (!admin) await choose('two.pdf');
+    suggestion('Upload and chat').click();
+    await until(() => suggestion('What are the main points'), 'uploaded chat');
+    if (admin) {
+      click('Upload PDFs');
+      await until(() => select('[aria-label="Remove one.pdf"]'), 'retained attachment');
+      await choose('two.pdf', 'three.pdf');
+      await until(() => select('input[type=file]').disabled, 'three PDF limit');
+      click('Remove three.pdf');
+      await until(() => !select('[aria-label="Remove three.pdf"]'), 'remove queued');
+      suggestion('Upload and chat').click();
+      await until(() => !select('input[type=file]') && text().includes('two.pdf'), 'incremental upload');
+    }
+    if (uploads.join() !== 'one.pdf,two.pdf') throw Error('PDF replaced or reindexed');
+    checkPanel();
+    suggestion('What are the main points').click();
+    await until(() => text().includes('Selected PDF answer'), 'selected PDFs');
+    select('[aria-expanded=false]').click();
+    await until(() => text().includes('Terms in PDF'), 'PDF source');
+    click('Manage attached PDFs');
+    await until(() => select('[aria-label="Remove two.pdf"]'), 'existing files');
+    click('Remove two.pdf');
+    await until(() => !suggestion('Apply selection').disabled, 'removal enabled');
+    suggestion('Apply selection').click();
+    await until(() => !select('input[type=file]') && text().includes('1 of 3 PDFs'), 'removed existing PDF');
+    if (uploads.length !== 2 || !text().includes('Selected PDF answer')) throw Error('lost thread or reindexed');
+    suggestion('Exit PDFs').click();
+    await until(() => text().includes('Workspace stock only') && !text().includes('Terms in PDF'), 'exit PDFs');
     click('Close assistant');
   }
   const show = offline => flushSync(() => root.render(<ChatHistory user={fixtureUser()}>
@@ -69,7 +186,14 @@ async function scenario() {
   mode = 'revoked';
   select('[aria-expanded=true]').click();
   await until(() => !select('blockquote'), 'collapse');
-  select('[aria-expanded=false]').click();
+  const type = value => {
+    const input = select('input');
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, value);
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  };
+  type('Check again');
+  await until(() => !select('[aria-label="Send question"]').disabled, 'can send');
+  click('Send question');
   await until(() => text().includes('Access changed') && !select('article'), 'revocation');
   mode = 'normal';
   suggestion('Which low-stock').click();
@@ -78,17 +202,26 @@ async function scenario() {
   if (!text().includes(uncertainty) || !text().includes('Within 7 days') ||
       !text().includes('Over 7 days')) throw Error('hybrid comparison');
   mode = 'delayed';
-  select('[aria-expanded=false]').click();
-  await until(() => pendingSource, 'pending source');
+  for (const button of document.querySelectorAll('[aria-expanded=false]')) button.click();
+  await until(() => document.querySelectorAll('blockquote').length === 3, 'three simultaneous sources');
+  select('[aria-expanded=true]').click();
+  await until(() => document.querySelectorAll('blockquote').length === 2, 'independent collapse');
+  if (sourceRequests) throw Error('unexpected source fetch');
+  type('Another stock question');
+  await until(() => !select('[aria-label="Send question"]').disabled, 'send enabled');
+  click('Send question');
+  await until(() => pendingQuestion && select('article:last-of-type [role=status]'), 'pending question');
+  if (select('input').value || !select('article:last-of-type').textContent.includes('Another stock question'))
+    throw Error('optimistic question missing');
   show(true);
-  if (!pendingSource.signal.aborted || !select('[aria-expanded=false]').disabled) throw Error('source abort');
+  if (!pendingQuestion.signal.aborted) throw Error('ask abort');
   await until(() => /^01:\d{2}$/.test(select('[role=timer]')?.textContent), 'live countdown tick');
   mode = 'normal';
   show(false);
   await until(() => select('[aria-expanded=false]') && !select('input').disabled, 'source reconnect');
-  pendingSource.resolve(Response.json({ quote: 'Late source' }));
+  pendingQuestion.resolve(Response.json({ text: 'Late answer', sources: [], products: [] }));
   await new Promise(resolve => setTimeout(resolve, 20));
-  if (select('blockquote')) throw Error('late source');
+  if (text().includes('Late answer')) throw Error('late answer');
   click('New chat');
   await until(() => suggestion('How much stock'), 'second reset');
   mode = 'failure';
@@ -177,7 +310,7 @@ async function offlineChecks() {
     event('online');
     await until(() => !select('input').disabled && !select('article'), 'expired reconnect');
     suggestion('How much stock').click();
-    await until(() => select('article'), 'new history');
+    await until(() => text().includes('Private answer A'), 'new history');
     event('offline');
     window.checkSession = () => new Response(null, { status: 503 });
     event('online');
@@ -192,7 +325,7 @@ async function offlineChecks() {
     event('online');
     await until(() => !select('input').disabled && !select('article'), 'wake after deadline');
     suggestion('How much stock').click();
-    await until(() => select('article'), 'fresh chat after sleep');
+    await until(() => text().includes('Private answer A'), 'fresh chat after sleep');
     event('offline');
     window.checkSession = () => session({ permissions: ['changed'] });
     event('online');

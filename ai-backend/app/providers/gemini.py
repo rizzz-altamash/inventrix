@@ -12,6 +12,7 @@ from pydantic import ValidationError
 from ..agents.guards import normalize
 from ..agents.planner import Action, PROMPT
 from .contracts import Decision, GeminiSettings, ProviderFailure, RateLimited
+from .quota import generation
 from .usage import Budget, Usage
 
 FUNCTION = "select_inventory_action"
@@ -123,7 +124,7 @@ class GeminiPlanner:
     async def request(self, contents, config, usage):
         """Share one admission budget across planning and answer generation."""
         for attempt in range(3):
-            self.budget.admit()
+            await generation(self.budget)
             usage.attempts += 1
             usage.retries += int(attempt > 0)
             try:

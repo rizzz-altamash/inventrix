@@ -35,7 +35,7 @@ export default function SignIn() {
   }
 
   return (
-    <AuthLayout title="Welcome back" subtitle="Sign in to manage your inventory.">
+    <AuthLayout demo="signin" title="Welcome back" subtitle="Sign in to manage your inventory.">
       <form method="post" onSubmit={submit} className="space-y-4">
         <Field name="email" type="email" label="Email" autoComplete="username" onChange={() => setUnverified('')} />
         <Field name="password" type="password" label="Password" autoComplete="current-password" />

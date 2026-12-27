@@ -1,0 +1,66 @@
+[
+  {
+    "sku": "SCN-10",
+    "supplier": "Cobalt Optics",
+    "name": "Barcode scanner",
+    "version": 2,
+    "currentStock": 4,
+    "minimumStock": 10
+  },
+  {
+    "sku": "ROL-80",
+    "supplier": "Millway Papers",
+    "name": "Thermal receipt rolls",
+    "version": 1,
+    "currentStock": 8,
+    "minimumStock": 8
+  },
+  {
+    "sku": "PRT-42",
+    "supplier": "Oriole Systems",
+    "name": "Label printer",
+    "version": 3,
+    "currentStock": 2,
+    "minimumStock": 6
+  },
+  {
+    "sku": "BIN-24",
+    "supplier": "Mossline Storage",
+    "name": "Stackable tote",
+    "version": 2,
+    "currentStock": 0,
+    "minimumStock": 12
+  },
+  {
+    "sku": "SCL-30",
+    "supplier": "Beacon Weighing",
+    "name": "Bench scale",
+    "version": 1,
+    "currentStock": 16,
+    "minimumStock": 5
+  },
+  {
+    "sku": "CBL-20",
+    "supplier": "Coppertrail Cables",
+    "name": "USB-C cable pack",
+    "version": 4,
+    "currentStock": 36,
+    "minimumStock": 15
+  },
+  {
+    "sku": "BOX-60",
+    "supplier": "Quarry Cartons",
+    "name": "Double-wall carton",
+    "version": 1,
+    "currentStock": 240,
+    "minimumStock": 100
+  },
+  {
+    "sku": "TRY-90",
+    "supplier": "Harborlift Tools",
+    "name": "Platform trolley",
+    "version": 2,
+    "currentStock": 13,
+    "minimumStock": 4
+  }
+]

@@ -147,6 +147,12 @@ class Registry:
             self._batches.pop(ref, None)
             self._failed.discard(ref)
 
+    def skus(self, chunk: Chunk):
+        products = chunk.document.products
+        if products == "all":
+            raise ValueError("Explicit product scope required")
+        return sorted(row.sku for row in self._catalog.products if row.product_id in products)
+
     def indexable(self, scope: FixtureScope) -> tuple[Chunk, ...]:
         """Authorized ingestion snapshot, including historical published versions."""
         with self._lock:

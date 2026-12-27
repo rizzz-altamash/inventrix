@@ -45,6 +45,10 @@ def extract(data: bytes) -> list[str]:
 
 
 if __name__ == "__main__":
+    if sys.platform == "linux":
+        import resource
+        resource.setrlimit(resource.RLIMIT_AS, (192 * 1024 ** 2, 192 * 1024 ** 2))
+        resource.setrlimit(resource.RLIMIT_CPU, (6, 7))
     logging.disable(logging.CRITICAL)
     try:
         result = extract(sys.stdin.buffer.read(MAX_BYTES + 1))

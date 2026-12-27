@@ -1,4 +1,4 @@
-"""Gemini Embedding 2 adapter for the explicitly enabled synthetic benchmark."""
+"""Gemini Embedding 2 adapter for published documents and authorized queries."""
 
 from contextlib import contextmanager
 
@@ -8,6 +8,7 @@ from google import genai
 from google.genai import errors, types
 
 from ..agents.guards import normalize, safe_content
+from ..providers.quota import embedding
 from ..providers.gemini import failure_code
 from .search import RetrievalError
 
@@ -45,6 +46,7 @@ class GeminiEncoder:
                 raise RetrievalError("Unsafe embedding input") from None
         # One Content per input prevents multimodal aggregation into a single vector.
         contents = [types.Content(parts=[types.Part(text=prefix + t)]) for t in texts]
+        embedding()
         self.requests += 1
         self.inputs += len(contents)
         try:

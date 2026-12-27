@@ -39,10 +39,24 @@ class GeminiClaims(ServiceClaims):
 
 
 class WorkspaceClaims(ServiceClaims):
+    publicDemo: bool = False
     scope: Literal["workspace:chat"]
     role: Literal["admin", "staff"]
-    action: Literal["POST /v1/plan", "POST /v1/assistant"]
+    action: Literal["POST /v1/plan", "POST /v1/assistant", "POST /v1/recruiter",
+                    "POST /v1/upload", "POST /v1/documents"]
     digest: Annotated[str, StringConstraints(pattern=r"^[a-f0-9]{64}$")]
+
+
+class DocumentStockCall(BaseModel):
+    model_config = ConfigDict(strict=True, extra="forbid", frozen=True)
+    tool: Literal["match_document_stock"]
+    digest: Annotated[str, StringConstraints(pattern=r"^[a-f0-9]{64}$")]
+
+
+class DocumentStockClaims(ServiceClaims):
+    scope: Literal["inventory:read"]
+    role: Literal["admin", "staff"]
+    call: DocumentStockCall
 
 
 class ToolClaims(ServiceClaims):
@@ -65,6 +79,9 @@ class AccessVerifier:
     def verify(self, token: str) -> AccessClaims:
         return self._verify(token, AccessClaims, "inventrix-access+jwt", 30)
 
+    def verify_document_stock(self, token: str) -> DocumentStockClaims:
+        return self._verify(token, DocumentStockClaims, "inventrix-tool+jwt", 5)
+
     def verify_tool(self, token: str) -> ToolClaims:
         return self._verify(token, ToolClaims, "inventrix-tool+jwt", 5)
 
@@ -81,7 +98,8 @@ class AccessVerifier:
             decoded = jwt.decode_complete(
                 token, self.key, algorithms=["RS256"],
                 issuer="inventrix-web", audience="inventrix-ai",
-                options={"require": list(schema.model_fields), "strict_aud": True},
+                options={"require": [name for name, field in schema.model_fields.items() if field.is_required()],
+                         "strict_aud": True},
             )
             if decoded["header"] != {"alg": "RS256", "typ": typ}:
                 raise ValueError

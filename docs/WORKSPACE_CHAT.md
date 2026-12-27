@@ -1,6 +1,6 @@
 # Ask Inventrix | Phase 1K
 
-The dashboard has one workspace assistant. Next.js authenticates each turn. FastAPI uses Gemini 3.5 Flash-Lite to choose an operation and compose verified facts. MongoDB supplies stock and totals. Gemini Embedding 2 and Qdrant supply agreement matches only after a separate publication. The old loopback launchers are development fixtures.
+The dashboard has one workspace assistant. Next.js authenticates each turn. FastAPI uses Gemini 3.5 Flash-Lite to choose an operation and compose verified facts. MongoDB supplies stock and totals. Gemini Embedding 2 and Qdrant supply real workspace agreement matches after a separate publication. Six public demonstration accounts use the normal signed-in dashboard. The optional supplier picker uses a separate fixed synthetic dataset. The old loopback launchers are development fixtures.
 
 ## Before enabling
 
@@ -20,12 +20,13 @@ The script creates an ignored directory and refuses to overwrite it. Copy the si
 
 ~~~dotenv
 NEXTAUTH_URL=http://localhost:3000
+ORGANIZATION_ONBOARDING_ENABLED=true
 NEXT_PUBLIC_INVENTRIX_AI_MODE=workspace
 INVENTRIX_AI_ENABLED=true
 INVENTRIX_AI_URL=http://127.0.0.1:8000
 ~~~
 
-**FastAPI** — use [the template](../ai-backend/.env.example) alongside the public key. Use a separate read-only database user with find permission on `products` and, when enabled, `ai_agreements`. Point the URI at the same named database as the web app. Percent-encode credentials in the URI. Never reuse the web app's write credential. The following example assumes approval for non-sensitive test data.
+**FastAPI** — use [the template](../ai-backend/.env.example) alongside the public key. Use a separate read-only database user with find permission on `products` and, when documents are enabled, `ai_agreements` and `recruiter_products`. Point the URI at the same named database as the web app. Percent-encode credentials in the URI. Never reuse the web app's write credential. The following example assumes approval for non-sensitive test data.
 
 ~~~dotenv
 INVENTRIX_AI_ENVIRONMENT=development
@@ -33,7 +34,12 @@ INVENTRIX_AI_ENABLED=true
 INVENTRIX_AI_DATA_APPROVED=true
 MONGODB_READONLY_URI=mongodb+srv://reader:replace_me@cluster.example/inventrix
 GEMINI_API_KEY=replace_me
-INVENTRIX_AI_DOCUMENTS_ENABLED=false
+INVENTRIX_AI_DOCUMENTS_ENABLED=true
+GEMINI_RPM=12
+GEMINI_DAILY_LIMIT=450
+QDRANT_URL=https://your-cluster.cloud.qdrant.io
+QDRANT_READ_API_KEY=replace_me
+INVENTRIX_AI_STATE_URI=mongodb+srv://state:replace_me@cluster.example/inventrix_security
 ~~~
 
 The worker loads its local file when `INVENTRIX_AI_ENVIRONMENT` is absent from the parent shell. Setting that variable in the process selects environment-only configuration. Shell values override files. Restart both processes after editing configuration.
@@ -68,9 +74,114 @@ Expect 200 and 401 respectively. A 404 for the second check means the workspace 
 2. Wait for the request budget if needed. Ask `SKU ABC delivery time?` and `Which low-stock products have suppliers whose delivery time exceeds seven days?`. With no applicable documents expect an evidence gap. With a reviewed match check the version, page, quote and comparison. Seven days is within the threshold.
 3. Check staff denial of agreements and summary, workspace reset, suspension, offline send blocking and the two-minute history expiry. Confirm that pending edits stay excluded. Verify no chat response is available from the service worker while offline.
 
+## Temporary PDF chats
+
+The **Upload PDFs** button sits immediately left of **New chat**. Signed-in members with inventory access, including staff and public demo accounts, can ask about their own non-sensitive text PDFs. The same panel can answer document questions, check synced workspace inventory and match items across both. Use **Exit PDFs** to recover the workspace conversation. The recruiter picker and reviewed workspace agreements keep their existing publication and authorization rules.
+
+### One-time setup in Git Bash
+
+Use the existing cluster. Keep `INVENTRIX_AI_DOCUMENTS_ENABLED=true` and the existing `QDRANT_URL` and `QDRANT_READ_API_KEY` in FastAPI. After authorization to create the upload collection, run the following from the repository root. The hidden prompt takes a temporary Qdrant database manage key. The script checks the vector schema and creates missing indexes. It never resets a collection or publishes sample documents.
+
+~~~bash
+cd ai-backend
+bash scripts/setup_uploads.sh
+~~~
+
+Revoke the temporary key after setup. In [Qdrant Cloud](https://qdrant.tech/documentation/cloud/authentication/) create a separate granular database key with read/write permission **only** on `inventrix_chat_uploads_v1`. Verify the grant in the console. The service needs point query, upsert and deletion of expired points. Do not grant collection management or access to other collections. Set the following in `ai-backend/.env` locally and in the Render service when deploying.
+
+~~~dotenv
+QDRANT_UPLOAD_API_KEY=replace_with_upload_collection_only_key
+~~~
+
+Keep operator credentials out of runtime. No frontend environment changes or MongoDB publishing permissions are needed. Restart FastAPI and run the matching web build. Without the new key uploads return 424, while normal chat and pre-indexed agreements continue working. Disabling uploads also stops automatic cleanup. Plan cleanup of expired points before retiring this key.
+
+### Verification and limits
+
+- Select one to three text PDFs, then click **Upload and chat**. Each file is limited to 2 MiB, 24 pages, 12,000 characters per page and 32 chunks. Select files together or add them one at a time. Use **Manage** to add or detach files while keeping the conversation. Each filename must be distinct. Only queued files upload, one request at a time. Removing a file excludes it from future answers. Earlier turns retain their original citations. Six upload attempts per account per ten-minute window are allowed. A worker processes one upload at a time. Encrypted, scanned, form-enabled, annotated or unsafe documents may be rejected. Do not upload sensitive, personal or confidential information. Text goes to Gemini for embedding and selected passages go to Gemini for relevance ranking.
+- Try a synthetic policy with a delivery time on page two. Ask `Delivery kitne din mein hogi?`. Check the page and exact passage in **PDF sources**. Answers quote the document in its original language. Attaching a file never promotes it to an approved supplier agreement.
+- Attach two non-sensitive PDFs. Ask `How many PDFs are uploaded?` and `Summarize the PDF info.`. Expect the active file names and up to three cited highlights per file. Neither operation consumes additional Gemini requests.
+- Ask `Are the items mentioned in the PDF available in my inventory?`. Check returned counts against synced active products. A labeled SKU with no match differs from zero stock. The comparison uses literal product names and SKU codes, reports up to ten results and declines a complete scan above 1,000 products. It does not infer aliases, substitute products or unrecorded items. Unrecognized names may be omitted. Ask `Stock for SKU ABC` with an actual test SKU to check the normal signed inventory path while PDFs remain attached.
+- Open multiple sources at once. The verified excerpts arrive with the answer. Check the browser network panel for zero new requests on expansion. Send a question on a slow connection and confirm it leaves the input immediately with progress underneath. Cancelling or failing a request restores the draft when access remains valid.
+- Closing the assistant, switching context or disconnecting detaches temporary files. An open PDF thread expires at its earliest file deadline. Reopening a detached file requires another upload. The service rejects expired searches after 24 hours and runs cleanup at startup and hourly. Physical cleanup may occur later while the service sleeps. Cancelling does not undo an upload already processed by the server.
+
+## Public demo accounts
+
+The sign-in and signup cards expose **Try Demo**. Copy an email and its public password, then sign in normally. The signup panel also links to sign-in. The six synthetic addresses use reserved example domains. The public credentials in `lib/demoAccounts.js` are intentionally visible. Never reuse them on private accounts. Set `ORGANIZATION_ONBOARDING_ENABLED=true` in the web server environment, including on Vercel. Keep the usual NextAuth and AI configuration. Rebuild the frontend and restart the matching FastAPI worker for signed demo quota classification.
+
+Use Node 24 from the repository root with a single explicit `MONGODB_URI` in the selected environment file. An already exported shell variable takes precedence, so clear it in the subshell below. Confirm the URI selects the intended application database. The seeding commands require write privileges, index creation and MongoDB transactions. They work with an existing Atlas replica set. Stop traffic while provisioning. No email verification, joining code or manual registration is needed for these six users.
+
+~~~bash
+cd /c/RIZWI/Projects/Inventrix
+(
+  unset MONGODB_URI
+  node --env-file=.env scripts/02-create-demo-accounts.mjs &&
+  node --env-file=.env scripts/02-create-demo-accounts.mjs --apply &&
+  node --env-file=.env scripts/03-seed-demo-inventory.mjs &&
+  node --env-file=.env scripts/03-seed-demo-inventory.mjs --apply
+)
+~~~
+
+Without `--apply` each script previews its operation. The second script creates missing teams with verified bcrypt logins and approved memberships. It checks for conflicts before accepting an existing team. The third seeds six categories, 24 products and 264 movements per organization. A version marker prevents duplicate seeding even after visitors edit inventory. Running it again preserves edits. Review legacy indexes with `scripts/inventory-index-review.mjs` before rollout. The scripts do not remove indexes.
+
+| Team | Example SKU | Roles |
+| --- | --- | --- |
+| Juniper Retail | SCN-10 | Admin, warehouse staff, sales staff |
+| Harborline Supply | HAM-16 | Admin, warehouse staff, sales staff |
+
+Each team shares stock and writes. Changes by another visitor using the same account or team can appear in your session. Use fictional data only. Admins can inspect the team. Demo membership changes, join requests and invitations are blocked to keep the six public accounts available. Both staff can update stock. Warehouse staff can manage categories and sales staff can export subject to ordinary route permissions. The regular assistant reads the selected team's synced inventory. The separate **I'm a recruiter** picker always uses its fixed sample documents and sample stock. Demo seed scripts do not publish agreements or populate Qdrant.
+
+For verification, sign in as the Juniper admin. Compare `Stock for SKU SCN-10` with Products, record a small offline stock movement and reconnect. Confirm the updated quantity after synchronization in a second Juniper staff login. Sign in to Harborline in a separate profile and check that SCN-10 is absent from Products and the workspace assistant. Use **I'm a recruiter** for the shared PDF walkthrough below.
+
+### Optional full reset
+
+Seeding does not require a reset. This separate script permanently clears all documents in the selected Inventrix application database, including legacy and active users, private organizations, inventory, agreement snapshots, shared samples and any unrelated collections there. It retains collections and indexes. It does not reset another database, browser IndexedDB or Qdrant. Removing a MongoDB agreement record can orphan vectors. Republish the synthetic samples after a reset if the picker is enabled.
+
+First stop all clients, sync pending changes, take and verify a restorable backup and review the preview. Use a dedicated database and check the cluster in your URI. Only run the second command if every listed document may be deleted. A terminal confirmation matching the database and total is required. If Git Bash does not expose an interactive terminal, use `winpty node` for the reset invocation. The transaction aborts on a changed count. The script refuses administrative databases, unsupported collections and the separate security store.
+
+~~~bash
+(unset MONGODB_URI; node --env-file=.env scripts/01-reset-inventrix.mjs)
+# Destructive, optional and separately authorized
+(unset MONGODB_URI; node --env-file=.env scripts/01-reset-inventrix.mjs --apply)
+~~~
+
+## Recruiter publication
+
+Use the existing cluster. Give FastAPI a read-only Qdrant database key scoped to `inventrix_recruiter_demo_v1` and `inventrix_workspace_documents_v1`. Keep `inventrix_synthetic_ge2_768_v1` and its evaluation credentials separate. Use a scoped MongoDB reader rather than `readAnyDatabase`. The state URI selects a different database on the same Atlas cluster and is mandatory in production. Local development without it has process-local generation limits only and must stay private.
+
+Validate the bundled synthetic corpus locally first. This command has no provider or database calls.
+
+~~~bash
+cd /c/RIZWI/Projects/Inventrix/ai-backend
+.venv/Scripts/python.exe -m scripts.publish_recruiter
+~~~
+
+**Only after separate authorization for cloud writes**, run the following once from that directory in Git Bash. Use an operator-only MongoDB URI selecting the same database as the web app with find and insert on `recruiter_products`. The temporary Qdrant credential needs collection and payload index creation plus point read/write access. Use the cluster HTTPS REST endpoint. Never put operator credentials in either runtime or paste keys into commands.
+
+For Git Bash, use the backend `.env` for `QDRANT_URL`, `QDRANT_READ_API_KEY`, `GEMINI_API_KEY` and `MONGODB_READONLY_URI`. The helper asks for the temporary Qdrant manage key and an operator MongoDB URI in hidden prompts. Confirm the operator URI targets the same Atlas cluster and named application database. The script compares database names. Never enter the database password alone.
+
+~~~bash
+cd /c/RIZWI/Projects/Inventrix/ai-backend
+bash scripts/setup_recruiter.sh
+~~~
+
+The final read-only check must print `"ready": true`. To repeat only the check use `.venv/Scripts/python.exe -m scripts.publish_recruiter --check`. A 424 during activation indicates that the agreements or synthetic inventory could not be verified. Check publication, runtime read grants and connectivity. The original PDF preview can still work when activation fails. Scripts 02 and 03 seed dashboard accounts and inventory only.
+
+Expect eight products and 40 verified points, with three document embedding calls on a fresh target. A repeat against identical content inserts zero records and embeds zero documents. The operator also ensures the empty workspace collection exists. Publication can partially finish across systems. Rerun after a transient failure, inspect any conflicting evidence and never clear a collection to retry. Revoke temporary write access afterwards. Runtime permissions must cover collection details, point counts, retrieval and filtered queries. No runtime process creates collections or embeds the PDFs.
+
+## Signed-in recruiter demo
+
+Use an approved organization login with inventory access. The picker requires the published samples and enabled documents. Normal workspace stock queries do not require the samples. Existing workspace roles apply outside the picker.
+
+1. Open **Ask Inventrix** in the left panel, then select **I'm a recruiter** to open the centered PDF picker. Preview the SCN-10 PDF and select it. Choose **Activate**. After validation, the picker closes and the original chat input regains focus. Confirm five active sections and ask `How long does standard delivery take for SKU SCN-10?`. Compare the answer with page 2 and expand its citation. Ask about an unselected SKU's agreement to verify missing evidence.
+2. Select **Change** beside the PDF count and choose **Add all 8**. A changed selection starts a fresh demo conversation. Canceling the picker keeps the previous selection and answers. Expect 40 sections. All eight products remain available for stock questions regardless of document selection. Try `Stock for SKU SCN-10` and expect four units.
+3. Ask `Which low-stock products have suppliers whose delivery time exceeds seven days?`. The evidence supports SCN-10 at 12 days. ROL-80 is exactly seven days and BIN-24 takes four. PRT-42 has a five-to-ten-day range, so coverage is uncertain. Check applicable citations. Try a return, warranty or payment question and the blocked delete example.
+4. Choose **Exit demo** to restore the previous workspace chat and unsent draft in the same panel. Closing or disconnecting discards the demo conversation. The workspace's two-minute offline policy is unchanged. Only fictional inputs should be submitted to Gemini.
+
+After publication, ask `SKU SCN-10 ki delivery kitne din mein hogi?`. Restart the worker with read-only credentials and repeat without publishing again. Verify the same 12-day clause and 40 points. Check that no document embedding calls occurred. A worker verifies the bundled PDFs against Qdrant on first use. Missing or conflicting evidence blocks activation. Only search queries need new embeddings.
+
 ## Optional agreement publication
 
-Use a separate operator process and an approved, reviewed source. There is no public upload endpoint. Do not reuse the synthetic collection. The initial publisher supports one immutable snapshot per organization. Keep inputs outside the web project or under the ignored `ai-backend/private-agreements/` directory. A minimal `catalog.json` has this shape. Replace all example IDs with reviewed 24-character lowercase hex IDs. Product and organization IDs must match active records.
+Use a separate operator process and an approved, reviewed source. Temporary chat uploads cannot publish reviewed agreements. Do not reuse the synthetic collection. The initial publisher supports one immutable snapshot per organization. Keep inputs outside the web project or under the ignored `ai-backend/private-agreements/` directory. A minimal `catalog.json` has this shape. Replace all example IDs with reviewed 24-character lowercase hex IDs. Product and organization IDs must match active records.
 
 ~~~json
 {
@@ -90,14 +201,16 @@ From `ai-backend` preview locally without credentials or external writes.
 .venv/Scripts/python.exe -m scripts.agreements private-agreements
 ~~~
 
-After separate authorization, supply `MONGODB_INGEST_URI` (find products and snapshots, insert snapshots), `GEMINI_API_KEY`, `QDRANT_URL`, temporary `QDRANT_INGEST_API_KEY` and `INVENTRIX_AI_DATA_APPROVED=true` only in the operator's process. Run the same command with `--publish-reviewed <printed-revision>`. Publication creates and verifies a new `inventrix_workspace_<revision>` collection first, then inserts the reviewed catalog, PDFs and revision into `ai_agreements`. A failed publish can leave an unreferenced collection. Inspect it before any separately approved cleanup. No automatic replacement or deletion occurs.
+After separate authorization, supply `MONGODB_INGEST_URI` (find products and snapshots, insert snapshots), `GEMINI_API_KEY`, `QDRANT_URL`, temporary `QDRANT_INGEST_API_KEY` and `INVENTRIX_AI_DATA_APPROVED=true` only in the operator's process. Run the same command with `--publish-reviewed <printed-revision>`. Publication fills and verifies the organization partition in `inventrix_workspace_documents_v1` first, then inserts the reviewed catalog, PDFs and revision into `ai_agreements`. A failed publish can leave unreferenced points. Inspect it before any separately approved cleanup. No automatic replacement or deletion occurs.
 
-Revoke the temporary write credential. Set `INVENTRIX_AI_DOCUMENTS_ENABLED=true`, `QDRANT_URL` and `QDRANT_READ_API_KEY` on FastAPI with read access to the published collection. Restart and repeat the checks. Disable documents for a global rollback. An authorized operator can revoke a snapshot by setting its `enabled` field to false. Product or SKU mismatches block use until reviewed.
+If an earlier release used `inventrix_workspace_<revision>` collections, run the reviewed publisher with the same authorized catalog bytes and PDFs before switching readers. It accepts a byte-identical enabled MongoDB snapshot and only fills missing points in the new organization partition. A disabled or different snapshot blocks publication. Leave previous collections intact during migration and rollback.
+
+Revoke the temporary write credential. Set `INVENTRIX_AI_DOCUMENTS_ENABLED=true`, `QDRANT_URL` and `QDRANT_READ_API_KEY` on FastAPI with read access to the published collection. Restart and repeat the checks. Unset the upload key and disable documents for a global rollback. An authorized operator can revoke a snapshot by setting its `enabled` field to false. Product or SKU mismatches block use until reviewed.
 
 ## Release procedure after separate approval
 
 - Build a [Render web service](https://render.com/docs/web-services) with root directory `ai-backend` and the included Dockerfile. It installs locked runtime dependencies, runs one non-root Uvicorn worker and binds `0.0.0.0` on `PORT`. Use `/ready` as the health check. Verify the base image tags and build in staging first.
 - Use new production keys. Supply worker settings directly, including `INVENTRIX_AI_ENVIRONMENT=production`, `INVENTRIX_AI_DOCS_ENABLED=false` and `INVENTRIX_AI_STATE_URI`. This URI must select a separate named security database. Give its dedicated user insert, find, update and TTL index creation access on `ai_security`. No business writes are required. The worker rejects ingestion credentials. Confirm network access to the database and both enabled providers.
 - On Vercel retain the correct canonical HTTPS `NEXTAUTH_URL`, set the same web flags, the production signing key and `INVENTRIX_AI_URL=https://your-service.onrender.com`. Deploy the updated Next.js code with the public workspace flag at build time. [Next.js embeds public variables at build time](https://nextjs.org/docs/app/guides/environment-variables). The browser receives no provider secrets. Verify that request deadlines fit the hosting plan, including cold starts.
-- Monitor sanitized request IDs, route templates, response codes and duration. Watch 401/403 spikes, 429s, 5xx errors and latency near the 35-second gateway timeout. The web gateway limits chat to 30 attempts per user per minute. Shared security state also caps each signed stage at 30 per user per minute. Gemini planning and composition share a process-local default of five attempts per minute and 50 per rolling day. Retries count. Embeddings are separate. Restarting resets the local budget. Keep a single worker and monitor project usage independently.
+- Monitor sanitized request IDs, route templates, response codes and duration. Watch 401/403 spikes, 429s, 5xx errors and latency near the 35-second gateway timeout. The web gateway limits chat to 30 attempts per user per minute. Shared security state also caps each signed stage at 30 per user per minute. Each shared demo login allows four questions per fixed minute. In production a shared MongoDB ledger limits planning, composition and retries to 12 attempts per rolling minute and 450 per rolling day across workers. Public demo accounts and signed-in picker requests share a smaller 8/300 allowance within that ceiling. Embeddings have separate global 80/900 and demo 45/650 request caps. These limits exclude operator runs and other clients. Monitor [provider project usage](https://ai.google.dev/gemini-api/docs/rate-limits), token limits, cold starts and hosting allowances separately. No additional paid service is required by the code. Free capacity and availability depend on the account.
 - To stop chat, set `INVENTRIX_AI_ENABLED=false` on the web server and redeploy. Unset the public flag and rebuild to hide the button. Disable the worker flag and restart to remove the chat routes. Verify ordinary inventory and offline sync separately. Preserve all business data, keys and collections during rollback unless rotation or cleanup is explicitly authorized.

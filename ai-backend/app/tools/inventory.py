@@ -10,7 +10,7 @@ from pydantic import ValidationError
 from pymongo.asynchronous.database import AsyncDatabase
 from pymongo.errors import PyMongoError
 
-from ..security.access import AccessVerifier, ToolClaims
+from ..security.access import AccessVerifier, DocumentStockClaims, ToolClaims
 from .contracts import (
     Counts, Details, DetailsCall, LowStockCall, Movement, MovementsCall,
     Result, Stock, StockCall, Summary, SummaryCall, ToolCall,
@@ -54,7 +54,16 @@ async def execute_inventory(token: str, verifier: AccessVerifier, db: AsyncDatab
         raise HTTPException(503) from None
 
 
-async def _read(grant: ToolClaims, db: AsyncDatabase) -> Result:
+async def document_stock(grant: DocumentStockClaims, db: AsyncDatabase) -> Result:
+    """Called only after verifying a dedicated, document-bound stock grant."""
+    try:
+        async with asyncio.timeout(2):
+            return await _read(grant, db)
+    except (PyMongoError, TimeoutError, ValidationError, ValueError, KeyError):
+        raise HTTPException(503) from None
+
+
+async def _read(grant: ToolClaims | DocumentStockClaims, db: AsyncDatabase) -> Result:
     call = grant.call
     org = ObjectId(grant.org)
     # Require scalar ownership even for malformed records with array-valued keys.
@@ -67,6 +76,12 @@ async def _read(grant: ToolClaims, db: AsyncDatabase) -> Result:
     def result(rows, status="ok", **window):
         return Result(tool=call.tool, retrieved_at=datetime.now(UTC), status=status,
                       rows=tuple(rows), **window)
+
+    if isinstance(grant, DocumentStockClaims):
+        docs = await _find(db.products, active, stock, order, SUMMARY_LIMIT + 1)
+        if len(docs) > SUMMARY_LIMIT:
+            return result([], "partial")
+        return result([_validate(Stock, doc) for doc in docs])
 
     if isinstance(call, SummaryCall):
         projection = {"_id": 0, "currentStock": 1, "minimumStock": 1}

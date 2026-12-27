@@ -32,6 +32,8 @@ async def synthetic_request(self, contents, config, usage):
         text = contents.lower()
         action = "hybrid" if "low-stock" in text else "delivery" if "delivery" in text else "stock"
         part = {"functionCall": {"name": FUNCTION, "args": {"action": action}}}
+    elif "passages" in json.loads(contents):
+        part = {"text": "[0]"}
     else:
         part = {"text": json.dumps(json.loads(contents)["facts"])}
     return types.GenerateContentResponse.model_validate({

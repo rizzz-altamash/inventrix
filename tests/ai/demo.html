@@ -1,0 +1,73 @@
+<!doctype html>
+<title>Try Demo walkthrough</title>
+<img src="/demo-gate" alt="">
+<iframe src="/auth/signup" width="1280" height="960"></iframe>
+<output>Starting</output>
+<script type="module">
+  const frame = document.querySelector('iframe');
+  const output = document.querySelector('output');
+  const page = () => frame.contentDocument;
+  const select = selector => page()?.querySelector(selector);
+  const wait = ms => new Promise(done => setTimeout(done, ms));
+  async function until(label, read) {
+    output.textContent = label;
+    const end = performance.now() + 70000;
+    while (performance.now() < end) {
+      const value = read();
+      if (value) return value;
+      await wait(100);
+    }
+    output.textContent = label + ' / ' + (page()?.location.pathname || 'no page') + ' / ' +
+      (page()?.readyState || 'not ready') + ' / ' + (select('h1')?.textContent || 'no heading');
+    throw Error(label);
+  }
+  try {
+    for (const path of ['/auth/signup', '/auth/signin']) {
+      if (path.endsWith('signin')) frame.src = path;
+      const trigger = await until('Hydrate ' + path, () => {
+        const button = select('[aria-controls="demo-accounts"]');
+        return page()?.location.pathname === path && button &&
+          Object.keys(button).some(k => k.startsWith('__reactProps')) && button;
+      });
+      const card = trigger.closest('section');
+      const center = card.getBoundingClientRect().left;
+      trigger.click();
+      const panel = await until('Open account picker', () => select('#demo-accounts'));
+      await wait(700);
+      output.textContent = 'Desktop layout';
+      if (card.getBoundingClientRect().left >= center - 100 ||
+          panel.getBoundingClientRect().left < card.getBoundingClientRect().right) throw Error();
+      const fields = panel.querySelectorAll('button[aria-label^="Copy"]');
+      output.textContent = 'Copy controls';
+      if (fields.length !== 12) throw Error();
+      let value;
+      Object.defineProperty(frame.contentWindow.navigator, 'clipboard', { value: {
+        writeText: async text => { value = text; }
+      }, configurable: true });
+      for (const field of fields) {
+        field.click();
+        if (value !== field.textContent) throw Error();
+      }
+      if (path.endsWith('signup')) {
+        frame.width = '375';
+        await wait(650);
+        output.textContent = 'Mobile overflow';
+        if (panel.scrollWidth > panel.clientWidth || page().documentElement.scrollWidth > 375) throw Error();
+        select('[aria-label="Close demo accounts"]').click();
+        await until('Close accounts', () => !select('#demo-accounts'));
+        frame.width = '1280';
+      } else {
+        fields[0].click();
+        select('input[name=email]').value = value;
+        fields[1].click();
+        select('input[name=password]').value = value;
+        select('form').requestSubmit();
+      }
+    }
+    const assistant = await until('Normal dashboard', () => page()?.location.pathname === '/dashboard' &&
+      select('button[aria-label="Open inventory assistant"]'));
+    assistant.click();
+    await until('Workspace chat', () => select('dialog[open]')?.textContent.includes('Your workspace'));
+    output.textContent = 'passed';
+  } finally { await fetch('/demo-done'); }
+</script>

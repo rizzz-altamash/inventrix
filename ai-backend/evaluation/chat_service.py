@@ -106,6 +106,6 @@ async def chat(request: Request):
         "text": text, "status": result.status, "products": products,
         "retrieved": inventory.retrieved_at.isoformat().replace("+00:00", "Z") if inventory else None,
         "sources": [{"sku": c.sku, "chunk": c.chunk_id, "supplier": SUPPLIERS[c.supplier_id],
-                     "page": c.page, "version": c.version, "comparison": c.comparison}
+                     "page": c.page, "version": c.version, "comparison": c.comparison, "quote": c.quote}
                     for c in result.citations],
     }

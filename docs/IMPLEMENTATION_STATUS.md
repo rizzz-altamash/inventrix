@@ -1,5 +1,47 @@
 # Implementation status
 
+## 2026-12-28 | Multiple attachments and PDF inventory checks
+
+The owner confirmed external uploads work. The earlier PDF-only flow replaced previous selections and treated file counts, summaries and inventory comparisons as passage search. The updated `PdfUpload.jsx` and `Conversation.jsx` keep an editable selection. The gateway and chat contract route inventory questions separately. FastAPI `uploads.py`, `document_answers.py`, workspace, security and inventory modules validate the selected files, extract cited highlights and match items against authorized synced stock. See [verification](WORKSPACE_CHAT.md#verification-and-limits).
+
+No dependency, environment, collection or reindexing change is required. Restart both local services with matching code. A live cloud check of the new behavior and production deployment remain pending. No real credentials or cloud records were changed.
+
+## 2026-12-27 | Temporary PDF chat and source previews
+
+All six requested changes are implemented locally. `components/assistant/PdfUpload.jsx` opens from the existing left chat panel. `Conversation.jsx` renders a pending question immediately, restores recoverable drafts and omits the static workspace notice and history footer. `Response.jsx` expands multiple authorized excerpts locally. The workspace and development response contracts include verified quotes.
+
+The Next.js chat route, `lib/aiGateway.js`, `lib/chatContract.js` and FastAPI workspace verifier bind uploads and questions to current access. `app/uploads.py` handles temporary evidence, scoped Qdrant storage, Gemini passage selection and expiry. Existing dependencies suffice. See the [operator setup and limitations](WORKSPACE_CHAT.md#temporary-pdf-chats) and [local evidence](EVALUATION.md). Cloud provisioning, a restricted upload key, a live non-sensitive smoke test and production deployment remain pending. No real environment files were edited.
+
+## 2026-12-27 | Picker readiness
+
+The signed-in picker now checks both hosted agreements and synthetic inventory on activation. After initial diagnostics found missing data, the owner ran [publication](WORKSPACE_CHAT.md#recruiter-publication) and reported eight products, 40 verified points, a successful read check and working activation. These existing samples require no republishing for temporary chat uploads.
+
+## 2026-12-27 | Full Inventrix demo through regular sign-in
+
+- The [public demo guide](WORKSPACE_CHAT.md#public-demo-accounts) replaces the standalone guest session instructions. Sign-in and signup offer six copyable logins in `components/auth/DemoAccounts.jsx`. Normal NextAuth, dashboard, organization selection, Dexie and signed workspace chat remain in use. The guest page, API routes and cookie helper were removed at the owner's request. Existing guest cookies have no consumer. The separate signed-in PDF picker remains available.
+- `lib/demoAccounts.js` defines public samples for Juniper Retail and Harborline Supply. Each team has an admin and two staff. The approved seed scripts create verified organization accounts and inventory in the selected database when explicitly run. They do not require a reset. Team membership is fixed for demo identities. Edits are visible to anyone using that team. Only use fictional data. See D50 and D51.
+- No new dependencies or real environment edits. No existing database was cleared or populated. No deployment, commit or live AI run was performed. The optional reset affects all application documents in the selected database and requires explicit operator confirmation. Preserve an independent backup.
+- Next step is an authorized seed using scripts 02 and 03, followed by the two-team smoke check. Set `ORGANIZATION_ONBOARDING_ENABLED=true` on the web server. The normal assistant needs both updated services. The shared PDF walkthrough still needs the separate hosted sample publication. See [local checks](EVALUATION.md).
+
+## Historical recruiter finalization before shared account sign-in
+
+- [Setup, one-time publication and smoke checks](WORKSPACE_CHAT.md#recruiter-publication-and-guest-access). The sign-in page opens a 20-minute, revocable guest session. The same left-hand assistant supports guests and organization users, with a centered pre-indexed agreement picker. Guest questions use only the signed synthetic endpoint. The guest table comes from the bundled manifest. Stock tools read the matching MongoDB seed.
+- Review `app/auth/signin`, `app/auth/recruiter`, `app/api/recruiter`, `lib/recruiterSession.js`, `lib/aiGateway.js`, `components/assistant`, `ai-backend/app/{workspace,recruiter,agreements}.py`, provider budgets, retrieval and publication scripts. No dependency or lockfile changes. See [architecture](ARCHITECTURE.md), D47-D49 and [targeted evidence](EVALUATION.md).
+- The previous signed-in-only and in-memory demo descriptions below are historical. New runtime reads require the published recruiter collection, `recruiter_products` and read permissions. Existing organization publications using revision-specific collections require a separately authorized backfill. Production requires the shared security database. No real dotenv edits, remote writes, credential changes, deployment, commit or extended trial were performed.
+- Next proposed step is authorized synthetic publication and hosted smoke testing. Check the configured model, data terms, quotas, scoped keys, production container, Render cold start, Vercel web build and actual retrieval after restart. Block public rollout until verified.
+
+## Earlier verification before cloud and guest changes
+
+**2026-12-27 - Shared chat panel.** The centered recruiter dialog now handles only PDF selection, preview and indexing. Both add actions return to the original left-side Conversation panel. Demo and workspace histories and drafts remain separate. No backend or environment changes in this UI revision. The Chrome regression with Tailwind and Strict Mode passed for admin and staff fixtures, including layout, focus, cancellation, citations and workspace restoration. ESLint and diff checks passed. Demo responses were simulated.
+
+**2026-12-27 - Recruiter dialog opening fix.** React Strict Mode replayed the nested dialog's setup and cleanup. Its queued close event reached the parent assistant and cleared the demo. The assistant now handles only its own close events. The Chrome test reproduced the failure before the fix and passed afterward with admin and staff fixtures. It checks modal visibility and focus after two animation frames, preview, ingestion controls and return to the assistant. No live credentials or provider calls were used for this check.
+
+**2026-12-27 - Signed-in recruiter demo verified locally. Deployment pending.**
+
+- [Recruiter walkthrough](WORKSPACE_CHAT.md#signed-in-recruiter-demo). The workspace assistant opens a separate dialog for eight fictional Juniper Retail products and supplier agreements. No public link, cloud ingestion, live inventory access from the demo, or new dependencies. Sample indexes live in worker memory.
+- Changes cover `components/assistant/RecruiterDemo.jsx`, `Conversation.jsx`, `lib/aiGateway.js`, `lib/chatContract.js`, the signed FastAPI recruiter endpoint, `app/recruiter_assets`, Docker context, the PDF generator, tests and service settings. The owner approved enabling documents locally and increasing the local limits to 12 requests per minute and 450 per rolling day. No other local settings changed.
+- See [test evidence](EVALUATION.md). Next, verify the demo with a fresh provider key and a signed-in test organization before release. Review Atlas collection privileges, staging secrets and hosting separately. Real supplier publication remains optional and independently authorized.
+
 **2026-12-27 - Phase 1K implemented and verified locally. Production activation pending.**
 
 - [Setup and release checklist](WORKSPACE_CHAT.md). Use one workspace assistant with signed Next.js planning and execution, read-only stock, Gemini composition and optional operator-reviewed Qdrant evidence. The legacy split launchers are development fixtures. This supersedes the December 26 local startup guidance.

@@ -90,7 +90,7 @@ function Choices({ user }) {
           </button>
         ))}
       </div>
-      {pending ? <p role="status">Request sent. Your current organization stays the same while you wait for approval.</p> :
+      {user.publicDemo ? <p>Demo accounts are assigned to one organization.</p> : pending ? <p role="status">Request sent. Your current organization stays the same while you wait for approval.</p> :
         <details>
           <summary className={link + ' cursor-pointer'}>Join another organization</summary>
           <form method="post" className="mt-3 space-y-3" onSubmit={event => {

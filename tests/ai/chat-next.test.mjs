@@ -8,6 +8,9 @@ import { cpSync, mkdtempDisposableSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import bcrypt from 'bcryptjs';
 import mongoose from 'mongoose';
+import { createAccounts } from '../../scripts/02-create-demo-accounts.mjs';
+import { seedInventory } from '../../scripts/03-seed-demo-inventory.mjs';
+import { demoOrganizations } from '../../lib/demoAccounts.js';
 import { startReplica } from '../database/replica.mjs';
 import { startWorker } from '../../scripts/ai-chat-dev.mjs';
 import { workspaceKey } from '../../lib/workspace.js';
@@ -19,6 +22,7 @@ function workspaceWorker(base, uri) {
     cwd: resolve('ai-backend'), windowsHide: true, stdio: ['ignore', 'pipe', 'inherit'],
     env: { ...base, INVENTRIX_AI_ENABLED: 'true', INVENTRIX_AI_ENVIRONMENT: 'production',
       INVENTRIX_AI_DATA_APPROVED: 'true', GEMINI_API_KEY: 'dummy', MONGODB_READONLY_URI: uri,
+      INVENTRIX_AI_DOCUMENTS_ENABLED: 'true', QDRANT_URL: 'fixture', QDRANT_READ_API_KEY: 'dummy', QDRANT_UPLOAD_API_KEY: 'pdf-test',
       INVENTRIX_AI_STATE_URI: uri.replace(/\/[^/]+\?/, '/isolated_security?'),
       INVENTRIX_AI_PUBLIC_KEY: publicKey.export({ type: 'spki', format: 'pem' }) }
   });
@@ -35,7 +39,7 @@ function workspaceWorker(base, uri) {
   return { backend, ready };
 }
 
-for (const workspace of [false, true]) test('NextAuth through the chat route, workspace=' + workspace, { timeout: 150000 }, async () => {
+for (const workspace of [false, true]) test('NextAuth through the chat route, workspace=' + workspace, { timeout: 340000 }, async () => {
   const root = mkdtempDisposableSync(resolve('tests/ai/next-fixture-'));
   const children = [];
   const track = child => {
@@ -49,6 +53,10 @@ for (const workspace of [false, true]) test('NextAuth through the chat route, wo
     const replica = client.options.replicaSet;
     assert.match(replica, /^inventrix_[a-f0-9]{32}$/);
     const uri = `mongodb://127.0.0.1:${port}/${name}?directConnection=true&replicaSet=${replica}`;
+    if (workspace) {
+      await createAccounts(db, true);
+      await seedInventory(db, true);
+    }
     const email = 'chat@example.invalid', password = randomUUID();
     const { insertedId: userId } = await db.collection('users').insertOne({
       name: 'Chat Fixture', email, password: await bcrypt.hash(password, 6),
@@ -63,9 +71,27 @@ for (const workspace of [false, true]) test('NextAuth through the chat route, wo
     await db.collection('products').insertOne({
       organizationId, sku: 'ABC', name: 'Sample', status: 'active', currentStock: 12, minimumStock: 4
     });
-    for (const entry of ['app/api/auth/[...nextauth]', 'app/api/ai/chat', 'models', 'lib',
+    if (workspace) await db.collection('products').insertOne({
+      organizationId, sku: 'SCN-10', name: 'Barcode scanner', status: 'active', currentStock: 17, minimumStock: 5
+    });
+    for (const entry of ['app/api/auth/[...nextauth]', 'app/api/ai/chat', 'app/api/products/route.js', 'app/api/organizations', 'models', 'lib',
       'jsconfig.json', 'package.json']) {
       cpSync(entry, resolve(root.path, entry), { recursive: true });
+    }
+    if (workspace && process.env.INVENTRIX_BROWSER) {
+      for (const entry of ['app/api', 'app/auth', 'app/dashboard', 'app/globals.css', 'components', 'context',
+        'hooks', 'postcss.config.mjs', 'ai-backend/app/recruiter_assets/catalog.json'])
+        cpSync(entry, resolve(root.path, entry), { recursive: true });
+      // Limit Tailwind discovery to application sources, excluding the ephemeral Chrome profile.
+      writeFileSync(resolve(root.path, 'app/globals.css'),
+        '@import "tailwindcss" source(none); @source "../components/auth"; @source "./auth";');
+      cpSync('tests/ai/demo.html', resolve(root.path, 'public/demo.html'));
+      writeFileSync(resolve(root.path, 'app/layout.js'), [
+        "import Auth from '@/components/auth/SessionProvider';",
+        "import Inventory from '@/context/InventoryProvider';",
+        "import './globals.css';",
+        'export default function Layout({children}) { return <html><body><Auth><Inventory>{children}</Inventory></Auth></body></html>; }'
+      ].join('\n'));
     }
     const base = Object.fromEntries(Object.entries(process.env).filter(([key]) =>
       /^(path|systemroot|windir|temp|tmp|userprofile|home|localappdata|appdata|comspec|pathext)$/i.test(key)));
@@ -81,7 +107,13 @@ for (const workspace of [false, true]) test('NextAuth through the chat route, wo
         process.env.NEXTAUTH_URL = 'http://127.0.0.1:' + port;
         const app = require('next')({ dev: true, hostname: '127.0.0.1', port });
         await app.prepare();
-        server.on('request', app.getRequestHandler());
+        const handle = app.getRequestHandler();
+        let gate;
+        server.on('request', (req, res) => {
+          if (req.url === '/demo-gate') gate = res;
+          else if (req.url === '/demo-done') { gate?.end(); res.end(); }
+          else handle(req, res);
+        });
         process.send(port);
       });
     `);
@@ -105,6 +137,57 @@ for (const workspace of [false, true]) test('NextAuth through the chat route, wo
       }
       return res;
     }
+    if (workspace) {
+      if (process.env.INVENTRIX_BROWSER) {
+        for (const path of ['/auth/signup', '/auth/signin', '/api/auth/session']) {
+          const res = await fetch(origin + path);
+          assert.equal(res.status, 200);
+          await res.text();
+        }
+        const browser = spawn(process.env.INVENTRIX_BROWSER, ['--headless=new', '--no-first-run',
+          '--disable-background-networking', '--disable-sync', '--disable-extensions', '--disable-gpu',
+          '--user-data-dir=' + resolve(root.path, 'profile'), '--dump-dom', origin + '/demo.html'],
+        { windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'], timeout: 200000 });
+        let dom = '';
+        browser.stdout.on('data', chunk => { dom += chunk; });
+        await once(browser, 'close');
+        assert.equal(dom.match(/<output>(.*?)<[/]output>/)?.[1], 'passed');
+      }
+      for (const org of demoOrganizations) {
+        for (const account of org.accounts) {
+          const { csrfToken } = await (await request('/api/auth/csrf')).json();
+          const login = await request('/api/auth/callback/credentials', {
+            method: 'POST', body: new URLSearchParams({ csrfToken, email: account.email,
+              password: account.password, json: 'true' })
+          });
+          assert.equal(login.status, 200);
+          const { user } = await (await request('/api/auth/session')).json();
+          assert.equal(user?.organizationName, org.name);
+          assert.equal(user.role, account.role);
+          assert.equal(user.publicDemo, true);
+          const headers = { 'content-type': 'application/json', 'X-Inventrix-Workspace': workspaceKey(user) };
+          const result = await request('/api/products?limit=100', { headers });
+          assert.equal(result.status, 200);
+          const { products } = await result.json();
+          assert.equal(products.length, 24);
+          assert.ok(products.every(p => p.organizationId === user.organizationId));
+          assert.equal('costPrice' in products[0], account.role === 'admin');
+          for (const action of ['join', 'team', 'join-code']) {
+            assert.equal((await request('/api/organizations/' + action,
+              { method: 'POST', headers, body: '{}' })).status, 403);
+          }
+          const query = sku => request('/api/ai/chat', {
+            method: 'POST', headers, body: JSON.stringify({ question: 'Stock for SKU ' + sku })
+          });
+          const local = await query(products[0].sku);
+          assert.equal(local.status, 200);
+          assert.equal((await local.json()).products[0].currentStock, products[0].currentStock);
+          const foreign = await query(org === demoOrganizations[0] ? 'HAM-16' : 'SCN-10');
+          assert.equal((await foreign.json()).status, 'not_found');
+          cookies.clear();
+        }
+      }
+    }
     const { csrfToken } = await (await request('/api/auth/csrf')).json();
     assert.ok(csrfToken);
     const login = await request('/api/auth/callback/credentials', {
@@ -113,21 +196,63 @@ for (const workspace of [false, true]) test('NextAuth through the chat route, wo
     assert.equal(login.status, 200);
     const { user } = await (await request('/api/auth/session')).json();
     assert.equal(user?.role, 'staff');
-    const ask = question => request('/api/ai/chat', {
-      method: 'POST', headers: { 'content-type': 'application/json', 'X-Inventrix-Workspace': workspaceKey(user) },
-      body: JSON.stringify({ question })
+    const send = (payload, extra = {}) => request('/api/ai/chat', {
+      method: 'POST', headers: { 'content-type': 'application/json', 'X-Inventrix-Workspace': workspaceKey(user), ...extra },
+      body: JSON.stringify(payload)
     });
+    const ask = question => send({ question });
     const stock = await ask('Stock for SKU ABC');
     assert.equal(stock.status, 200);
     assert.equal((await stock.json()).products[0].currentStock, 12);
     if (workspace) {
       assert.equal((await (await ask('SKU ABC delivery time?')).json()).status, 'denied');
       assert.equal((await (await ask('Delete SKU ABC')).json()).status, 'denied');
+      const demo = ['SCN-10'];
+      const { pdf } = await (await send({ demo, preview: true })).json();
+      assert.equal(pdf.slice(0, 5), 'JVBER');
+      const upload = await send({ filename: 'Terms.pdf', pdf }, { 'X-Inventrix-Upload': 'pdf' });
+      assert.equal(upload.status, 200);
+      const { document } = await upload.json();
+      const answer = await send({ documents: [document], question: 'Delivery kitne din mein hogi?' });
+      assert.equal(answer.status, 200);
+      const evidence = (await answer.json()).sources[0];
+      assert.equal(evidence.document, document);
+      assert.equal(evidence.filename, 'Terms.pdf');
+      assert.match(evidence.quote, /delivery/i);
+      const second = (await (await send({ demo: ['BIN-24'], preview: true })).json()).pdf;
+      const uploaded = await send({ filename: 'Bins.pdf', pdf: second }, { 'X-Inventrix-Upload': 'pdf' });
+      assert.equal(uploaded.status, 200);
+      const documents = [document, (await uploaded.json()).document];
+      const attached = async question => {
+        const res = await send({ documents, question });
+        assert.equal(res.status, 200, question);
+        return res.json();
+      };
+      const count = await attached('How many pdfs are uploaded?');
+      assert.match(count.text, /2 PDFs/);
+      assert.match(count.text, /Bins.pdf/);
+      const summary = await attached('Summarize the pdf info.');
+      assert.deepEqual([...new Set(summary.sources.map(row => row.document))], documents);
+      const compared = await attached('Are the items mention in the pdf available in my inventory?');
+      assert.deepEqual(compared.products.map(row => [row.sku, row.currentStock]), [['SCN-10', 17]]);
+      assert.match(compared.text, /BIN-24.*no active SKU match/);
+      assert.ok(compared.sources.length >= 2);
+      assert.equal((await attached('Stock for SKU ABC')).products[0].currentStock, 12);
+      assert.equal((await attached('Delete the items in the PDF from my inventory')).status, 'denied');
+      assert.equal((await (await send({ demo, prepare: true })).json()).chunks, 5);
+      const demoAnswer = await (await send({ demo, question: 'SKU SCN-10 delivery time?' })).json();
+      assert.equal(demoAnswer.route, 'SEMANTIC');
+      assert.match(demoAnswer.sources[0].quote, /12 calendar days/);
+      const { sku, chunk } = demoAnswer.sources[0];
+      assert.match((await (await send({ demo, sku, chunk })).json()).quote, /12 calendar days/);
+      assert.equal((await send({ sku, chunk })).status, 403);
+      assert.equal((await (await send({ demo, question: 'Stock for SKU ABC' })).json()).status, 'not_found');
       assert.ok(await client.db('isolated_security').collection('ai_security').countDocuments() >= 3);
     } else {
       assert.equal((await ask('Show inventory summary')).status, 403);
     }
     await db.collection('memberships').updateOne({ userId }, { $set: { status: 'suspended' } });
+    if (workspace) assert.ok([401, 403, 409].includes((await send({ demo: ['SCN-10'], prepare: true })).status));
     assert.ok([401, 403, 409].includes((await ask('Stock for SKU ABC')).status));
   } finally {
     for (const [child, closed] of children.reverse()) {

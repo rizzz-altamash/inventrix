@@ -12,6 +12,7 @@ from pydantic import Field
 from qdrant_client import QdrantClient, models
 
 from ..ingestion.registry import Chunk, Registry
+from ..providers.contracts import RateLimited
 from ..security.access import ObjectId
 from ..suppliers.resolution import FixtureScope
 from ..tools.contracts import Sku, StrictModel
@@ -93,13 +94,19 @@ class DenseIndex:
             raise RetrievalError("Invalid embedding batch")
         return values.tolist()
 
+    def payload(self, chunk):
+        return _payload(chunk, self._model)
+
+    def document_filters(self, allowed):
+        return []
+
     def _batches(self, chunks):
         for start in range(0, len(chunks), 16):
             batch = chunks[start:start + 16]
             vectors = self._vectors([chunk.text for chunk in batch], documents=True)
             yield [
                 models.PointStruct(id=_point_id(chunk), vector=vector,
-                                   payload=_payload(chunk, self._model))
+                                   payload=self.payload(chunk))
                 for chunk, vector in zip(batch, vectors, strict=True)
             ]
 
@@ -148,6 +155,7 @@ class DenseIndex:
                 _match("model", self._model),
                 models.FieldCondition(key="supplier", match=models.MatchAny(
                     any=sorted({row.document.supplier_id for row in allowed.values()}))),
+                *self.document_filters(allowed),
                 models.HasIdCondition(has_id=list(allowed)),
             ])
             try:
@@ -155,7 +163,7 @@ class DenseIndex:
                     self._collection, query=self._vectors([query.text])[0], query_filter=filters,
                     limit=query.k, score_threshold=threshold, with_payload=True, with_vectors=False,
                 ).points
-            except RetrievalError:
+            except (RetrievalError, RateLimited):
                 raise
             except Exception:
                 raise RetrievalError("Vector search failed") from None
@@ -164,7 +172,7 @@ class DenseIndex:
             for point in points:
                 chunk = current.get(point.id)
                 if (chunk is None or chunk != allowed.get(point.id)
-                        or point.payload != _payload(chunk, self._model)
+                        or point.payload != self.payload(chunk)
                         or not isfinite(point.score) or point.score < threshold):
                     raise RetrievalError("Evidence changed or failed validation")
                 hits.append(Hit(score=float(point.score), evidence=chunk))

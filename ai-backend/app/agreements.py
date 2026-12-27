@@ -9,7 +9,7 @@ from bson import ObjectId
 from .agents.evidence import TOPICS, extract
 from .agents.guards import safe_content
 from .ingestion.registry import Registry
-from .retrieval.cloud import CloudIndex
+from .retrieval.cloud import WORKSPACE, PersistentIndex
 from .suppliers.contracts import Catalog
 from .suppliers.resolution import FixtureScope, Reference
 
@@ -20,11 +20,11 @@ class Bundle:
     scope: FixtureScope
     registry: Registry
     revision: str
-    index: CloudIndex | None = None
+    index: PersistentIndex | None = None
 
     @property
     def collection(self):
-        return "inventrix_workspace_" + self.revision
+        return WORKSPACE
 
     def close(self):
         if self.index:
@@ -96,6 +96,6 @@ async def load(state, claims):
     if bundle.revision != row["revision"]:
         raise PermissionError
     await verify_products(state.inventory, bundle.catalog)
-    bundle.index = await asyncio.to_thread(CloudIndex, state.cloud, bundle.registry, bundle.scope,
-                                           state.encoder, collection=bundle.collection)
+    index = PersistentIndex(state.cloud, bundle.registry, bundle.scope, state.encoder, collection=WORKSPACE)
+    bundle.index = await asyncio.to_thread(index.verified)
     return bundle

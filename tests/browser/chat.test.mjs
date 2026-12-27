@@ -10,6 +10,8 @@ import { join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import { createRequire } from 'node:module';
 import webpack from 'webpack';
+import postcss from 'postcss';
+import tailwind from '@tailwindcss/postcss';
 import { handleChat } from '../../lib/aiGateway.js';
 import { workspaceKey } from '../../lib/workspace.js';
 import User from '../../models/User.js';
@@ -74,14 +76,17 @@ test('assistant panel through signed ' + mode + ' gateway and local FastAPI', { 
     if (error || stats.hasErrors()) fail(error || Error(stats.toString('errors-only')));
     else done();
   }));
-  const [service] = await Promise.all([endpoint, bundle]);
+  const css = postcss([tailwind()]).process(
+    '@import "tailwindcss" source(none); @source "../../components/assistant";',
+    { from: resolve('tests/browser/chat.css') });
+  const [service, styles] = await Promise.all([endpoint, css, bundle]);
   let result, gate, origin;
   const config = { mode, enabled: true, production: false, service, session: async () => ({ user }),
     signingKey: privateKey.export({ type: 'pkcs8', format: 'pem' }), limit: async () => true, send: fetch };
   const server = createServer(async (req, res) => {
     if (req.url === '/') {
       res.setHeader('Content-Type', 'text/html');
-      res.end('<div id="app"></div><img src="/gate"><script>window.fixture=' +
+      res.end('<style>' + styles.css + '</style><div id="app"></div><img src="/gate"><script>window.fixture=' +
         JSON.stringify(workspaceKey(user)) + ';window.chatMode=' + JSON.stringify(mode) +
         '</script><script src="/app.js"></script>');
     } else if (req.url === '/app.js') {

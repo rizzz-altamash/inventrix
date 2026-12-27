@@ -9,7 +9,7 @@ from bson import ObjectId
 from pymongo import AsyncMongoClient
 
 from app.agreements import build, verify_products
-from app.retrieval.cloud import cloud_client, create_snapshot
+from app.retrieval.cloud import cloud_client, publish
 from app.retrieval.gemini import gemini_encoder
 from app.suppliers.contracts import Catalog
 
@@ -38,15 +38,19 @@ async def main():
     async with AsyncMongoClient(os.environ["MONGODB_INGEST_URI"], serverSelectionTimeoutMS=5000) as client:
         db = client.get_default_database()
         org = ObjectId(catalog.organization_id)
-        if await db.ai_agreements.find_one({"_id": org}, {"_id": 1}):
-            raise SystemExit("Existing workspace snapshot. No replacement performed.")
+        snapshot = dict(_id=org, enabled=True, revision=bundle.revision, catalog=raw, files=files)
+        existing = await db.ai_agreements.find_one({"_id": org})
+        if existing is not None and existing != snapshot:
+            raise SystemExit("Different or disabled workspace snapshot. No replacement performed.")
         await verify_products(db, catalog)
         with cloud_client(os.environ["QDRANT_URL"], os.environ["QDRANT_INGEST_API_KEY"]) as cloud, \
                 gemini_encoder(os.environ["GEMINI_API_KEY"]) as encoder:
-            create_snapshot(cloud, bundle.registry, bundle.scope, encoder, collection=bundle.collection)
+            publish(cloud, bundle.registry, bundle.scope, encoder, collection=bundle.collection)
         await verify_products(db, catalog)
-        await db.ai_agreements.insert_one(dict(_id=org, enabled=True, revision=bundle.revision,
-                                               catalog=raw, files=files))
+        if existing is None:
+            await db.ai_agreements.insert_one(snapshot)
+        elif await db.ai_agreements.find_one({"_id": org}) != snapshot:
+            raise SystemExit("Snapshot changed during publication.")
         print("Published verified snapshot")
 
 

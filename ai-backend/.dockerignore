@@ -5,3 +5,5 @@
 !app/
 !app/**/
 !app/**/*.py
+!app/recruiter_assets/*.json
+!app/recruiter_assets/*.pdf

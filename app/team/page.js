@@ -18,7 +18,7 @@ const labels = {
 const button = 'rounded-lg border border-slate-300 px-4 py-2 font-semibold hover:border-indigo-500 disabled:opacity-50';
 const primary = 'rounded-lg bg-indigo-700 px-4 py-2 font-semibold text-white hover:bg-indigo-800 disabled:opacity-50';
 
-function Member({ member, status, refresh }) {
+function Member({ member, status, refresh, readOnly }) {
   const request = useWorkspaceFetch();
   const [permissions, setPermissions] = useState(member.permissions);
   const [reason, setReason] = useState('');
@@ -56,7 +56,7 @@ function Member({ member, status, refresh }) {
       </p>
       {member.reason && <p className="mt-3 break-words">Reason: {member.reason}</p>}
       {member.email && status !== 'rejected' && (
-        <fieldset disabled={busy} className="mt-4 space-y-4">
+        <fieldset disabled={busy || readOnly} className="mt-4 space-y-4">
           {(pending || active) && !confirm && (
             <div className="grid gap-3 rounded-xl bg-slate-50 p-4 sm:grid-cols-2">
               {staffPermissions.map(value => (
@@ -103,7 +103,7 @@ function Member({ member, status, refresh }) {
 
 function Team({ user }) {
   const request = useWorkspaceFetch();
-  const [status, setStatus] = useState('pending');
+  const [status, setStatus] = useState(user.publicDemo ? 'approved' : 'pending');
   const [page, setPage] = useState(1);
   const [revision, setRevision] = useState(0);
   const [message, setMessage] = useState('');
@@ -158,7 +158,7 @@ function Team({ user }) {
       {failed ? <LoadError label="team" retry={refresh} /> : !data ? <p role="status">Loading team...</p> :
         data.members.length ? (
           <div className="grid gap-4 lg:grid-cols-2">
-            {data.members.map(member => <Member key={member.membershipId} member={member} status={status} refresh={refresh} />)}
+            {data.members.map(member => <Member readOnly={user.publicDemo} key={member.membershipId} member={member} status={status} refresh={refresh} />)}
           </div>
         ) : <p className="rounded-xl bg-white p-8 text-center">No {tabs[status].toLowerCase()} staff requests.</p>}
       {data?.pages > 1 && <div className="flex items-center justify-center gap-3">

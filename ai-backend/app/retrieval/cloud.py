@@ -78,3 +78,82 @@ class CloudIndex(DenseIndex):
         with self._lock:
             self._ids.clear()
             self._client = None
+
+
+RECRUITER = "inventrix_recruiter_demo_v1"
+WORKSPACE = "inventrix_workspace_documents_v1"
+
+
+def ensure_collection(client, collection):
+    """Operator only. Never recreate or clear an existing collection."""
+    if collection not in (RECRUITER, WORKSPACE):
+        raise RetrievalError("Unexpected publication target")
+    if not client.collection_exists(collection):
+        if not client.create_collection(collection, vectors_config=models.VectorParams(
+                size=GeminiEncoder.dimension, distance=models.Distance.COSINE)):
+            raise RetrievalError("Collection creation failed")
+    info = client.get_collection(collection)
+    _check_vectors(info)
+    for field in (*FILTER_FIELDS, "document"):
+        if field not in info.payload_schema:
+            client.create_payload_index(collection, field, field_schema=models.PayloadSchemaType.KEYWORD,
+                                        wait=True)
+
+
+def _check_vectors(info):
+    vectors = info.config.params.vectors
+    if (not isinstance(vectors, models.VectorParams) or vectors.size != GeminiEncoder.dimension
+            or vectors.distance != models.Distance.COSINE):
+        raise RetrievalError("Unexpected collection configuration")
+
+
+class PersistentIndex(CloudIndex):
+    """A single verified organization inside a persistent hosted collection."""
+
+    def __init__(self, client, registry, scope, encoder, *, collection):
+        if collection not in (RECRUITER, WORKSPACE):
+            raise RetrievalError("Invalid collection")
+        DenseIndex.__init__(self, registry, encoder)
+        self._collection = collection
+        self._client = client
+        self.org = scope.organization_id
+        self._chunks = {_point_id(c): c for c in _snapshot(registry, scope)}
+
+    def payload(self, chunk):
+        return {**super().payload(chunk), "skus": self._registry.skus(chunk),
+                "citation": chunk.chunk_id, "sha256": chunk.content_hash}
+
+    def document_filters(self, allowed):
+        ids = sorted({chunk.document.document_id for chunk in allowed.values()})
+        return [models.FieldCondition(key="document", match=models.MatchAny(any=ids))]
+
+    def missing(self):
+        _check_vectors(self._client.get_collection(self._collection))
+        rows = self._client.retrieve(self._collection, ids=list(self._chunks),
+                                     with_payload=True, with_vectors=False)
+        if any(row.id not in self._chunks or row.payload != self.payload(self._chunks[row.id])
+               for row in rows):
+            raise RetrievalError("Conflicting evidence")
+        filters = None if self._collection == RECRUITER else models.Filter(must=[
+            models.FieldCondition(key="organization", match=models.MatchValue(value=self.org))])
+        if self._client.count(self._collection, count_filter=filters, exact=True).count != len(rows):
+            raise RetrievalError("Unexpected existing evidence")
+        found = {row.id for row in rows}
+        return [chunk for key, chunk in self._chunks.items() if key not in found]
+
+    def verified(self):
+        if self.missing():
+            raise RetrievalError("Incomplete evidence")
+        self._ids = set(self._chunks)
+        return self
+
+
+def publish(client, registry, scope, encoder, *, collection):
+    """Fill missing points only. Existing mismatches require operator review."""
+    ensure_collection(client, collection)
+    index = PersistentIndex(client, registry, scope, encoder, collection=collection)
+    missing = index.missing()
+    for points in index._batches(missing):
+        client.upsert(collection, points=points, wait=True)
+    index.verified()
+    return len(missing)

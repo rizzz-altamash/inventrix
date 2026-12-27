@@ -12,7 +12,10 @@ export function POST(request) {
       ['gemini', 'inventory'].includes(mode),
     production: process.env.NODE_ENV === 'production',
     session: async () => getServerSession((await import('@/lib/auth')).authOptions),
-    limit: id => takeAttempt('ai-chat', id, 30, 60_000),
+    limit: async (id, input, publicDemo) =>
+      await takeAttempt('ai-chat', id, 30, 60_000) &&
+      (!input.pdf || await takeAttempt('pdf-uploads', id, 6, 600_000)) &&
+      (!publicDemo || !input.question || await takeAttempt('demo-questions', id, 4, 60_000)),
     send: fetch,
     origin: process.env.NEXTAUTH_URL,
     service: process.env.INVENTRIX_AI_URL,

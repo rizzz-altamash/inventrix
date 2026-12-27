@@ -14,6 +14,7 @@ from pymongo import AsyncMongoClient, ReturnDocument
 from pymongo.errors import DuplicateKeyError, PyMongoError
 
 from . import agreements
+from .uploads import Uploads
 from .agents.evidence import TOPICS, extract
 from .agents.grounded import ask_grounded
 from .agents.guards import normalize, verify_inventory
@@ -21,12 +22,14 @@ from .agents.planner import Action
 from .agents.workflow import Agent, decide, inventory_call
 from .providers.contracts import GeminiSettings, ProviderFailure, RateLimited
 from .providers.gemini import planner
+from .providers.quota import quota_scope
 from .providers.generation import GeminiGenerator
+from .recruiter import Recruiter
 from .retrieval.cloud import cloud_client
 from .retrieval.gemini import gemini_encoder
 from .retrieval.search import RetrievalError
 from .tools.contracts import Sku, Stock, StrictModel
-from .tools.inventory import execute_inventory
+from .tools.inventory import document_stock, execute_inventory
 
 
 class WorkspaceSettings(BaseSettings):
@@ -43,10 +46,11 @@ class WorkspaceSettings(BaseSettings):
     mongodb_ingest_uri: SecretStr | None = None
     inventrix_ai_private_key: SecretStr | None = None
     gemini_api_key: SecretStr | None = None
-    gemini_rpm: int = 5
-    gemini_daily_limit: int = 50
+    gemini_rpm: int = Field(default=12, ge=1, le=12)
+    gemini_daily_limit: int = Field(default=450, ge=1, le=450)
     qdrant_url: str = ""
     qdrant_read_api_key: SecretStr | None = None
+    qdrant_upload_api_key: SecretStr | None = None
     qdrant_ingest_api_key: SecretStr | None = None
 
     def check(self):
@@ -59,6 +63,9 @@ class WorkspaceSettings(BaseSettings):
             raise RuntimeError("The signing key belongs only on the web server.")
         if self.mongodb_ingest_uri or self.qdrant_ingest_api_key:
             raise RuntimeError("Remove ingestion credentials from the runtime.")
+        if self.qdrant_upload_api_key and (not self.inventrix_ai_documents_enabled or
+                                           self.qdrant_upload_api_key == self.qdrant_read_api_key):
+            raise RuntimeError("Uploads require documents and a separate collection-scoped key.")
         if self.inventrix_ai_documents_enabled and not (self.qdrant_url and self.qdrant_read_api_key):
             raise RuntimeError("Agreement retrieval requires Qdrant read credentials.")
 
@@ -109,8 +116,9 @@ async def authenticate(request):
     if request.url.query or request.headers.get("content-type") != "application/json":
         raise HTTPException(400)
     body = bytearray()
+    limit = 2801200 if request.url.path == "/v1/upload" else 8192
     async for part in request.stream():
-        if len(body) + len(part) > 8192:
+        if len(body) + len(part) > limit:
             raise HTTPException(400)
         body.extend(part)
     if sha256(body).hexdigest() != claims.digest or time.time() >= claims.exp:
@@ -136,7 +144,7 @@ def render(reply, bundle):
     return dict(text=text, status=answer.status, products=products,
                 retrieved=inventory.retrieved_at.isoformat().replace("+00:00", "Z") if inventory else None,
                 sources=[dict(sku=c.sku, chunk=c.chunk_id, supplier=suppliers[c.supplier_id],
-                              page=c.page, version=c.version, comparison=c.comparison)
+                              page=c.page, version=c.version, comparison=c.comparison, quote=c.quote)
                          for c in answer.citations])
 
 
@@ -203,19 +211,41 @@ async def dispatch(request: Request):
     try:
         async with asyncio.timeout(32):
             claims, body = await authenticate(request)
-            if request.url.path == "/v1/plan":
-                item = Question.model_validate_json(body)
+            with quota_scope(state.security, claims.publicDemo or request.url.path == "/v1/recruiter"):
+                if request.url.path in ("/v1/upload", "/v1/documents"):
+                    if not state.uploads:
+                        raise HTTPException(424)
+                    if request.url.path == "/v1/upload":
+                        return await state.uploads.publish(claims, body)
+
+                    async def read_stock(item):
+                        grant = state.access_verifier.verify_document_stock(item.grant)
+                        binding = ":".join([item.login, ",".join(item.documents), item.question])
+                        if (grant.call.digest != sha256(binding.encode()).hexdigest() or
+                                (grant.org, grant.role, grant.sub, grant.membership) !=
+                                (claims.org, claims.role, claims.sub, claims.membership)):
+                            raise HTTPException(403)
+                        await consume(state.security, grant)
+                        return await document_stock(grant, state.inventory)
+
+                    return await state.uploads.ask(claims, body, state.planner, read_stock)
+                if request.url.path == "/v1/recruiter":
+                    if not state.documents:
+                        raise HTTPException(404)
+                    return await state.recruiter.respond(body, state.planner, state.generator, render)
+                if request.url.path == "/v1/plan":
+                    item = Question.model_validate_json(body)
+                    try:
+                        question = normalize(item.question)
+                        action, sku = decide(await state.planner(question), question, claims.role)
+                    except PermissionError:
+                        action, sku = Action.REFUSE, ""
+                    return {"action": action, "call": inventory_call(action, sku)}
                 try:
-                    question = normalize(item.question)
-                    action, sku = decide(await state.planner(question), question, claims.role)
-                except PermissionError:
-                    action, sku = Action.REFUSE, ""
-                return {"action": action, "call": inventory_call(action, sku)}
-            try:
-                item = Execution.model_validate_json(body)
-            except ValidationError:
-                item = Source.model_validate_json(body)
-            return await execute(state, claims, item)
+                    item = Execution.model_validate_json(body)
+                except ValidationError:
+                    item = Source.model_validate_json(body)
+                return await execute(state, claims, item)
     except HTTPException:
         raise
     except ValidationError:
@@ -252,20 +282,33 @@ def attach(app, config):
                         raise RuntimeError("Separate security database required")
                     state.security = db.ai_security
                     await state.security.create_index("expires", expireAfterSeconds=0)
+                state.uploads = None
                 state.documents = config.inventrix_ai_documents_enabled
                 if state.documents:
                     state.cloud = stack.enter_context(cloud_client(
                         config.qdrant_url, config.qdrant_read_api_key.get_secret_value()))
                     state.encoder = stack.enter_context(gemini_encoder(config.gemini_api_key.get_secret_value()))
+                    state.recruiter = Recruiter(state.encoder, state.cloud, state.inventory.recruiter_products)
+                    stack.callback(state.recruiter.close)
+                    if config.qdrant_upload_api_key:
+                        uploads = stack.enter_context(cloud_client(
+                            config.qdrant_url, config.qdrant_upload_api_key.get_secret_value()))
+                        state.uploads = Uploads(uploads, state.encoder)
                 settings = GeminiSettings(api_key=config.gemini_api_key, rpm=config.gemini_rpm,
                                           daily_limit=config.gemini_daily_limit)
                 state.planner = await stack.enter_async_context(planner(settings))
                 state.generator = GeminiGenerator(state.planner)
             except Exception:
                 raise RuntimeError("Workspace initialization failed. Check credentials and service access.") from None
-            yield
+            cleanup = asyncio.create_task(state.uploads.cleanup()) if state.uploads else None
+            try:
+                yield
+            finally:
+                if cleanup:
+                    cleanup.cancel()
+                    await asyncio.gather(cleanup, return_exceptions=True)
 
     router = APIRouter(lifespan=runtime)
-    for path in ("/v1/plan", "/v1/assistant"):
+    for path in ("/v1/plan", "/v1/assistant", "/v1/recruiter", "/v1/upload", "/v1/documents"):
         router.add_api_route(path, dispatch, methods=["POST"])
     app.include_router(router)

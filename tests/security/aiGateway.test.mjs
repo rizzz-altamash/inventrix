@@ -277,3 +277,116 @@ test('workspace signs each stage, binds the SKU and rechecks membership before g
   config.service = 'http://127.0.0.1:8000';
   assert.equal((await handleChat(chatRequest(), config)).status, 503);
 });
+
+test('recruiter requests are signed only for the demo and subject to current workspace access', async () => {
+  config.mode = 'workspace';
+  config.enabled = true;
+  const demo = ['SCN-10'];
+  const payload = { demo, prepare: true };
+  const send = body => handleChat(chatRequest(body), config);
+  for (const invalid of [{ ...payload, grant: 'fake' }, { ...payload, demo: [] },
+    { ...payload, demo: [...demo, ...demo] }, { ...payload, question: 'stock' },
+    { ...payload, demo: ['../other.pdf'] }]) {
+    assert.equal((await send(invalid)).status, 400);
+  }
+  assert.equal(calls.length, 0);
+  config.send = async (url, options) => {
+    calls.push([url, options]);
+    return Response.json({ ready: demo, chunks: 5 });
+  };
+  const res = await send(payload);
+  assert.equal(res.status, 200);
+  assert.equal(res.headers.get('cache-control'), 'private, no-store');
+  const [[url, options]] = calls;
+  assert.equal(url.pathname, '/v1/recruiter');
+  const claims = JSON.parse(Buffer.from(options.headers.Authorization.split('.')[1], 'base64url'));
+  assert.equal(claims.action, 'POST /v1/recruiter');
+  assert.equal(claims.role, 'staff');
+  assert.deepEqual(JSON.parse(options.body), payload);
+  config.send = async () => new Response(null, { status: 424 });
+  assert.equal((await send(payload)).status, 424);
+  config.send = async () => {
+    approved = false;
+    return Response.json({ ready: demo, chunks: 5 });
+  };
+  assert.equal((await send(payload)).status, 403);
+  config.session = async () => null;
+  assert.equal((await send(payload)).status, 401);
+});
+
+test('PDF requests bind the current login and reject forged scopes and unselected evidence', async () => {
+  config.mode = 'workspace';
+  config.enabled = true;
+  const upload = { filename: 'Terms.pdf', pdf: 'JVBERi0=' };
+  const header = { 'X-Inventrix-Upload': 'pdf' };
+  const document = 'a'.repeat(32);
+  const question = { documents: [document], question: 'Payment terms?' };
+  const send = (body, headers) => handleChat(chatRequest(body, headers), config);
+  for (const invalid of [upload, { ...question, login: 'forged' }, { ...question, demo: ['SKU'] },
+    { ...question, documents: [] }, { ...question, grant: 'fake' }]) {
+    assert.equal((await send(invalid)).status, 400);
+  }
+  assert.equal((await send({ ...upload, login: 'fake' }, header)).status, 400);
+  assert.equal((await send({ ...upload, filename: '../terms.pdf' }, header)).status, 400);
+  assert.equal(calls.length, 0);
+  const source = { document, filename: upload.filename, page: 1, quote: 'Due in 30 days', chunk: 'f'.repeat(64) };
+  config.send = async (url, options) => {
+    calls.push([url.pathname, JSON.parse(options.body),
+      JSON.parse(Buffer.from(options.headers.Authorization.split('.')[1], 'base64url'))]);
+    return Response.json(url.pathname === '/v1/upload'
+      ? { document, filename: upload.filename, expires: 1234, pages: 1, chunks: 1 }
+      : { ...sample, sources: [source] });
+  };
+  const result = await send(upload, header);
+  assert.equal(result.status, 200);
+  assert.equal((await result.json()).login, undefined);
+  assert.equal((await send(question)).status, 200);
+  assert.equal(calls[0][2].action, 'POST /v1/upload');
+  assert.equal(calls[1][2].action, 'POST /v1/documents');
+  assert.match(calls[0][1].login, /^[a-f0-9]{64}$/);
+  assert.equal(calls[0][1].login, calls[1][1].login);
+  source.document = 'b'.repeat(32);
+  assert.equal((await send(question)).status, 503);
+  source.document = document;
+  let count = 0;
+  config.session = async () => ({ user: { ...user, selectionId: String(count++) } });
+  assert.equal((await send(question)).status, 409);
+});
+
+test('attached questions only authorize stock for explicit comparisons or workspace requests', async () => {
+  config.mode = 'workspace';
+  config.enabled = true;
+  const documents = ['1'.repeat(32), '2'.repeat(32)];
+  const send = question => handleChat(chatRequest({ documents, question }), config);
+  const row = { sku: 'SCAN-12', name: 'Scanner', currentStock: 5, minimumStock: 2 };
+  const source = { document: documents[0], filename: 'List.pdf', page: 1, quote: 'Scanner', chunk: 'f'.repeat(64) };
+  const response = { ...sample, products: [row], retrieved: new Date().toISOString(), sources: [source] };
+  config.send = async (url, options) => {
+    const data = JSON.parse(options.body);
+    calls.push([url.pathname, data]);
+    if (url.pathname === '/v1/plan') return Response.json({ action: 'stock', call: { tool: 'get_product_stock', sku: 'A' } });
+    return Response.json(url.pathname === '/v1/assistant' ? sample : response);
+  };
+  for (const question of ['How many PDFs are uploaded?', 'Summarize the pdf info.', 'How many PDFs are available?',
+    'What warranty applies?', 'Summarize the inventory PDF']) {
+    assert.equal((await send(question)).status, 503, 'a plain document response cannot include products');
+    const [route, data] = calls.at(-1);
+    assert.equal(route, '/v1/documents');
+    assert.equal(data.grant, undefined);
+  }
+  for (const question of ['Are the items mention in the pdf available in my inventory?',
+    'PDF ke products mere stock mein hain?', 'Are these items available?']) {
+    assert.equal((await send(question)).status, 200);
+    const [route, data] = calls.at(-1);
+    assert.equal(route, '/v1/documents');
+    assert.deepEqual(data.documents, documents);
+    const claims = JSON.parse(Buffer.from(data.grant.split('.')[1], 'base64url'));
+    assert.equal(claims.call.tool, 'match_document_stock');
+    assert.equal(claims.exp - claims.iat, 5);
+    assert.equal(claims.org, user.organizationId);
+  }
+  assert.equal((await send('Stock for SKU A?')).status, 200);
+  assert.deepEqual(calls.at(-2), ['/v1/plan', { question: 'Stock for SKU A?' }]);
+  assert.equal(calls.at(-1)[0], '/v1/assistant');
+  assert.equal(calls.at(-1)[1].documents, undefined);
+});

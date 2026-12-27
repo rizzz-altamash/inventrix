@@ -17,8 +17,9 @@ from app.factory import create_app
 from app.providers.contracts import GeminiSettings
 from app.providers.gemini import GeminiPlanner
 from app.providers.generation import GeminiGenerator
-from app.retrieval.cloud import create_snapshot
+from app.retrieval.cloud import publish
 from app.workspace import WorkspaceSettings, attach, consume
+from scripts import agreements as publisher
 from tests.build_supplier_pdfs import delivery, render
 from tests.chat_fixtures import SampleEncoder, synthetic_request
 from tests.test_access import bearer, key
@@ -53,8 +54,7 @@ async def test_shared_limits():
     assert exc.value.status_code == 401
 
 
-@pytest.mark.anyio
-async def test_workspace_evidence(key):
+def sample_agreement():
     org, product, supplier, doc = (str(i) * 24 for i in (2, 4, 5, 6))
     raw = json.dumps(dict(organization_id=org, products=[dict(product_id=product, sku="ABC")],
         suppliers=[dict(supplier_id=supplier, name="Acme")],
@@ -62,6 +62,43 @@ async def test_workspace_evidence(key):
         agreements=[dict(document_id=doc, version=1, supplier_id=supplier, products=[product],
                          state="published", effective_from="2020-01-01")]))
     files = [render("Acme", 1, "SKU ABC", [delivery(10)], workspace=True)]
+    return org, product, raw, files
+
+
+@pytest.mark.anyio
+async def test_publisher_backfills_only_identical_enabled_snapshots(tmp_path, monkeypatch):
+    org, _, raw, files = sample_agreement()
+    bundle = agreements.build(org, raw, files)
+    doc = bundle.catalog.agreements[0].document_id
+    (tmp_path / "catalog.json").write_text(raw, encoding="utf8")
+    (tmp_path / f"{doc}-v1.pdf").write_bytes(files[0])
+    monkeypatch.setattr("sys.argv", ["agreements", str(tmp_path), "--publish-reviewed", bundle.revision])
+    monkeypatch.setenv("INVENTRIX_AI_DATA_APPROVED", "true")
+    for name in ("MONGODB_INGEST_URI", "QDRANT_URL", "QDRANT_INGEST_API_KEY", "GEMINI_API_KEY"):
+        monkeypatch.setenv(name, "dummy")
+    with (patch.object(publisher, "AsyncMongoClient") as client,
+          patch.object(publisher, "verify_products"), patch.object(publisher, "cloud_client"),
+          patch.object(publisher, "gemini_encoder"), patch.object(publisher, "publish") as push):
+        connection = Mock()
+        client.return_value.__aenter__.return_value = connection
+        rows = connection.get_default_database.return_value.ai_agreements
+        rows.find_one = AsyncMock(return_value=None)
+        rows.insert_one = AsyncMock()
+        await publisher.main()
+        snapshot = rows.insert_one.await_args.args[0]
+        assert snapshot["_id"] == ObjectId(org)
+        rows.find_one.return_value = snapshot
+        await publisher.main()
+        rows.find_one.return_value = {**snapshot, "enabled": False}
+        with pytest.raises(SystemExit, match="disabled"):
+            await publisher.main()
+        rows.insert_one.assert_awaited_once()
+        assert push.call_count == 2 and push.call_args.kwargs["collection"] == agreements.WORKSPACE
+
+
+@pytest.mark.anyio
+async def test_workspace_evidence(key):
+    org, product, raw, files = sample_agreement()
     bundle = agreements.build(org, raw, files)
     with pytest.raises(ValueError):
         agreements.build("7" * 24, raw, files)
@@ -85,7 +122,14 @@ async def test_workspace_evidence(key):
     state.encoder = SampleEncoder()
     state.cloud = QdrantClient(":memory:")
     state.cloud.create_payload_index = Mock()
-    create_snapshot(state.cloud, bundle.registry, bundle.scope, state.encoder, collection=bundle.collection)
+    publish(state.cloud, bundle.registry, bundle.scope, state.encoder, collection=bundle.collection)
+
+    # Same SKU, supplier and document identifiers, different organization and terms.
+    other_org = "7" * 24
+    other = agreements.build(other_org, raw.replace(org, other_org),
+                             [render("Acme", 1, "SKU ABC", [delivery(15)], workspace=True)])
+    assert publish(state.cloud, other.registry, other.scope, state.encoder, collection=other.collection)
+    assert publish(state.cloud, bundle.registry, bundle.scope, state.encoder, collection=bundle.collection) == 0
 
     async def post(data, role="admin", path="/v1/assistant", expected=200):
         body = json.dumps(data).encode()
@@ -110,6 +154,7 @@ async def test_workspace_evidence(key):
                 state.documents = True
                 result = await post(item)
                 assert result["status"] == "ok" and "10 calendar days" in result["text"]
+                assert "Delivery takes 10" in result["sources"][0]["quote"]
                 source = dict(sku="ABC", chunk=result["sources"][0]["chunk"])
                 assert "Delivery takes 10" in (await post(source))["quote"]
                 await post(source, "staff", expected=403)
@@ -135,3 +180,28 @@ async def test_workspace_evidence(key):
                 await post(source, expected=404)
     finally:
         state.cloud.close()
+
+
+@pytest.mark.anyio
+async def test_provider_admission_survives_thread_handoff():
+    import asyncio
+    from app.providers.contracts import RateLimited
+    from app.providers.quota import quota_scope
+    from app.retrieval.gemini import GeminiEncoder
+
+    store = Mock()
+    api = Mock()
+    planner = GeminiPlanner(api, GeminiSettings(api_key="dummy"))
+    encoder = GeminiEncoder(api)
+    with patch("app.providers.quota.reserve", new_callable=AsyncMock,
+               side_effect=RateLimited("rate_limited")) as reserve:
+        with quota_scope(store, True):
+            with pytest.raises(RateLimited):
+                await planner("Stock for SKU SCN-10")
+            reserve.assert_awaited_once_with(store, "generation", True,
+                                            planner.budget.minute, planner.budget.day)
+            with pytest.raises(RateLimited):
+                await asyncio.to_thread(encoder.encode, ["SKU SCN-10 delivery time?"])
+            reserve.assert_awaited_with(store, "embedding", True, 80, 900)
+    api.generate_content.assert_not_called()
+    api.embed_content.assert_not_called()

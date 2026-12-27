@@ -39,7 +39,7 @@ export default function SignUp() {
   );
 
   return (
-    <AuthLayout title="Create your account" subtitle="Start an organization or join your team.">
+    <AuthLayout demo="signup" title="Create your account" subtitle="Start an organization or join your team.">
       <form method="post" onSubmit={submit}>
         <fieldset disabled={busy} className="space-y-3">
           <legend className="sr-only">Registration details</legend>
