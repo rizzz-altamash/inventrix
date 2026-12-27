@@ -36,7 +36,7 @@ async def _find(collection, query, projection, order, limit):
 
 async def execute_inventory(token: str, verifier: AccessVerifier, db: AsyncDatabase, *,
                             expected: tuple[str, str, ToolCall] | None = None,
-                            chat_only: bool = False) -> Result:
+                            chat_only: bool = False, authorize=None) -> Result:
     """Only entry point. The signed call is the entire input to the query builder."""
     grant = verifier.verify_tool(token)
     if chat_only and not isinstance(grant.call, (StockCall, LowStockCall, SummaryCall)):
@@ -45,6 +45,8 @@ async def execute_inventory(token: str, verifier: AccessVerifier, db: AsyncDatab
         raise HTTPException(403)
     if grant.role == "staff" and not isinstance(grant.call, (StockCall, LowStockCall)):
         raise HTTPException(403)
+    if authorize:
+        await authorize(grant)
     try:
         async with asyncio.timeout(2):
             return await _read(grant, db)

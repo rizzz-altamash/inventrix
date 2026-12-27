@@ -58,8 +58,8 @@ export default function InventoryProvider({ children }) {
   if (!user || target !== '/dashboard') return <AccessScreen />;
   const key = [user.id, user.selectionId, user.organizationId, user.role, user.permissions].join(':');
   const content = status === 'authenticated' ? <Workspace key={key}>{children}</Workspace> : <AccessScreen />;
-  if (process.env.NODE_ENV !== 'production' && user.organizationAccount &&
-      ['gemini', 'inventory'].includes(process.env.NEXT_PUBLIC_INVENTRIX_AI_MODE)) {
+  if (user.organizationAccount && (process.env.NEXT_PUBLIC_INVENTRIX_AI_MODE === 'workspace' ||
+      (process.env.NODE_ENV !== 'production' && ['gemini', 'inventory'].includes(process.env.NEXT_PUBLIC_INVENTRIX_AI_MODE)))) {
     return <ChatHistory user={user}>{content}</ChatHistory>;
   }
   return content;

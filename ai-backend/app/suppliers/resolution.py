@@ -1,4 +1,4 @@
-"""Pure synthetic joins. Scope comes from the fixture harness, never a browser."""
+"""Pure supplier joins over a server-authorized scope and immutable catalog."""
 
 from dataclasses import dataclass
 from datetime import date

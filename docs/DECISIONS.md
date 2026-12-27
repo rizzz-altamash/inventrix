@@ -1,5 +1,11 @@
 # Architecture decisions
 
+## Phase 1K release preparation, 2026-12-27
+
+- D42. Supersede the separate user experience in D41 with one workspace assistant. Keep the two isolated development launchers for reproducible tests. Require explicit feature and data approval settings. Keep private signing material in Next.js and provider credentials in FastAPI.
+- D43. Reauthorize between planning and execution. Issue short, single-operation stock grants after planning so a slow model cannot use up the grant while classifying. Use a dedicated database for shared replay checks and request counters in production.
+- D44. Require explicit reviewed links and controlled agreements. The product supplier display string cannot establish authority. Use one create-only snapshot per organization. Replacing snapshots, automating migrations and publishing real contracts require review. Keep the synthetic collection independent.
+
 The owner approved the architectural direction and Phase 0B documentation on 2026-12-24. Implementation, purchases, migrations and deployments remain separately authorized. See [architecture](ARCHITECTURE.md) and [status](IMPLEMENTATION_STATUS.md).
 
 ## Accepted direction

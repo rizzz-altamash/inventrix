@@ -10,7 +10,7 @@ from pymongo import AsyncMongoClient
 
 from .agents.guards import verify_inventory
 from .core.config import Settings, load_settings
-from .main import create_app
+from .factory import create_app
 from .tools.contracts import Stock, Summary
 from .tools.inventory import execute_inventory
 

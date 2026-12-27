@@ -36,7 +36,7 @@ def delivery(term):
     ])
 
 
-def render(supplier, version, applies, pages, *, catalog=False):
+def render(supplier, version, applies, pages, *, catalog=False, workspace=False):
     stream = BytesIO()
     pdf = Canvas(stream, pagesize=(460, 480), invariant=1, pageCompression=1)
     kind = "Product catalog" if catalog else "Supply agreement"
@@ -74,7 +74,7 @@ def render(supplier, version, applies, pages, *, catalog=False):
         assert y > 42
         pdf.setStrokeColor("#CAD8E0")
         pdf.line(30, 50, 430, 50)
-        label(30, 28, "INVENTRIX    /    SYNTHETIC FIXTURE", 9, "Helvetica-Bold", "#486379")
+        label(30, 28, "INVENTRIX" if workspace else "INVENTRIX    /    SYNTHETIC FIXTURE", 9, "Helvetica-Bold", "#486379")
         label(366, 28, f"Page {number} of {len(pages)}", 9)
         pdf.showPage()
     pdf.save()

@@ -1,5 +1,13 @@
 # Inventrix architecture
 
+## Phase 1K workspace boundary
+
+The [workspace guide](WORKSPACE_CHAT.md) supersedes older preview-only instructions. The authenticated Next.js chat route checks origin, session, selection, current membership and permissions. It signs the question digest for `POST /v1/plan`. FastAPI validates identity and normalized intent, then returns a bounded action and proposed call. Next.js checks the proposal and reauthorizes before signing an exact five-second inventory capability. A separate body-bound assertion covers `POST /v1/assistant`. FastAPI verifies user, membership, organization, role and operation and runs only fixed read queries. Next.js validates the response and current access again before release. No raw database query comes from Gemini.
+
+Supplier access requires an administrator. The operator verifies explicit product links and publishes reviewed PDF bytes and catalog metadata in MongoDB plus vectors and identifiers in a revision-specific Qdrant collection. Each request reconstructs the registry, checks the revision, active product mapping, applicable dates and authorized chunk IDs and validates supported clauses. Source expansion makes a new signed request. No applicable snapshot yields missing evidence. Rechecking the registry requires additional database reads and PDF parsing per request. Measure latency before growing the corpus.
+
+Production uses a separate TTL-indexed MongoDB security database for signed request IDs and per-user counters. This is the only worker write path. Startup pings configured MongoDB databases. Provider calls remain on demand. Previews and evaluation code are excluded from the production entry point. The two-minute offline history policy and existing inventory synchronization remain unchanged.
+
 This document separates the local application observed at `4d0348b` from the planned assistant. See [implementation status](IMPLEMENTATION_STATUS.md) for delivery evidence and [decisions](DECISIONS.md) for unresolved business rules.
 
 ## Application at the 0A audit

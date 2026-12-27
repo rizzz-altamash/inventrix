@@ -35,6 +35,17 @@ async function scenario() {
     }));
     return fetch(url, { ...options, headers: { ...options.headers, 'X-Inventrix-Workspace': window.fixture } });
   };
+  for (const admin of [true, false]) {
+    flushSync(() => root.render(<ChatHistory key={String(admin)} user={fixtureUser()}>
+      <Conversation mode="workspace" request={request} admin={admin} offline={false} pending={0} />
+    </ChatHistory>));
+    click('Open inventory assistant');
+    if (!text().includes('Ask Inventrix') || !text().includes('Your workspace') ||
+        text().includes('Sample workspace') || !suggestion('List low stock') ||
+        Boolean(suggestion('Show inventory summary')) !== admin ||
+        Boolean(suggestion('Which low-stock')) !== admin) throw Error('workspace actions');
+    click('Close assistant');
+  }
   const show = offline => flushSync(() => root.render(<ChatHistory user={fixtureUser()}>
     <Conversation mode={window.chatMode} request={request} admin offline={offline} pending={2} />
   </ChatHistory>));

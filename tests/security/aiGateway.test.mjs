@@ -251,3 +251,29 @@ if (process.env.INVENTRIX_TEST_AI === '1') {
     assert.equal(replay.status, 401);
   });
 }
+
+test('workspace signs each stage, binds the SKU and rechecks membership before granting', async () => {
+  config.enabled = true;
+  config.mode = 'workspace';
+  const plan = { action: 'stock', call: { tool: 'get_product_stock', sku: 'A' } };
+  const stages = [];
+  const decode = token => JSON.parse(Buffer.from(token.split('.')[1], 'base64url'));
+  config.send = async (url, options) => {
+    const token = decode(options.headers.Authorization);
+    stages.push([url.pathname, token, JSON.parse(options.body)]);
+    return Response.json(url.pathname === '/v1/plan' ? plan : sample);
+  };
+  assert.equal((await handleChat(chatRequest(), config)).status, 200);
+  assert.deepEqual(stages.map(s => s[0]), ['/v1/plan', '/v1/assistant']);
+  assert.equal(stages[0][1].scope, 'workspace:chat');
+  assert.equal(stages[1][1].action, 'POST /v1/assistant');
+  assert.deepEqual(decode(stages[1][2].grant).call, plan.call);
+  plan.call.sku = 'B';
+  assert.equal((await handleChat(chatRequest(), config)).status, 503);
+  plan.call.sku = 'A';
+  config.send = async () => { approved = false; return Response.json(plan); };
+  assert.equal((await handleChat(chatRequest(), config)).status, 403);
+  assert.equal(stages.length, 3);
+  config.service = 'http://127.0.0.1:8000';
+  assert.equal((await handleChat(chatRequest(), config)).status, 503);
+});

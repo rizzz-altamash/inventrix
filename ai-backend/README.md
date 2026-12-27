@@ -1,6 +1,10 @@
 # Inventrix AI service
 
-## Local startup for the signed assistant
+## Workspace assistant
+
+Use the [Phase 1K setup and release guide](../docs/WORKSPACE_CHAT.md) for the dashboard assistant, two-terminal startup, read-only database access, reviewed agreements, smoke checks and rollback. The standard ASGI entry point is `app.main:app`. The feature is off until configured on both services.
+
+## Historical development previews
 
 Run from the repository root in Git Bash. Stop any dev server on port 3000.
 Next.js needs MONGODB_URI, NEXTAUTH_SECRET, NEXTAUTH_URL (http://localhost:3000)
@@ -38,7 +42,7 @@ prompts. Neither requires a separate Uvicorn or npm command.
 Open http://localhost:3000/dashboard and sign in. The Gemini panel uses
 synthetic inventory and sample agreements. Workspace inventory mode is a
 separate deterministic preview. See the signed preview section for details.
-The standalone app.main service described below does not serve chat.
+The previews use app.chat. The enabled workspace service uses app.main.
 
 ## Phase 1J.2F Gemini evaluation
 
@@ -344,7 +348,7 @@ running the graph. Acceptance alone does not verify a correct routing decision.
 These are application safeguards. Reuse one planner per event loop.
 Restarting the planner resets its counters. Use shared project accounting
 before multi-worker deployment. The SDK reads the explicitly supplied key.
-The application does not load dotenv files.
+The evaluation commands use process variables. The workspace ASGI entry point also supports a local dotenv file.
 
 ## Phase 1J optimization replay
 

@@ -16,5 +16,9 @@ async def check_access(request: Request) -> Response:
     async for chunk in request.stream():
         if chunk:
             raise HTTPException(400)
-    verifier.verify(headers[0][7:])
+    claims = verifier.verify(headers[0][7:])
+    security = getattr(request.app.state, "security", None)
+    if security is not None:
+        from ..workspace import consume
+        await consume(security, claims, stage="/v1/access")
     return Response(status_code=204)

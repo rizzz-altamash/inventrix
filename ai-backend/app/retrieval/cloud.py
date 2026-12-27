@@ -1,4 +1,4 @@
-"""Create-only ingestion and read-only access for a separate synthetic collection."""
+"""Create-only ingestion and read-only access for a versioned collection."""
 
 import re
 from contextlib import contextmanager
@@ -31,44 +31,44 @@ def _snapshot(registry, scope):
     return chunks
 
 
-def _verify(client, chunks):
-    params = client.get_collection(COLLECTION).config.params.vectors
+def _verify(client, chunks, collection):
+    params = client.get_collection(collection).config.params.vectors
     if (not isinstance(params, models.VectorParams) or params.size != GeminiEncoder.dimension
             or params.distance != models.Distance.COSINE):
         raise RetrievalError("Unexpected vector configuration")
     expected = {_point_id(c): _payload(c, GeminiEncoder.model_id) for c in chunks}
-    if client.count(COLLECTION, exact=True).count != len(expected):
+    if client.count(collection, exact=True).count != len(expected):
         raise RetrievalError("Incomplete collection")
-    rows = client.retrieve(COLLECTION, ids=list(expected), with_payload=True, with_vectors=False)
+    rows = client.retrieve(collection, ids=list(expected), with_payload=True, with_vectors=False)
     if len(rows) != len(expected) or {row.id: row.payload for row in rows} != expected:
         raise RetrievalError("Stale or mismatched evidence")
     return set(expected)
 
 
-def create_snapshot(client, registry, scope, encoder):
+def create_snapshot(client, registry, scope, encoder, *, collection=COLLECTION):
     """Requires a dedicated ingest client. Never reuse or delete a collection."""
-    if client.collection_exists(COLLECTION):
+    if client.collection_exists(collection):
         raise RetrievalError("Collection already exists")
     chunks = _snapshot(registry, scope)
     batches = list(DenseIndex(registry, encoder)._batches(chunks))
-    if not client.create_collection(COLLECTION, vectors_config=models.VectorParams(
+    if not client.create_collection(collection, vectors_config=models.VectorParams(
             size=GeminiEncoder.dimension, distance=models.Distance.COSINE)):
         raise RetrievalError("Collection creation failed")
     for field in FILTER_FIELDS:
-        client.create_payload_index(COLLECTION, field, field_schema=models.PayloadSchemaType.KEYWORD,
+        client.create_payload_index(collection, field, field_schema=models.PayloadSchemaType.KEYWORD,
                                     wait=True)
     for points in batches:
-        client.upsert(COLLECTION, points=points, wait=True)
-    return len(_verify(client, chunks))
+        client.upsert(collection, points=points, wait=True)
+    return len(_verify(client, chunks, collection))
 
 
 class CloudIndex(DenseIndex):
     """Use only with a read-only database key. The caller owns the client."""
 
-    def __init__(self, client, registry, scope, encoder):
+    def __init__(self, client, registry, scope, encoder, *, collection=COLLECTION):
         super().__init__(registry, encoder)
-        self._collection = COLLECTION
-        self._ids = _verify(client, _snapshot(registry, scope))
+        self._collection = collection
+        self._ids = _verify(client, _snapshot(registry, scope), collection)
         self._client = client
 
     def rebuild(self, scope):

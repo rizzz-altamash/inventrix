@@ -1,4 +1,4 @@
-"""Single-process synthetic registry. Only complete, verified batches become visible."""
+"""Single-process evidence registry. Only complete, verified batches become visible."""
 
 from dataclasses import dataclass
 from datetime import date
@@ -40,7 +40,8 @@ def _stage(chunks: tuple[Chunk, ...]) -> dict[str, Chunk]:
 
 
 class Registry:
-    def __init__(self, catalog: Catalog):
+    def __init__(self, catalog: Catalog, *, workspace: bool = False):
+        self._workspace = workspace
         self._catalog = catalog
         self._versions = {
             Reference(document_id=row.document_id, version=row.version): row
@@ -102,7 +103,7 @@ class Registry:
         for number, page in enumerate(pages, 1):
             for section, text in sections(
                 page, supplier=supplier, kind=row.kind, version=row.version, number=number,
-                total=len(pages), coverage=coverage,
+                total=len(pages), coverage=coverage, workspace=self._workspace,
             ):
                 if len(chunks) >= MAX_CHUNKS:
                     raise IngestionError("chunk_limit")

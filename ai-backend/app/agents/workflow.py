@@ -1,4 +1,4 @@
-"""Single-turn synthetic agent. Trusted capabilities stay outside graph state."""
+"""Single-turn inventory agent. Trusted capabilities stay outside graph state."""
 
 import asyncio
 import re
@@ -106,6 +106,29 @@ def validate(action: Action, question: str, sku: str) -> Action:
     return action
 
 
+def decide(action: Action, question: str, role: str):
+    codes = re.findall(r"\bSKU\s+([A-Z0-9-]{1,64})(?=$|[\s,.?!])", question.upper())
+    sku = codes[0] if len(codes) == 1 else ""
+    action = validate(recover(action, question, sku), question, sku)
+    if action != Action.REFUSE and len(re.findall(r"\bSKU\b", question, re.I)) > 1:
+        action = Action.CLARIFY
+    if not consistent(action, question):
+        action = Action.CLARIFY
+    if role != "admin" and (action in TOPICS or action in (Action.HYBRID, Action.SUMMARY)):
+        raise PermissionError
+    return action, sku
+
+
+def inventory_call(action, sku):
+    if action == Action.STOCK:
+        return StockCall(tool="get_product_stock", sku=sku)
+    if action == Action.SUMMARY:
+        return SummaryCall(tool="get_inventory_summary")
+    if action in (Action.LOW, Action.HYBRID):
+        return LowStockCall(tool="get_low_stock_products")
+    return None
+
+
 @dataclass(frozen=True)
 class Agent:
     scope: Callable[[], FixtureScope]
@@ -140,25 +163,12 @@ class Agent:
             trace.append("route")
             action = Action(await self.plan(question))
             check()
-            codes = re.findall(r"\bSKU\s+([A-Z0-9-]{1,64})(?=$|[\s,.?!])", question.upper())
-            sku = codes[0] if len(codes) == 1 else ""
-            action = validate(recover(action, question, sku), question, sku)
-            if action != Action.REFUSE and len(re.findall(r"\bSKU\b", question, re.I)) > 1:
-                action = Action.CLARIFY
-            if not consistent(action, question):
-                action = Action.CLARIFY
-            if scope.role != "admin" and (action in TOPICS or action in (Action.HYBRID, Action.SUMMARY)):
-                raise PermissionError
+            action, sku = decide(action, question, scope.role)
             return {"action": action, "sku": sku}
 
         async def inventory(state: State):
             action = state["action"]
-            if action == Action.STOCK:
-                call = StockCall(tool="get_product_stock", sku=state["sku"])
-            elif action == Action.SUMMARY:
-                call = SummaryCall(tool="get_inventory_summary")
-            else:
-                call = LowStockCall(tool="get_low_stock_products")
+            call = inventory_call(action, state["sku"])
             check()
             trace.append(call.tool)
             result = await self.read(scope, call)
@@ -198,7 +208,7 @@ class Agent:
             topic = Action.DELIVERY if hybrid else state["action"]
             skus = [row.sku for row in state["inventory"].rows] if hybrid else [state["sku"]]
             citations = list(state.get("citations", ()))
-            issues = []
+            issues = ["limited_stock"] if hybrid and state["inventory"].status == "partial" else []
             missing = False
             if re.search(r"\b(charges?|costs?|fees?|prices?|custom|business|postage|shipping|discounts?)\b",
                          question, re.I):
@@ -340,4 +350,3 @@ class Agent:
             return stop("timeout")
         except Exception:
             return stop("unavailable")
-

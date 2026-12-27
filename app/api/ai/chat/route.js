@@ -5,12 +5,14 @@ import { handleChat } from '@/lib/aiGateway';
 export const runtime = 'nodejs';
 
 export function POST(request) {
+  const mode = process.env.NEXT_PUBLIC_INVENTRIX_AI_MODE;
   return handleChat(request, {
-    mode: process.env.NEXT_PUBLIC_INVENTRIX_AI_MODE,
-    enabled: ['gemini', 'inventory'].includes(process.env.NEXT_PUBLIC_INVENTRIX_AI_MODE),
+    mode,
+    enabled: mode === 'workspace' ? process.env.INVENTRIX_AI_ENABLED === 'true' :
+      ['gemini', 'inventory'].includes(mode),
     production: process.env.NODE_ENV === 'production',
     session: async () => getServerSession((await import('@/lib/auth')).authOptions),
-    limit: id => takeAttempt('ai-demo', id, 30, 60_000),
+    limit: id => takeAttempt('ai-chat', id, 30, 60_000),
     send: fetch,
     origin: process.env.NEXTAUTH_URL,
     service: process.env.INVENTRIX_AI_URL,

@@ -1,4 +1,4 @@
-"""Synthetic text PDFs with one numbered section per physical page."""
+"""Controlled text PDFs with one numbered section per physical page."""
 
 import json
 import os
@@ -69,13 +69,14 @@ def _blocks(lines: list[str], budget: int):
 
 
 def sections(page: str, *, supplier: str, kind: str, version: int, number: int, total: int,
-             coverage: str):
+             coverage: str, workspace: bool = False):
     lines = [line.strip() for line in page.splitlines() if line.strip()]
     title = "SUPPLY AGREEMENT" if kind == "agreement" else "PRODUCT CATALOG"
     expected = [f"{title} / V{version}", supplier, coverage]
     if len(lines) < 7 or [" ".join(line.split()) for line in lines[:3]] != expected:
         raise IngestionError("document_mismatch")
-    if " ".join(lines[-1].split()) != f"INVENTRIX / SYNTHETIC FIXTURE Page {number} of {total}":
+    footer = "INVENTRIX" if workspace else "INVENTRIX / SYNTHETIC FIXTURE"
+    if " ".join(lines[-1].split()) != f"{footer} Page {number} of {total}":
         raise IngestionError("page_mismatch")
     section = lines[3]
     if not section.startswith(f"Section {number} - ") or len(section) > 160:

@@ -11,7 +11,7 @@ export default function Assistant() {
   const { offline, pending, syncedAt } = useInventoryContext();
   const user = data?.user;
   const mode = process.env.NEXT_PUBLIC_INVENTRIX_AI_MODE;
-  if (!['inventory', 'gemini'].includes(mode)) return null;
+  if (!['inventory', 'gemini', 'workspace'].includes(mode)) return null;
   if (!user?.organizationAccount || (!data.offline && !user.membershipId) ||
       (user.role !== 'admin' && !user.permissions?.includes('view_inventory'))) return null;
   const disconnected = Boolean(data.offline || offline);

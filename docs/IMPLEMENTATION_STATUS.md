@@ -1,5 +1,13 @@
 # Implementation status
 
+**2026-12-27 - Phase 1K implemented and verified locally. Production activation pending.**
+
+- [Setup and release checklist](WORKSPACE_CHAT.md). Use one workspace assistant with signed Next.js planning and execution, read-only stock, Gemini composition and optional operator-reviewed Qdrant evidence. The legacy split launchers are development fixtures. This supersedes the December 26 local startup guidance.
+- Scope covers `app/api/ai/chat`, `lib/aiGateway.js`, dashboard and history gates, `ai-backend/app/main.py`, `factory.py`, `workspace.py`, `agreements.py`, shared workflow, access, inventory, parser and index adapters, operator scripts, Docker packaging and tests. No dependency or lockfile changes.
+- [Verification](EVALUATION.md) covers 342 Python tests, 87 security tests, opt-in loopback, disposable NextAuth/MongoDB integration, Chrome regression, temporary configuration, a locked runtime import and an isolated 40-page production build.
+- No real dotenv files, secrets, remote settings, live business data or hosted services changed. The agreement publisher is create-only. No automatic vendor mapping or arbitrary contract parser. No production image build, cloud smoke, provider billing check or completion of the skipped live evaluation. The workspace flow has only fixture evidence.
+- Next proposed step is a separately approved staging release with non-sensitive test data, a reviewed provider arrangement and dedicated access. Verify the image, service credentials, limits, signed requests, Qdrant collection, membership changes and rollback before enabling users. Updating the Vercel deployment is required alongside Render.
+
 **2026-12-26 - Gemini-only inference for local development. Phase 1J.2F closed with partial live evidence. Production activation deferred.**
 
 ## 2026-12-26 - Local model retirement

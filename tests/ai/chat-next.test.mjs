@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { randomUUID } from 'node:crypto';
+import { generateKeyPairSync, randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import { cpSync, mkdtempDisposableSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -12,7 +12,30 @@ import { startReplica } from '../database/replica.mjs';
 import { startWorker } from '../../scripts/ai-chat-dev.mjs';
 import { workspaceKey } from '../../lib/workspace.js';
 
-test('NextAuth session through the chat route to the isolated inventory worker', { timeout: 150000 }, async () => {
+function workspaceWorker(base, uri) {
+  const { publicKey, privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
+  const backend = spawn(resolve('ai-backend/.venv', process.platform === 'win32' ?
+    'Scripts/python.exe' : 'bin/python'), ['-m', 'tests.workspace_server'], {
+    cwd: resolve('ai-backend'), windowsHide: true, stdio: ['ignore', 'pipe', 'inherit'],
+    env: { ...base, INVENTRIX_AI_ENABLED: 'true', INVENTRIX_AI_ENVIRONMENT: 'production',
+      INVENTRIX_AI_DATA_APPROVED: 'true', GEMINI_API_KEY: 'dummy', MONGODB_READONLY_URI: uri,
+      INVENTRIX_AI_STATE_URI: uri.replace(/\/[^/]+\?/, '/isolated_security?'),
+      INVENTRIX_AI_PUBLIC_KEY: publicKey.export({ type: 'spki', format: 'pem' }) }
+  });
+  const ready = Promise.race([
+    once(backend.stdout, 'data', { signal: AbortSignal.timeout(90000) }).then(([data]) => {
+      const port = Number(data.toString().trim());
+      assert.ok(port > 0 && port <= 65535);
+      return { ...base, NEXT_PUBLIC_INVENTRIX_AI_MODE: 'workspace', INVENTRIX_AI_ENABLED: 'true',
+        INVENTRIX_AI_URL: 'http://127.0.0.1:' + port,
+        INVENTRIX_AI_PRIVATE_KEY: privateKey.export({ type: 'pkcs8', format: 'pem' }) };
+    }),
+    once(backend, 'exit').then(() => { throw Error('Workspace worker stopped'); })
+  ]);
+  return { backend, ready };
+}
+
+for (const workspace of [false, true]) test('NextAuth through the chat route, workspace=' + workspace, { timeout: 150000 }, async () => {
   const root = mkdtempDisposableSync(resolve('tests/ai/next-fixture-'));
   const children = [];
   const track = child => {
@@ -46,7 +69,7 @@ test('NextAuth session through the chat route to the isolated inventory worker',
     }
     const base = Object.fromEntries(Object.entries(process.env).filter(([key]) =>
       /^(path|systemroot|windir|temp|tmp|userprofile|home|localappdata|appdata|comspec|pathext)$/i.test(key)));
-    const { backend, ready } = startWorker('inventory', { ...base, MONGODB_READONLY_URI: uri });
+    const { backend, ready } = workspace ? workspaceWorker(base, uri) : startWorker('inventory', { ...base, MONGODB_READONLY_URI: uri });
     track(backend);
     const env = await ready;
     assert.equal(env.MONGODB_READONLY_URI, undefined);
@@ -97,7 +120,13 @@ test('NextAuth session through the chat route to the isolated inventory worker',
     const stock = await ask('Stock for SKU ABC');
     assert.equal(stock.status, 200);
     assert.equal((await stock.json()).products[0].currentStock, 12);
-    assert.equal((await ask('Show inventory summary')).status, 403);
+    if (workspace) {
+      assert.equal((await (await ask('SKU ABC delivery time?')).json()).status, 'denied');
+      assert.equal((await (await ask('Delete SKU ABC')).json()).status, 'denied');
+      assert.ok(await client.db('isolated_security').collection('ai_security').countDocuments() >= 3);
+    } else {
+      assert.equal((await ask('Show inventory summary')).status, 403);
+    }
     await db.collection('memberships').updateOne({ userId }, { $set: { status: 'suspended' } });
     assert.ok([401, 403, 409].includes((await ask('Stock for SKU ABC')).status));
   } finally {

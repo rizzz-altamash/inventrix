@@ -8,7 +8,7 @@ from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 from httpx import ASGITransport, AsyncClient
 
 from app.core.config import Settings
-from app.main import create_app
+from app.factory import create_app
 
 pytestmark = pytest.mark.anyio
 

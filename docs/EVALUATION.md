@@ -1,5 +1,12 @@
 # Evaluation protocol
 
+## Phase 1K local release checks, 2026-12-27
+
+- `python -m pytest -q -W error` passed 342 tests in 163.10 seconds. Workspace cases used a generated controlled PDF, in-memory Qdrant and stubbed provider responses. They covered missing evidence, signed semantic and hybrid responses, comparisons, excerpt authorization, tampered bodies, mismatched grants, state limits and revocation.
+- All 87 Node security tests passed. The opt-in gateway run passed 14 tests including a signed FastAPI loopback and replay check. Counts overlap. Both NextAuth integration cases passed with disposable MongoDB. The workspace case used the production service configuration and mocked Gemini transport, including staff denials and suspension. A separate temporary-files test verified the key generator, matching keys, refusal to overwrite and disabled/enabled startup.
+- The Chrome regression passed workspace admin/staff controls plus synthetic signed chat, offline expiry and identity changes. A temporary copy with dummy settings built all 40 Next.js pages with the workspace flag enabled. The sandbox initially blocked Google Fonts. The retry with font access passed. Generated PWA files stayed in the temporary copy.
+- The old verification environment lacked JWT. A fresh offline uv sync with the lockfile and no dev dependencies passed the production import check. Docker was unavailable. No image, Render or Vercel release, hosted workspace test, real data publication or new live trial was run. Do not infer production accuracy or provider cost from fixtures.
+
 ## Local model retirement verification
 
 After removing the local inference adapters, downloads, model directories and legacy chat mode, all 339 Python tests passed with warnings treated as errors in 159.98 seconds. The first run exposed a missing encoder argument in the smoke failure test. The corrected test uses a deterministic fixture. The suite now checks rejection of the retired mode in place of the deleted model file checksum test. The original 21 guardrail cases run through the Gemini controls. Saved CPU measurements describe historical revisions only.

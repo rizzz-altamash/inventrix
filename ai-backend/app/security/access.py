@@ -38,6 +38,13 @@ class GeminiClaims(ServiceClaims):
     digest: Annotated[str, StringConstraints(pattern=r"^[a-f0-9]{64}$")]
 
 
+class WorkspaceClaims(ServiceClaims):
+    scope: Literal["workspace:chat"]
+    role: Literal["admin", "staff"]
+    action: Literal["POST /v1/plan", "POST /v1/assistant"]
+    digest: Annotated[str, StringConstraints(pattern=r"^[a-f0-9]{64}$")]
+
+
 class ToolClaims(ServiceClaims):
     scope: Literal["inventory:read"]
     role: Literal["admin", "staff"]
@@ -45,7 +52,7 @@ class ToolClaims(ServiceClaims):
 
 
 class AccessVerifier:
-    """One local worker only. Never evict unexpired IDs to admit new ones."""
+    """Local replay cache. Production also checks shared state. Never evict unexpired IDs to admit new ones."""
 
     def __init__(self, pem: str):
         key = load_pem_public_key(pem.replace("\\n", "\n").encode())
@@ -60,6 +67,9 @@ class AccessVerifier:
 
     def verify_tool(self, token: str) -> ToolClaims:
         return self._verify(token, ToolClaims, "inventrix-tool+jwt", 5)
+
+    def verify_workspace(self, token: str) -> WorkspaceClaims:
+        return self._verify(token, WorkspaceClaims, "inventrix-workspace+jwt", 30)
 
     def verify_gemini(self, token: str) -> GeminiClaims:
         return self._verify(token, GeminiClaims, "inventrix-gemini+jwt", 30)

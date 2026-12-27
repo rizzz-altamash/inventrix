@@ -48,3 +48,7 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# Private key pairs and local agreement inputs
+/.inventrix-keys/
+/ai-backend/private-agreements/
