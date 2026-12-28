@@ -1,7 +1,7 @@
 from datetime import datetime
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
 
 class StrictModel(BaseModel):
@@ -59,13 +59,31 @@ class Details(Stock):
     brand: Annotated[str, Field(max_length=200)] | None = None
     maximumStock: Quantity
 
+    @model_validator(mode="after")
+    def thresholds(self):
+        if self.minimumStock >= self.maximumStock:
+            raise ValueError("Invalid stock thresholds")
+        return self
+
 
 class Movement(StrictModel):
     type: Literal["in", "out", "adjustment", "transfer"]
-    quantity: Annotated[Quantity, Field(gt=0)]
+    quantity: Quantity
     previousStock: Quantity
     newStock: Quantity
     timestamp: datetime
+
+    @model_validator(mode="after")
+    def balance(self):
+        delta = self.newStock - self.previousStock
+        if self.type == "adjustment":
+            valid = self.newStock == self.quantity
+        else:
+            amount = {"in": delta, "out": -delta, "transfer": abs(delta)}[self.type]
+            valid = self.quantity > 0 and amount == self.quantity
+        if not valid:
+            raise ValueError("Inconsistent movement")
+        return self
 
 
 class Summary(StrictModel):

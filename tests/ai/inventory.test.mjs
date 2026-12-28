@@ -46,6 +46,7 @@ test(agent ? 'agent joins signed reads and PDF evidence (' + mode + ')' :
       { ...base, name: 'Beta', sku: 'B', currentStock: 0 },
       { ...base, name: 'Gamma', sku: 'C', currentStock: 11 },
     ]),
+    { ...base, name: 'Archived', sku: 'ARCHIVED', currentStock: 0, status: 'archived' },
     { ...base, name: 'Retired', sku: 'D', currentStock: 0, status: 'inactive' },
     { ...base, organizationId: other, name: 'Foreign', sku: 'A', currentStock: 99 },
     { ...base, organizationId: other, name: 'Foreign', sku: 'F', currentStock: 1 },
@@ -108,7 +109,7 @@ test(agent ? 'agent joins signed reads and PDF evidence (' + mode + ')' :
     count++;
   }
   assert.equal(await closed, 0);
-  assert.equal(count, agent ? 2 : 9);
+  assert.equal(count, agent ? 2 : 10);
   if (!agent) {
     const { port, name, client } = mongoose.connection;
     const replica = client.options.replicaSet;

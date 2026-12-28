@@ -2,7 +2,11 @@ import { validFields, literalSearch, validId } from '@/lib/inventoryScope';
 import { NextResponse } from 'next/server';
 import { authorize } from '@/lib/authorization';
 import Product from '../../../models/Product';
-import Category from '../../../models/Category';
+import '../../../models/Category';
+import mongoose from 'mongoose';
+import InventoryMovement from '../../../models/InventoryMovement';
+import { productCreate } from '@/lib/productRules';
+import checkStockLevels from '@/lib/stockAlerter';
 
 export async function GET(request) {
   try {
@@ -76,23 +80,32 @@ export async function POST(request) {
       return NextResponse.json({ message: 'Category not found' }, { status: 404 });
     }
 
+    const parsed = productCreate.safeParse(body);
+    if (!parsed.success) return NextResponse.json({ message: 'Invalid product details or stock thresholds.' }, { status: 400 });
     // Check if SKU already exists
-    const existingProduct = await Product.findOne({ ...scope.match, sku: body.sku.toUpperCase() });
+    const existingProduct = await Product.findOne({ ...scope.match, sku: parsed.data.sku });
     if (existingProduct) {
       return NextResponse.json(
-        { message: 'Product with this SKU already exists' },
+        { message: 'SKU already reserved. Check active and archived products.' },
         { status: 400 }
       );
     }
 
-    const product = scope.create(Product, {
-      ...body,
-      createdBy: user.id,
-      updatedBy: user.id
+    const product = await mongoose.connection.transaction(async session => {
+      const item = scope.create(Product, { ...parsed.data, createdBy: user.id, updatedBy: user.id });
+      await item.save({ session });
+      await scope.create(InventoryMovement, {
+        productId: item._id, type: 'adjustment', reason: 'count_adjustment',
+        notes: 'Opening balance', quantity: item.currentStock, previousStock: 0,
+        newStock: item.currentStock, userId: user.id
+      }).save({ session });
+      return item;
     });
-
-    await product.save();
-    await product.populate(scope.reference('category', 'name color'));
+    product.$session(null);
+    try { await product.populate(scope.reference('category', 'name color')); }
+    catch { console.error('Opening balance category unavailable'); }
+    try { await checkStockLevels(scope); }
+    catch { console.error('Opening balance alert failed'); }
 
     const result = product.toObject();
     if (!admin) delete result.costPrice;

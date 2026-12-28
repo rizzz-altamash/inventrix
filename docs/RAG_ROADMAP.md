@@ -1,6 +1,6 @@
 # Agentic RAG roadmap
 
-The [Phase 2 stabilization register](PHASE_2_STABILIZATION.md) covers issues 01–35 and gates 2A–2K. Authorization extends through 2C. Membership recovery provides no AI access without an approved workspace. AI grants observe the fixed login deadline. Further phases need approval. Earlier phases below record historical milestones. The current runtime rejects legacy accounts and unowned inventory.
+The [Phase 2 stabilization register](PHASE_2_STABILIZATION.md) covers issues 01–35 and gates 2A–2K. Authorization extends through 2D. Inventory tools retain active-only reads and validate zero adjustments. Membership recovery provides no AI access without an approved workspace. AI grants observe the fixed login deadline. Further phases need approval. Earlier phases below record historical milestones. The current runtime rejects legacy accounts and unowned inventory.
 
 The objective is a deployed, reproducible demonstration of dynamic routing across Qdrant and MongoDB, with measured improvements from guardrails. [Implementation status](IMPLEMENTATION_STATUS.md) records progress. Each implementation milestone requires scope approval and a review before the next one.
 

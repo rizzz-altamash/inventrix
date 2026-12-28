@@ -1,5 +1,15 @@
 # Inventrix architecture
 
+## Phase 2D inventory integrity
+
+[Product input](../lib/productRules.js) restricts creation and partial edits to typed fields. SKU values normalize to trimmed uppercase ASCII letters, digits and hyphens (1–64). Prices must be finite and nonnegative. Counts are nonnegative safe integers. Minimum must be below maximum. Maximum is a planning threshold, not a physical capacity. The edit endpoint validates the full merged document and matches both prior thresholds on update. Stock and derived counters cannot be assigned by metadata clients.
+
+An opening adjustment (including zero) and its product commit together. The authenticated actor and organization own both records. For all later changes use [stock movements](../app/api/inventory/movement/route.js). [Shared rules](../lib/stockRules.js) apply positive inbound or outbound quantities, directional transfer quantities or an absolute adjustment including zero. The latter requires expectedStock. Only out with sale advances gross sales and lastSold. A customer return is inbound. Transfers have no paired warehouse transaction. Activity labels show the signed balance difference. Raw adjustment quantity remains the target count.
+
+DELETE on a product archives it. PATCH with action restore requires inventory management access, the scoped original category and a valid product. The archive list uses status=archived. SKU uniqueness includes archived products. Active searches, alerts, inventory reports and AI stock reads omit archives. Movement history remains accessible by scoped product ID. Category removal checks archived references as well.
+
+[Dexie](../lib/db.js) validates before insertion, including reference (100), notes (500) and location fields (100 each). An accepted operation receipt still replays after archive. A new request for an archived product returns 404 and pauses FIFO. Previously queued invalid operations remain encrypted. Review the blocked payload and verify stock before explicitly archiving the rejection and entering a replacement. The next item remains in order. No queue rewrite or retroactive balance repair occurs.
+
 ## Phase 2C membership and verification
 
 [Login selection](../lib/membershipSession.js) allows a verified non-demo account with no approved active organization and a rejected staff request or no membership to open the organization chooser. This selection has no organization, role, membership ID or grants. An approved switch clears recovery mode. Pending-only accounts await review and suspended memberships require administrator action. Existing approved organizations remain selectable.
@@ -142,7 +152,7 @@ Historical 0C.2 behavior before the isolated 0C.3 implementation skipped shared 
 
 - [Workspace requests](../hooks/useWorkspaceFetch.js) send a consistency header with the rendered user, organization, role and grants. Authorization compares it with the freshly resolved session. A mismatch returns 409 with a refresh marker before business operations. Missing headers retain normal authorization for existing clients. Only server session and membership checks establish scope. NextAuth session refreshes notify other tabs. Restoring a page from the back/forward cache reloads it.
 - [Inventory loading](../lib/workspace.js) requires valid product and movement arrays. Organization load failures block stock views until retry. Activities show an explicit error and paginate the most recent 100 entries locally. The dashboard exports a summary from its scoped GET endpoint. Detail sections retain the API limits of ten movements, ten low-stock items and five top products.
-- [Movement writes](../app/api/inventory/movement/route.js) read scoped stock, insert history and conditionally update the product in one Mongoose transaction. The callback can retry on write conflicts. Optional display lookups and alerts run after commit. Product edits omit unchanged stock and require an expected stock count for intentional changes. Transactions require a replica set or sharded deployment for stock movements. Current queued writes use idempotency receipts.
+- [Movement writes](../app/api/inventory/movement/route.js) read scoped stock, insert history and conditionally update the product in one Mongoose transaction. The callback can retry on write conflicts. Optional display lookups and alerts run after commit. Phase 2D requires a separate movement for every subsequent count change. Transactions require a replica set or sharded deployment for stock movements. Current queued writes use idempotency receipts.
 - The built worker uses NetworkOnly for same-origin API GETs. The [activation script](../public/retire-api-cache.js) retires the previous apis cache without touching queued actions or offline inventory. A previously installed worker needs to update before these protections apply.
 
 ## Team management in 0C.2E

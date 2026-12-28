@@ -227,16 +227,17 @@ test('isolated MongoDB replica set', { timeout: 150000 }, async t => {
       assert.equal((await User.findById(legacyUser._id)).organizationAccount, false);
     } finally { as(a.account, selectA); }
     assert.equal((await (await get('products')).json()).pagination.total, 1);
-    assert.equal((await (await get('inventory/movement')).json()).pagination.total, 0);
+    assert.equal((await (await get('inventory/movement')).json()).pagination.total, 1);
   });
 
-  const move = quantity => post('inventory/movement', { productId: north.productId, type: 'out', quantity });
+  const move = quantity => post('inventory/movement', { productId: north.productId, type: 'out', reason: 'sale', quantity });
   await t.test('concurrent and delayed offline retries apply once and reject stale absolute counts', async () => {
     const { workspaceKey } = await import('../../lib/workspace.js');
     const key = workspaceKey((await globalThis.readFixtureSession()).user);
     const operation = randomUUID();
     const send = (id, quantity, type = 'in', expectedStock) => {
-      const req = request({ productId: north.productId, type, quantity, expectedStock });
+      const req = request({ productId: north.productId, type, quantity, expectedStock,
+        reason: type === 'in' ? 'purchase' : 'count_adjustment' });
       req.headers.set('X-Inventrix-Workspace', key);
       req.headers.set('Idempotency-Key', id);
       return routes['inventory/movement'].POST(req);
@@ -247,7 +248,7 @@ test('isolated MongoDB replica set', { timeout: 150000 }, async t => {
     assert.equal((await send(operation, 5)).status, 409);
     assert.equal((await send(randomUUID(), 10, 'adjustment', 10)).status, 409);
     assert.equal((await Product.findById(north.productId)).currentStock, 13);
-    assert.equal(await Movement.countDocuments({ productId: north.productId }), 1);
+    assert.equal(await Movement.countDocuments({ productId: north.productId }), 2);
     assert.equal((await send(randomUUID(), 10, 'adjustment', 13)).status, 200);
   });
 
@@ -294,6 +295,96 @@ test('isolated MongoDB replica set', { timeout: 150000 }, async t => {
       client.off('commandFailed', failed);
       await db.command({ collMod: Product.collection.name, validator: {} });
     }
+  });
+
+  await t.test('audited counts, directional transfers, gross sales and archive lifecycle', async () => {
+    const fields = { ...product(north.categoryId, 'Counter'), currentStock: 100, sku: 'x'.repeat(64) };
+    const created = await post('products', fields);
+    assert.equal(created.status, 201);
+    const item = await created.json();
+    assert.equal(item.sku, fields.sku.toUpperCase());
+    const productId = item._id;
+    const ctx = { params: { id: productId } };
+    const api = routes['products/[id]'];
+    const update = body => api.PUT(request(body), ctx);
+    const send = (type, reason, quantity, expectedStock) =>
+      post('inventory/movement', { productId, type, reason, quantity, expectedStock });
+    const adjust = (before, after) => send('adjustment', 'count_adjustment', after, before);
+    const opening = await Movement.findOne({ productId });
+    assert.deepEqual([opening.previousStock, opening.newStock, String(opening.userId)], [0, 100, String(a.account._id)]);
+    assert.equal((await update({ currentStock: 60, expectedStock: 100 })).status, 400);
+    assert.equal((await adjust(100, 60)).status, 200);
+    assert.ok(await Movement.exists({ productId, previousStock: 100, newStock: 60, type: 'adjustment' }));
+    assert.equal((await adjust(100, 40)).status, 409);
+    assert.equal((await adjust(60, 10)).status, 200);
+    assert.equal((await (await adjust(10, 0)).json()).newStock, 0);
+    assert.equal((await send('out', 'sale', 1)).status, 400);
+    assert.equal((await adjust(0, 50)).status, 200);
+    assert.equal((await (await send('transfer', 'transfer_in', 10)).json()).newStock, 60);
+    assert.equal((await adjust(60, 50)).status, 200);
+    assert.equal((await (await send('transfer', 'transfer_out', 10)).json()).newStock, 40);
+    assert.equal((await send('out', 'sale', 10)).status, 200);
+    const sale = await Product.findById(productId);
+    assert.ok(sale.lastSold);
+    assert.equal((await send('out', 'damaged', 5)).status, 200);
+    assert.equal((await send('out', 'expired', 3)).status, 200);
+    assert.equal((await Product.findById(productId)).currentStock, 22);
+    assert.equal((await send('in', 'return', 2)).status, 200);
+    const returned = await Product.findById(productId);
+    assert.equal(returned.currentStock, 24);
+    assert.equal(returned.totalSold, 10);
+    assert.deepEqual(returned.lastSold, sale.lastSold);
+    for (const args of [['in', 'sale', 1], ['transfer', 'other', 2], ['out', 'sale', 1.5],
+      ['in', 'purchase', 0], ['adjustment', 'count_adjustment', 1]]) {
+      assert.equal((await send(...args)).status, 400);
+    }
+    assert.equal((await update({ maximumStock: 30 })).status, 200);
+    for (const patch of [{ minimumStock: 30 }, { minimumStock: 1.2 }, { maximumStock: 0 },
+      { price: -1 }, { costPrice: 'Infinity' }, { sku: 'Y'.repeat(65) }, { sku: 'A_B' }, { totalSold: 500 }]) {
+      assert.equal((await update(patch)).status, 400);
+    }
+    // Either concurrent patch is valid against 0..30, but their combination is invalid.
+    const patches = await Promise.all([update({ minimumStock: 20 }), update({ maximumStock: 10 })]);
+    assert.equal(patches.filter(r => r.status === 200).length, 1);
+    assert.ok(patches.some(r => [400, 409].includes(r.status)));
+    const latest = await Product.findById(productId);
+    assert.ok(latest.minimumStock < latest.maximumStock);
+    const before = await Movement.countDocuments({ productId });
+    assert.equal((await api.DELETE(request(), ctx)).status, 200);
+    assert.equal((await send('in', 'purchase', 1)).status, 404);
+    const offline = request({ productId, type: 'out', reason: 'sale', quantity: 1 });
+    const { workspaceKey } = await import('../../lib/workspace.js');
+    offline.headers.set('X-Inventrix-Workspace', workspaceKey((await globalThis.readFixtureSession()).user));
+    offline.headers.set('Idempotency-Key', randomUUID());
+    assert.equal((await routes['inventory/movement'].POST(offline)).status, 404);
+    assert.equal((await update({ name: 'Edited' })).status, 404);
+    assert.equal((await post('products', fields)).status, 400);
+    assert.equal((await (await get('products')).json()).pagination.total, 1);
+    assert.equal((await (await get('products', '?status=archived')).json()).products[0]._id, productId);
+    const history = await (await get('inventory/movement', '?productId=' + productId)).json();
+    assert.equal(history.pagination.total, before);
+    assert.equal(history.movements[0].productId.sku, item.sku);
+    const restore = () => api.PATCH(request({ action: 'restore' }), ctx);
+    as(b.account, selectB);
+    assert.equal((await restore()).status, 404);
+    as(a.account, selectA);
+    assert.equal((await restore()).status, 200);
+    assert.equal((await Product.findById(productId)).currentStock, 24);
+    assert.equal((await api.DELETE(request(), ctx)).status, 200);
+  });
+
+  await t.test('invalid products and failed opening history never leave a product behind', async t => {
+    const body = { ...product(north.categoryId, 'Opening'), sku: 'OPENING' };
+    for (const patch of [{ currentStock: 0.5 }, { minimumStock: 99, maximumStock: 99 },
+      { sku: 'A'.repeat(65) }, { price: -1 }, { costPrice: null }]) {
+      assert.equal((await post('products', { ...body, ...patch })).status, 400);
+    }
+    t.mock.method(console, 'error', () => {});
+    await db.command({ collMod: Movement.collection.name, validator: { newStock: { $gt: 50 } } });
+    try {
+      assert.equal((await post('products', body)).status, 400);
+      assert.equal(await Product.countDocuments({ sku: body.sku }), 0);
+    } finally { await db.command({ collMod: Movement.collection.name, validator: {} }); }
   });
 
   await t.test('verified staff need approval, lose access on suspension and can switch after approval', async () => {

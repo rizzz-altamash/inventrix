@@ -1,3 +1,4 @@
+import { stockAfter, validateMovement } from '@/lib/stockRules';
 import { createHash } from 'node:crypto';
 import mongoose from 'mongoose';
 import { validFields, validId } from '@/lib/inventoryScope';
@@ -23,16 +24,11 @@ export async function POST(request) {
       return NextResponse.json({ message: 'Legacy sync paused' }, { status: 409 });
     }
 
-    const body = await request.json();
+    const body = await request.json().catch(() => null);
     if (!validFields(body) || !validId(body.productId)) {
       return NextResponse.json({ message: 'Invalid movement' }, { status: 400 });
     }
     const { productId, type, quantity, reason, reference, notes, location } = body;
-
-    if (!['in', 'out', 'transfer', 'adjustment'].includes(type) ||
-        !Number.isSafeInteger(quantity) || quantity < 1) {
-      return NextResponse.json({ message: 'Choose a movement type and a positive whole quantity.' }, { status: 400 });
-    }
 
     // A lost response can be retried from another tab or after a new login.
     // Bind the receipt to server-resolved ownership, never a browser-supplied tenant.
@@ -55,17 +51,18 @@ export async function POST(request) {
         const prior = await receipts.findOne({ _id: receiptId }, { session });
         if (prior) return { prior };
       }
-      const filter = { ...scope.match, _id: productId };
+      const filter = { ...scope.match, _id: productId, status: 'active' };
       const product = await Product.findOne(filter, null, { session });
-      if (!product) throw new MovementError('Product not found', 404);
+      if (!product) throw new MovementError('Product unavailable or archived. Review before replacing this update.', 404);
       const previousStock = product.currentStock;
-      if (operationId && type === 'adjustment' && previousStock !== body.expectedStock) {
+      let newStock;
+      try {
+        validateMovement(body);
+        newStock = stockAfter(previousStock, body);
+      } catch (error) { throw new MovementError(error.message); }
+      if (type === 'adjustment' && previousStock !== body.expectedStock) {
         throw new MovementError('Stock changed. Review the count before adjusting.', 409);
       }
-      const newStock = type === 'adjustment' ? quantity :
-        previousStock + (type === 'in' ? quantity : -quantity);
-      if (newStock < 0) throw new MovementError('Insufficient stock for this operation');
-      if (!Number.isSafeInteger(newStock)) throw new MovementError('Invalid stock level');
 
       const movement = scope.create(InventoryMovement, {
         productId, type, quantity, previousStock, newStock, reason, reference, notes,
@@ -79,8 +76,8 @@ export async function POST(request) {
       }
       await movement.save({ session });
       const update = { currentStock: newStock, updatedBy: user.id, updatedAt: new Date() };
-      if (type === 'in') update.lastRestocked = new Date();
-      if (type === 'out') {
+      if (type === 'in' || reason === 'transfer_in') update.lastRestocked = new Date();
+      if (type === 'out' && reason === 'sale') {
         update.totalSold = (product.totalSold || 0) + quantity;
         update.lastSold = new Date();
       }

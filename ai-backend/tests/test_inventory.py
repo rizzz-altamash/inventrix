@@ -11,6 +11,9 @@ from pymongo.errors import ExecutionTimeout
 
 from app.security.access import AccessVerifier
 from app.tools import inventory
+from app.tools.contracts import Details, Movement
+from datetime import UTC, datetime
+from pydantic import ValidationError
 
 pytestmark = pytest.mark.anyio
 STOCK = {"tool": "get_product_stock", "sku": "ABC"}
@@ -87,6 +90,27 @@ async def test_staff_low_stock_projection(key, verifier, monkeypatch):
         "_id": 0, "sku": 1, "name": 1, "currentStock": 1, "minimumStock": 1,
     }
     assert fetch.await_args.args[-1] == 21
+
+
+async def test_partial_low_stock_keeps_valid_rows(key, verifier, monkeypatch):
+    valid = {"name": "Alpha", "sku": "X" * 64, "currentStock": 1, "minimumStock": 3}
+    rows = [dict(valid, sku="X" * 65), dict(valid, currentStock=0.5), valid]
+    monkeypatch.setattr(inventory, "_find", AsyncMock(return_value=rows))
+    result = await inventory.execute_inventory(issue(key, {"tool": "get_low_stock_products"}), verifier, AsyncMock())
+    assert result.status == "partial"
+    assert [r.sku for r in result.rows] == [valid["sku"]]
+
+
+async def test_thresholds_and_absolute_zero():
+    details = dict(name="Item", sku="ITEM-1", currentStock=0, minimumStock=2)
+    with pytest.raises(ValidationError):
+        Details(**details, maximumStock=2)
+    assert Details(**details, maximumStock=3).currentStock == 0
+    row = dict(previousStock=10, newStock=0, quantity=0, timestamp=datetime.now(UTC))
+    assert Movement(**row, type="adjustment").newStock == 0
+    for kind in ("transfer", "out", "in"):
+        with pytest.raises(ValidationError):
+            Movement(**row, type=kind)
 
 
 async def test_duplicate_sku_fails_closed(key, verifier, monkeypatch):

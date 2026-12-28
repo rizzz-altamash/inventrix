@@ -1,5 +1,12 @@
 # Architecture decisions
 
+## Phase 2D | Inventory integrity
+
+- D64. Product creation writes an absolute opening count from zero and the product in one transaction, including zero openings. Later counts require a movement with the previously observed stock. Reject stock and derived fields on metadata edits. Preserve existing tenant and actor receipt identities.
+- D65. Archive instead of removing a product. Retain its ID, balance, organization SKU reservation, category and movements. Inventory managers can restore the same record. Past rows reference the current product name and SKU, not an immutable label snapshot.
+- D66. Only outbound sales increment gross units sold and update lastSold. A customer return increases stock without reversing gross sales. Do not infer net sales or historic missing movements. A directional transfer records one side only.
+- D67. Share stock arithmetic and limits across browser and server. Validate the merged product and guard threshold edits against concurrent changes. Preserve rejected FIFO entries until explicit review. Use partial coverage for bounded low-stock lists with malformed rows and withhold unsafe totals or comparisons.
+
 ## Phase 2C | Staff recovery and email verification
 
 - D61. Reuse the organization chooser and existing signed-in join endpoint. Retain one membership per organization and user. Wait 24 hours after rejection before reopening with a new review version. Never reopen suspended memberships.

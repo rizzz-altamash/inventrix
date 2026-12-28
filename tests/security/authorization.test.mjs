@@ -84,7 +84,9 @@ const Product = {
   findOne(filter) {
     this.exists(filter);
     return {
-      currentStock: 5,
+      currentStock: 5, minimumStock: 1, maximumStock: 20,
+      set(values) { Object.assign(this, values); },
+      async validate() { assert.ok(this.minimumStock < this.maximumStock); },
       select(fields) {
         const row = { sku: 'A', ...(fields === '-costPrice' ? {} : { costPrice: 42 }) };
         return { populate() { return this; }, then(resolve) { resolve(row); } };
@@ -178,7 +180,7 @@ delete globalThis.securityFixtures;
 
 const context = { params: Promise.resolve({ id: productId }) };
 const request = body => ({ json: async () => body });
-const move = () => routes['inventory/movement'].POST(request({ productId, type: 'in', quantity: 2 }));
+const move = () => routes['inventory/movement'].POST(request({ productId, type: 'in', reason: 'purchase', quantity: 2 }));
 
 beforeEach(async t => {
   t.mock.method(mongoose.connection, 'transaction', fn => fn({}));
@@ -376,7 +378,7 @@ test('preference writes use the authenticated ID and require booleans', async ()
 test('movement callers cannot choose the alert recipient, subject or HTML', async () => {
   alertRows = [{ name: 'Cable', sku: 'A', currentStock: 7, minimumStock: 8 }];
   const response = await routes['inventory/movement'].POST(request({
-    productId, type: 'in', quantity: 2,
+    productId, type: 'in', reason: 'purchase', quantity: 2,
     to: 'other@example.invalid', subject: 'untrusted', html: '<b>untrusted</b>'
   }));
   assert.equal(response.status, 200);

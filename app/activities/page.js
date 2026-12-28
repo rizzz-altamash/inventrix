@@ -1,6 +1,8 @@
 /* eslint-disable react/no-unescaped-entities */
 'use client';
 
+import { reasons, signedChange } from '@/lib/stockRules';
+
 import LoadError from '@/components/LoadError';
 import { useInventoryContext } from '@/context/InventoryContext';
 import { useState, useEffect, useCallback } from 'react';
@@ -77,9 +79,9 @@ const ActivityCard = ({ activity, onClick }) => {
                 {getActionText()}
               </h3>
               <span className={`px-2 py-1 text-xs font-medium rounded-full ${
-                activity.quantity > 0 ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'
+                activity.newStock >= activity.previousStock ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'
               }`}>
-                {activity.quantity > 0 ? '+' : ''}{activity.quantity}
+                {signedChange(activity)}
               </span>
             </div>
             
@@ -213,9 +215,9 @@ const ActivityDetailModal = ({ activity, isOpen, onClose }) => {
               <div>
                 <label className="text-sm text-gray-600">Quantity</label>
                 <p className={`font-medium ${
-                  activity.quantity > 0 ? 'text-green-600' : 'text-red-600'
+                  activity.newStock >= activity.previousStock ? 'text-green-600' : 'text-red-600'
                 }`}>
-                  {activity.quantity > 0 ? '+' : ''}{activity.quantity} units
+                  {signedChange(activity)} units
                 </p>
               </div>
               <div>
@@ -351,16 +353,9 @@ const FilterPanel = ({ isOpen, onClose, filters, onFiltersChange }) => {
               className="w-full border border-gray-300 rounded-xl px-4 py-3 focus:ring-2 focus:ring-blue-500"
             >
               <option value="">All Reasons</option>
-              <option value="purchase">Purchase</option>
-              <option value="sale">Sale</option>
-              <option value="return">Return</option>
-              <option value="damaged">Damaged</option>
-              <option value="expired">Expired</option>
-              <option value="theft">Theft</option>
-              <option value="count_adjustment">Count Adjustment</option>
-              <option value="transfer_in">Transfer In</option>
-              <option value="transfer_out">Transfer Out</option>
-              <option value="other">Other</option>
+              {[...new Set(Object.values(reasons).flat())].map(reason => <option key={reason} value={reason}>
+                {reason.replaceAll('_', ' ').replace(/\b\w/g, c => c.toUpperCase())}
+              </option>)}
             </select>
           </div>
 

@@ -1,5 +1,7 @@
 'use client';
 
+import { reasons, signedChange, stockAfter } from '@/lib/stockRules';
+
 import LoadError from '@/components/LoadError';
 import { useState, useEffect } from 'react';
 import { useSession } from 'next-auth/react';
@@ -39,7 +41,8 @@ const StockUpdateModal = ({ product, isOpen, onClose }) => {
     const movementData = {
       productId: product._id,
       ...formData,
-      quantity: Number(formData.quantity),
+      quantity: formData.quantity === '' ? NaN : Number(formData.quantity),
+      ...(formData.type === 'adjustment' && { expectedStock: product.currentStock }),
     };
 
     try {
@@ -56,15 +59,9 @@ const StockUpdateModal = ({ product, isOpen, onClose }) => {
   };
 
   const calculateNewStock = () => {
-    const quantity = parseInt(formData.quantity) || 0;
-    if (formData.type === 'in') {
-      return product.currentStock + quantity;
-    } else if (formData.type === 'out' || formData.type === 'transfer') {
-      return Math.max(0, product.currentStock - quantity);
-    } else if (formData.type === 'adjustment') {
-      return quantity;
-    }
-    return product.currentStock;
+    if (formData.quantity === '' || !formData.reason) return '—';
+    try { return stockAfter(product.currentStock, { ...formData, quantity: Number(formData.quantity) }); }
+    catch { return 'Invalid quantity'; }
   };
 
   const getTypeIcon = () => {
@@ -109,7 +106,7 @@ const StockUpdateModal = ({ product, isOpen, onClose }) => {
                   <button
                     key={type.value}
                     type="button"
-                    onClick={() => setFormData({ ...formData, type: type.value })}
+                    onClick={() => setFormData({ ...formData, type: type.value, reason: type.value === 'adjustment' ? 'count_adjustment' : '' })}
                     className={`p-3 rounded-xl border-2 transition-all duration-200 ${
                       formData.type === type.value 
                         ? `border-${type.color}-500 bg-${type.color}-50` 
@@ -131,9 +128,9 @@ const StockUpdateModal = ({ product, isOpen, onClose }) => {
           </div>
 
           <Input
-            label="Quantity"
+            label={formData.type === 'adjustment' ? 'New stock count' : 'Quantity'}
             type="number"
-            min="1"
+            min={formData.type === 'adjustment' ? 0 : 1} step="1"
             value={formData.quantity}
             onChange={(e) => setFormData({ ...formData, quantity: e.target.value })}
             required
@@ -150,21 +147,22 @@ const StockUpdateModal = ({ product, isOpen, onClose }) => {
               required
             >
               <option value="">Select a reason</option>
-              <option value="purchase">Purchase</option>
-              <option value="sale">Sale</option>
-              <option value="return">Return</option>
-              <option value="damaged">Damaged</option>
-              <option value="expired">Expired</option>
-              <option value="theft">Theft</option>
-              <option value="count_adjustment">Count Adjustment</option>
-              <option value="transfer_in">Transfer In</option>
-              <option value="transfer_out">Transfer Out</option>
-              <option value="other">Other</option>
+              {reasons[formData.type].map(reason => <option key={reason} value={reason}>
+                {reason.replaceAll('_', ' ').replace(/\b\w/g, c => c.toUpperCase())}
+              </option>)}
             </select>
           </div>
 
+          {formData.type === 'transfer' && <p className="text-sm text-slate-600">
+            Records one direction here. The other warehouse is not updated automatically.
+          </p>}
           <Input
-            label="Reference"
+            label="Warehouse (optional)" maxLength={100}
+            value={formData.location}
+            onChange={e => setFormData({ ...formData, location: e.target.value })}
+          />
+          <Input
+            label="Reference" maxLength={100}
             value={formData.reference}
             onChange={(e) => setFormData({ ...formData, reference: e.target.value })}
             placeholder="PO#, Invoice#, etc."
@@ -175,7 +173,7 @@ const StockUpdateModal = ({ product, isOpen, onClose }) => {
               Notes
             </label>
             <textarea
-              value={formData.notes}
+              value={formData.notes} maxLength={500}
               onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
               rows={3}
               className="w-full border border-gray-300 rounded-xl px-4 py-3 focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
@@ -266,8 +264,7 @@ const MovementCard = ({ movement }) => {
             movement.type === 'in' ? 'text-green-600' : 
             movement.type === 'out' ? 'text-red-600' : 'text-gray-600'
           }`}>
-            {movement.type === 'in' ? '+' : movement.type === 'out' ? '-' : ''}
-            {movement.quantity}
+            {signedChange(movement)}
           </div>
           <div className="text-xs text-gray-500">
             {movement.previousStock} → {movement.newStock}

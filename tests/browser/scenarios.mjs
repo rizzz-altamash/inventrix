@@ -1,4 +1,5 @@
 import Dexie, { liveQuery } from 'dexie';
+import { stockAfter } from '../../lib/stockRules.js';
 import { openInventory } from '../../lib/db.js';
 import { rememberTab, readTab, invalidateTabs } from '../../lib/offlineSession.js';
 
@@ -40,11 +41,12 @@ const request = async (url, options) => {
   if (options.method === 'POST') {
     check(url === '/api/inventory/movement', 'unexpected queue URL');
     if (mode === 'denied') return Response.json({}, { status: 403 });
+    if (mode === 'archived') return Response.json({ message: 'Product archived' }, { status: 404 });
     if (mode === 'conflict') return Response.json({ message: 'Stock changed' }, { status: 409 });
     const id = options.headers['Idempotency-Key'];
     if (!deliveries.has(id)) {
       const body = JSON.parse(options.body);
-      stock += body.type === 'in' ? body.quantity : -body.quantity;
+      stock = stockAfter(stock, body);
       deliveries.set(id, { operationId: id, newStock: stock });
     }
     if (mode === 'missing') return Response.json({ newStock: stock });
@@ -57,7 +59,7 @@ const request = async (url, options) => {
 };
 let a = await openInventory(user, keys);
 await a.sync(request, signal);
-const body = { type: 'out', quantity: 2, productId: 'p' };
+const body = { type: 'out', reason: 'sale', quantity: 2, productId: 'p' };
 const observed = new Promise((resolve, reject) => {
   const timeout = setTimeout(() => reject(new Error('No live inventory update')), 5000);
   const subscription = liveQuery(a.read).subscribe({
@@ -109,11 +111,17 @@ for (mode of ['offline', 'denied', 'lost', 'missing']) {
   check((await a.read()).pending === 2, 'preserve pending on ' + mode);
 }
 mode = 'online';
+for (const invalid of [{ quantity: 0 }, { quantity: 1.1 }, { reason: 'purchase' }, { type: 'transfer' },
+  { type: 'adjustment', reason: 'count_adjustment', expectedStock: 5 }, { reference: 'x'.repeat(101) },
+  { userId: 'unexpected' }, { notes: 'x'.repeat(501) }, { location: { other: 'X' } }, { location: { shelf: 'x'.repeat(101) } }]) {
+  await a.enqueue({ ...body, ...invalid }).then(() => check(false, 'invalid edit accepted'), () => {});
+}
+check((await a.read()).pending === 2, 'invalid rows never persisted');
 const tab = await openInventory(user, keys);
 await Promise.all([a.sync(request, signal), tab.sync(request, signal)]);
 check(deliveries.size === 2 && stock === 6 && (await a.read()).pending === 0, 'idempotent sync');
 check((await a.exportData(true)).products[0].currentStock === 10, 'daily backup preserved');
-await a.enqueue({ type: 'adjustment', productId: 'p', quantity: 4 });
+await a.enqueue({ type: 'adjustment', reason: 'count_adjustment', productId: 'p', quantity: 4 });
 mode = 'conflict';
 await a.sync(request, signal);
 const { issue } = await a.read();
@@ -156,6 +164,19 @@ try {
   raw.close();
   delete navigator.locks;
 }
+await a.enqueue({ ...body, type: 'transfer', reason: 'transfer_in' });
+check((await a.read()).products[0].currentStock === 6, 'optimistic transfer in');
+const secondId = await a.enqueue({ ...body, type: 'transfer', reason: 'transfer_out' });
+check((await a.read()).products[0].currentStock === 4, 'optimistic transfer out');
+await a.enqueue({ ...body, type: 'adjustment', reason: 'count_adjustment', quantity: 0 });
+check((await a.read()).products[0].currentStock === 0, 'optimistic absolute zero');
+mode = 'archived';
+await a.sync(request, signal);
+const blocked = await a.read();
+check(blocked.pending === 3 && blocked.issue.issue.includes('archived'), 'archived product stops FIFO');
+await a.archive(blocked.issue.id);
+check((await a.read()).pending === 2 && (await a.exportData()).archived.length === 2, 'explicit review only');
+check((await a.exportData()).pending[0].id === secondId, 'FIFO order after review');
 tab.close();
 a.close();
 check((await unowned.queue.get(1)).preserved && await unowned.queue.count() === 1, 'unowned queue retained');

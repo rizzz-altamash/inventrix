@@ -1,5 +1,9 @@
 # Implementation status
 
+## Phase 2D | Inventory integrity
+
+Clean baseline 984fe89. Local scope covers 11–15 and 23. See [register](PHASE_2_STABILIZATION.md), [architecture](ARCHITECTURE.md#phase-2d-inventory-integrity), decisions D64–D67, [tests](EVALUATION.md#phase-2d-local-verification) and [counter review](DATABASE_VERIFICATION.md#gross-sales-reconciliation-preview). No new dependency, migration or environment setting. Retain the organization SKU index and transaction support. Refresh clients together before use. Old direct stock edits are rejected. Do not roll back to destructive deletion against archived data. Historical counters are unverified. Issue 10 remains with the owner. Stop before 2E.
+
 ## Phase 2C | Membership and verification
 
 Clean starting revision deb3f54. Issues 03, 05 and 06 are implemented locally. See [tracking](PHASE_2_STABILIZATION.md), [architecture](ARCHITECTURE.md#phase-2c-membership-and-verification), decisions D61–D63 and [verification](EVALUATION.md#phase-2c-local-verification). No dependency, environment or migration changes. Existing replica transactions and unique membership indexes remain required. Verify real inbox delivery separately. Prior credential rotation remains an owner action. Stop before 2D.

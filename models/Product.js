@@ -1,3 +1,4 @@
+import { count } from '../lib/stockRules.js';
 import mongoose from 'mongoose';
 
 const ProductSchema = new mongoose.Schema({
@@ -18,55 +19,55 @@ const ProductSchema = new mongoose.Schema({
   sku: { 
     type: String, 
     required: [true, 'SKU is required'],
-    uppercase: true,
+    uppercase: true, trim: true, maxlength: 64,
     match: [/^[A-Z0-9-]+$/, 'SKU can only contain letters, numbers, and hyphens']
   },
-  barcode: String,
+  barcode: { type: String, maxlength: 100 },
   category: { 
     type: mongoose.Schema.Types.ObjectId,
     ref: 'Category',
     required: [true, 'Category is required']
   },
-  subCategory: String,
-  brand: String,
-  price: { 
-    type: Number, 
+  subCategory: { type: String, maxlength: 100 },
+  brand: { type: String, maxlength: 200 },
+  price: {
+    type: Number, validate: Number.isFinite,
     required: [true, 'Price is required'],
     min: [0, 'Price cannot be negative']
   },
-  costPrice: { 
-    type: Number, 
+  costPrice: {
+    type: Number, validate: Number.isFinite,
     required: [true, 'Cost price is required'],
     min: [0, 'Cost price cannot be negative']
   },
-  currentStock: { 
-    type: Number, 
+  currentStock: {
+    type: Number, required: true, validate: count,
     default: 0,
     min: [0, 'Stock cannot be negative']
   },
-  minimumStock: { 
-    type: Number, 
+  minimumStock: {
+    type: Number, required: true, validate: count,
     default: 10,
     min: [0, 'Minimum stock cannot be negative']
   },
-  maximumStock: { 
-    type: Number, 
+  maximumStock: {
+    type: Number, required: true, validate: count,
     default: 1000,
     min: [1, 'Maximum stock must be at least 1']
   },
   reorderPoint: Number,
   reorderQuantity: Number,
   supplier: {
-    name: String,
-    contactEmail: String,
-    contactPhone: String,
-    address: String
+    name: { type: String, maxlength: 200 },
+    contactEmail: { type: String, maxlength: 254 },
+    contactPhone: { type: String, maxlength: 50 },
+    address: { type: String, maxlength: 500 }
   },
   location: {
-    warehouse: String,
-    zone: String,
-    shelf: String,
-    bin: String
+    warehouse: { type: String, maxlength: 100 },
+    zone: { type: String, maxlength: 100 },
+    shelf: { type: String, maxlength: 100 },
+    bin: { type: String, maxlength: 100 }
   },
   dimensions: {
     length: Number,
@@ -79,7 +80,7 @@ const ProductSchema = new mongoose.Schema({
   tags: [String],
   status: { 
     type: String, 
-    enum: ['active', 'inactive', 'discontinued'], 
+    enum: ['active', 'inactive', 'discontinued', 'archived'],
     default: 'active' 
   },
   taxRate: { type: Number, default: 0 },
@@ -89,7 +90,7 @@ const ProductSchema = new mongoose.Schema({
   serialNumbers: [String],
   lastRestocked: Date,
   lastSold: Date,
-  totalSold: { type: Number, default: 0 },
+  totalSold: { type: Number, default: 0, validate: count },
   averageMonthlySales: { type: Number, default: 0 },
   createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
   updatedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
@@ -104,12 +105,13 @@ ProductSchema.index({ organizationId: 1, currentStock: 1, minimumStock: 1 });
 ProductSchema.index({ name: 'text', description: 'text', sku: 'text' });
 
 // Validation
-ProductSchema.pre('save', function(next) {
-  if (this.minimumStock >= this.maximumStock) {
-    next(new Error('Minimum stock must be less than maximum stock'));
-  }
+ProductSchema.pre('validate', function() {
+  if (this.minimumStock >= this.maximumStock)
+    this.invalidate('maximumStock', 'Minimum stock must be less than maximum stock');
+});
+
+ProductSchema.pre('save', function() {
   this.updatedAt = new Date();
-  next();
 });
 
 export default mongoose.models.Product || mongoose.model('Product', ProductSchema);

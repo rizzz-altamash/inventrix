@@ -125,7 +125,7 @@ def mentions(files, products):
 def compare(question, files, result):
     hindi = answer_language(question) == "hinglish"
     if result.status != "ok":
-        return response("The inventory exceeds 1,000 products. Ask about a specific SKU.",
+        return response("I could not verify the full inventory. Ask about a specific SKU.",
                         status="partial")
     sources, lines, products = [], [], []
     seen = set()

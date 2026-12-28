@@ -81,7 +81,11 @@ async def _read(grant: ToolClaims | DocumentStockClaims, db: AsyncDatabase) -> R
         docs = await _find(db.products, active, stock, order, SUMMARY_LIMIT + 1)
         if len(docs) > SUMMARY_LIMIT:
             return result([], "partial")
-        return result([_validate(Stock, doc) for doc in docs])
+        try:
+            return result([_validate(Stock, doc) for doc in docs])
+        except ValidationError:
+            # A missing row could change name ambiguity. Withhold comparisons.
+            return result([], "partial")
 
     if isinstance(call, SummaryCall):
         projection = {"_id": 0, "currentStock": 1, "minimumStock": 1}
@@ -89,6 +93,7 @@ async def _read(grant: ToolClaims | DocumentStockClaims, db: AsyncDatabase) -> R
         if len(docs) > SUMMARY_LIMIT:
             # A partial sum could be mistaken for a workspace total.
             return result([], "partial")
+        # Every active row contributes to a total. Never drop invalid counts.
         counts = [_validate(Counts, doc) for doc in docs]
         return result([Summary(
             activeProducts=len(counts),
@@ -102,8 +107,16 @@ async def _read(grant: ToolClaims | DocumentStockClaims, db: AsyncDatabase) -> R
             *active_checks, {"$lte": ["$currentStock", "$minimumStock"]},
         ]}}
         docs = await _find(db.products, query, stock, order, call.limit + 1)
-        return result([_validate(Stock, row) for row in docs[:call.limit]],
-                      "partial" if len(docs) > call.limit else "ok")
+        rows = []
+        for doc in docs:
+            try:
+                rows.append(_validate(Stock, doc))
+            except ValidationError:
+                continue
+        if docs and not rows:
+            raise ValueError("No valid low stock rows")
+        incomplete = len(docs) > call.limit or len(rows) != len(docs)
+        return result(rows[:call.limit], "partial" if incomplete else "ok")
 
     projection = stock
     if isinstance(call, DetailsCall):

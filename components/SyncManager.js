@@ -30,6 +30,7 @@ export default function SyncManager() {
           {tabOnly && <p>Tab storage unavailable. Keep this page open while offline.</p>}
           {issue && <div className="space-y-2 break-words rounded-xl bg-rose-50 p-3 text-rose-900">
             <p className="font-semibold">{issue.product} / {issue.body.type} / {issue.body.quantity}</p>
+            <p className="whitespace-pre-wrap">{JSON.stringify(issue.body, null, 2)}</p>
             <p>{issue.issue} Later updates are paused for review.</p>
             <button className="font-semibold underline" onClick={acknowledge}>Archive rejected update</button>
           </div>}

@@ -1,3 +1,4 @@
+import { count, stockAfter } from '../lib/stockRules.js';
 import mongoose from 'mongoose';
 
 const InventoryMovementSchema = new mongoose.Schema({
@@ -18,27 +19,27 @@ const InventoryMovementSchema = new mongoose.Schema({
   quantity: {
     type: Number,
     required: [true, 'Quantity is required'],
-    min: [1, 'Quantity must be at least 1']
+    validate: count
   },
   previousStock: {
     type: Number,
     required: true,
-    min: [0, 'Previous stock cannot be negative']
+    validate: count, min: [0, 'Previous stock cannot be negative']
   },
   newStock: {
     type: Number,
     required: true,
-    min: [0, 'New stock cannot be negative']
+    validate: count, min: [0, 'New stock cannot be negative']
   },
   reason: {
-    type: String,
+    type: String, required: true,
     enum: [
       'purchase',
       'sale',
       'return',
       'damaged',
       'expired',
-      'theft',
+      'theft', 'lost',
       'count_adjustment',
       'transfer_in',
       'transfer_out',
@@ -57,11 +58,11 @@ const InventoryMovementSchema = new mongoose.Schema({
     maxlength: [500, 'Notes cannot exceed 500 characters']
   },
   location: {
-    from: String,
-    to: String,
-    warehouse: String,
-    zone: String,
-    shelf: String
+    from: { type: String, maxlength: 100 },
+    to: { type: String, maxlength: 100 },
+    warehouse: { type: String, maxlength: 100 },
+    zone: { type: String, maxlength: 100 },
+    shelf: { type: String, maxlength: 100 }
   },
   batchNumber: String,
   serialNumbers: [String],
@@ -95,6 +96,15 @@ InventoryMovementSchema.index({ organizationId: 1, productId: 1, timestamp: -1 }
 InventoryMovementSchema.index({ organizationId: 1, userId: 1, timestamp: -1 });
 InventoryMovementSchema.index({ organizationId: 1, type: 1, timestamp: -1 });
 InventoryMovementSchema.index({ organizationId: 1, timestamp: -1 });
+
+InventoryMovementSchema.pre('validate', function() {
+  try {
+    if (stockAfter(this.previousStock, this) !== this.newStock)
+      this.invalidate('newStock', 'Movement balance does not match.');
+  } catch (error) {
+    this.invalidate('quantity', error.message);
+  }
+});
 
 // Calculate total cost before saving
 InventoryMovementSchema.pre('save', function(next) {

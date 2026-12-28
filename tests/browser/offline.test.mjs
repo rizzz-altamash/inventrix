@@ -14,7 +14,7 @@ test('real Chromium IndexedDB offline workflow', { timeout: 80000 }, async () =>
     '/usr/bin/chromium', '/usr/bin/google-chrome'
   ].find(path => existsSync(path));
   assert.ok(browser, 'Set INVENTRIX_BROWSER to a Chromium executable');
-  const files = new Map(['lib/db.js', 'lib/workspace.js', 'lib/offlineSession.js',
+  const files = new Map(['lib/db.js', 'lib/stockRules.js', 'lib/workspace.js', 'lib/offlineSession.js',
     'node_modules/dexie/dist/dexie.mjs', 'tests/browser/scenarios.mjs'].map(file => [
     '/' + file, readFileSync(new URL('../../' + file, import.meta.url))
   ]));

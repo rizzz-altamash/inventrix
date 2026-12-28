@@ -63,8 +63,7 @@ export async function DELETE(request, { params }) {
     }
     // Check if category has products
     const productCount = await Product.countDocuments({ 
-      ...scope.match, category: id,
-      status: 'active' 
+      ...scope.match, category: id
     });
 
     if (productCount > 0) {

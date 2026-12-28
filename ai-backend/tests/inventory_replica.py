@@ -42,7 +42,7 @@ async def main():
         assert stock.rows[0].model_dump() == {
             "sku": "A", "name": "Alpha", "currentStock": 8, "minimumStock": 8,
         }
-        for sku in ("D", "F", "LEGACY"):
+        for sku in ("D", "F", "LEGACY", "ARCHIVED"):
             assert (await read("get_product_stock", sku=sku)).status == "not_found"
         low = await read("get_low_stock_products")
         assert [row.sku for row in low.rows] == ["A", "B"]
@@ -63,7 +63,7 @@ async def main():
         assert set(history.rows[0].model_dump()) == {
             "type", "quantity", "previousStock", "newStock", "timestamp",
         }
-        assert listener.operations == ["find"] * 10
+        assert listener.operations == ["find"] * 11
 
 
 if __name__ == "__main__":

@@ -13,6 +13,15 @@ The [launcher](../tests/database/replica.mjs) starts a new loopback-only single-
 
 The [database suite](../tests/database/tenancy.test.mjs) runs the application models, queries, transactions and selected route handlers. SMTP and the NextAuth HTTP boundary are simulated. Browser sign-in, delivery, deployment settings and the Atlas catalog need separate evidence. A single local replica cannot test distributed failover.
 
+## Gross sales reconciliation preview
+
+Phase 2D changes future writes only. Use a separately authorized read-only snapshot or a disposable copy. Do not run repairs against production as part of this review.
+
+1. Select one organization by BSON ID. Include both active and archived products. For each product read movements matching both organizationId and productId, ordered by timestamp and ID. Keep each organization separate.
+2. Check for a known opening, complete retention, unambiguous ordering, matching previous and new balances and a final balance equal to currentStock. Flag old direct edits, deleted history, unexplained gaps and malformed or unclassified outbound reasons. Reconcile gaps with independently retained source records. A balanced ledger alone cannot prove completeness.
+3. Record the sum of positive whole quantities with type out and reason sale and the latest timestamp of those rows. Exclude returns, transfers, losses and adjustments. Show the recorded sum, latest observed sale, stored totalSold and lastSold side by side with coverage and discrepancies. Missing evidence means unknown lifetime sales. Do not infer a zero balance or fabricate dates.
+4. Keep the preview private and read-only. Any correction requires independent evidence, a backup, separate owner authorization and a reviewed migration. No counters were backfilled.
+
 ## Read-only review before a separately approved migration
 
 1. Identify the intended deployment and database with the owner. Keep onboarding disabled. Obtain explicit authorization before accessing any remote service. Use a read-only account for review and avoid logging URIs or records.

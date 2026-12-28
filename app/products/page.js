@@ -1,5 +1,6 @@
 'use client';
 
+import { productCreate, productPatch } from '@/lib/productRules';
 import LoadError from '@/components/LoadError';
 import useWorkspaceFetch from '@/hooks/useWorkspaceFetch';
 import { useSession } from 'next-auth/react';
@@ -13,7 +14,7 @@ import {
   CubeIcon,
   EyeIcon,
   PencilIcon,
-  TrashIcon,
+  ArchiveBoxIcon,
   ExclamationTriangleIcon
 } from '@heroicons/react/24/outline';
 import Layout from '../../components/Layout/Layout';
@@ -23,7 +24,7 @@ import ProductDetailModal from '../../components/ProductDetailModal';
 import { formatCurrency, formatDisplayCurrency, cn } from '../../lib/utils';
 import { toast } from 'react-hot-toast';
 
-const ProductCard = ({ product, onEdit, onDelete, onView }) => {
+const ProductCard = ({ product, onEdit, onArchive, onView }) => {
   const getStockStatus = () => {
     if (product.currentStock === 0) return 'out-of-stock';
     if (product.currentStock <= product.minimumStock) return 'low-stock';
@@ -128,11 +129,12 @@ const ProductCard = ({ product, onEdit, onDelete, onView }) => {
         <Button
           variant="ghost"
           size="sm"
-          disabled={!onDelete}
-          onClick={() => onDelete(product)}
+          title="Archive product" aria-label={`Archive ${product.name}`}
+          disabled={!onArchive}
+          onClick={() => onArchive(product)}
           className="text-red-600 hover:text-red-700 hover:bg-red-50"
         >
-          <TrashIcon className="h-4 w-4" />
+          <ArchiveBoxIcon className="h-4 w-4" />
         </Button>
       </div>
     </motion.div>
@@ -168,10 +170,10 @@ const ProductModal = ({ product, isOpen, onClose, onSave, categories }) => {
         description: product.description || '',
         sku: product.sku || '',
         category: product.category?._id || '',
-        price: product.price || '',
+        price: product.price ?? '',
         costPrice: product.costPrice ?? '',
         currentStock: product.currentStock ?? '',
-        minimumStock: product.minimumStock || '',
+        minimumStock: product.minimumStock ?? '',
         maximumStock: product.maximumStock || '',
         supplier: {
           name: product.supplier?.name || '',
@@ -208,15 +210,16 @@ const ProductModal = ({ product, isOpen, onClose, onSave, categories }) => {
       const url = product ? `/api/products/${product._id}` : '/api/products';
       
       const payload = { ...formData };
-      if (product) {
-        if (Number(payload.currentStock) === product.currentStock) delete payload.currentStock;
-        else payload.expectedStock = product.currentStock;
-      }
+      if (product) delete payload.currentStock;
       if (!canEditCost) delete payload.costPrice;
+      const checked = (product ? productPatch : productCreate).safeParse(payload);
+      if (Number(payload.minimumStock) >= Number(payload.maximumStock))
+        return toast.error('Minimum stock must be below maximum stock.');
+      if (!checked.success) return toast.error('Check ' + (checked.error.issues[0].path.join(' ') || 'product details') + '.');
       const response = await workspaceFetch(url, {
         method,
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
+        body: JSON.stringify(checked.data)
       });
 
       if (response.ok) {
@@ -253,15 +256,15 @@ const ProductModal = ({ product, isOpen, onClose, onSave, categories }) => {
         <form onSubmit={handleSubmit} className="p-6 space-y-6">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <Input
-              label="Product Name"
+              label="Product Name" maxLength={100}
               value={formData.name}
               onChange={(e) => setFormData({ ...formData, name: e.target.value })}
               required
             />
             <Input
-              label="SKU"
+              label="SKU" maxLength={64} pattern="(?:[A-Za-z0-9]|-){1,64}" title="Use letters, numbers and hyphens"
               value={formData.sku}
-              onChange={(e) => setFormData({ ...formData, sku: e.target.value.toUpperCase() })}
+              onChange={(e) => setFormData({ ...formData, sku: e.target.value })}
               required
             />
           </div>
@@ -271,7 +274,7 @@ const ProductModal = ({ product, isOpen, onClose, onSave, categories }) => {
               Description
             </label>
             <textarea
-              value={formData.description}
+              value={formData.description} maxLength={1000}
               onChange={(e) => setFormData({ ...formData, description: e.target.value })}
               rows={3}
               className="w-full border border-gray-300 rounded-xl px-4 py-3 focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
@@ -321,14 +324,16 @@ const ProductModal = ({ product, isOpen, onClose, onSave, categories }) => {
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <Input
-              label="Current Stock"
+            {product ? <p className="text-sm text-slate-600">
+              Current stock · {product.currentStock} units<br />Use Inventory → Update Stock to adjust the balance.
+            </p> : <Input
+              label="Opening Stock"
               type="number"
               min="0"
               value={formData.currentStock}
               onChange={(e) => setFormData({ ...formData, currentStock: e.target.value })}
               required
-            />
+            />}
             <Input
               label="Minimum Stock"
               type="number"
@@ -408,6 +413,7 @@ export default function ProductsPage() {
   const canManage = data?.user?.role === 'admin' || data?.user?.permissions?.includes('manage_inventory');
   const workspaceFetch = useWorkspaceFetch();
   const { products, loading, failed, refetch } = useInventoryContext();
+  const [archive, setArchive] = useState(null);
   const [categories, setCategories] = useState([]);
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('');
@@ -456,8 +462,29 @@ export default function ProductsPage() {
     setIsModalOpen(true);
   };
 
-  const handleDeleteProduct = async (product) => {
-    if (!confirm('Are you sure you want to delete this product?')) return;
+  async function viewArchive(page = 1) {
+    try {
+      const res = await workspaceFetch('/api/products?status=archived&page=' + page);
+      if (!res.ok) throw new Error();
+      setArchive(await res.json());
+    } catch { toast.error('Connect to load archived products.'); }
+  }
+
+  async function restore(product) {
+    try {
+      const res = await workspaceFetch('/api/products/' + product._id, {
+        method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'restore' })
+      });
+      if (!res.ok) return toast.error((await res.json()).message);
+      toast.success('Product restored');
+      setArchive(null);
+      refetch();
+    } catch { toast.error('Refresh to confirm the product status.'); }
+  }
+
+  const handleArchiveProduct = async (product) => {
+    if (!confirm('Archive this product? Its SKU stays reserved and its history is preserved. Pending movements may need review.')) return;
 
     try {
       const response = await workspaceFetch(`/api/products/${product._id}`, {
@@ -465,10 +492,10 @@ export default function ProductsPage() {
       });
 
       if (response.ok) {
-        toast.success('Product deleted successfully');
+        toast.success('Product archived successfully');
         refetch();
       } else {
-        toast.error('Failed to delete product');
+        toast.error('Failed to archive product');
       }
     } catch (error) {
       toast.error('An error occurred');
@@ -521,6 +548,21 @@ export default function ProductsPage() {
           </Button>
         </div>
 
+        {canManage && <div className="space-y-2">
+          <button className="text-sm font-semibold text-indigo-700" aria-expanded={!!archive}
+            onClick={() => archive ? setArchive(null) : viewArchive()}>
+            {archive ? 'Hide archived products' : 'View archived products'}
+          </button>
+          {archive && <div className="rounded-xl border border-gray-200 bg-white p-4 text-sm">
+            {!archive.products.length && <p>No archived products.</p>}
+            {archive.products.map(p => <div key={p._id} className="flex items-center justify-between gap-3 py-2">
+              <span className="break-all">{p.name} · {p.sku} · {p.currentStock} units</span>
+              <button className="font-semibold text-indigo-700" onClick={() => restore(p)}>Restore</button>
+            </div>)}
+            {archive.pagination.page > 1 && <button className="mr-4" onClick={() => viewArchive(archive.pagination.page - 1)}>Previous</button>}
+            {archive.pagination.page < archive.pagination.pages && <button onClick={() => viewArchive(archive.pagination.page + 1)}>Next</button>}
+          </div>}
+        </div>}
         {/* Filters */}
         <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
           <div className="flex flex-col lg:flex-row gap-4">
@@ -562,7 +604,7 @@ export default function ProductsPage() {
                   key={product._id}
                   product={product}
                   onEdit={canManage ? handleEditProduct : null}
-                  onDelete={canManage ? handleDeleteProduct : null}
+                  onArchive={canManage ? handleArchiveProduct : null}
                   onView={handleViewProduct}
                 />
               ))}

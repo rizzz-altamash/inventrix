@@ -33,8 +33,11 @@ test('alerts use the same organization for products, membership permissions and 
   t.mock.method(Organization.collection, 'findOne', async () => ({ _id: a }));
   const scope = inventoryScope(await resolveOrganizationAccess(owner, a));
   t.mock.method(Product.collection, 'find', query => ({
-    toArray: async () => items.filter(item => query.organizationId.equals(item.organizationId))
-      .map(item => ({ ...item, sku: 'A', currentStock: 2, minimumStock: 3 }))
+    toArray: async () => {
+      assert.equal(query.status, 'active');
+      return items.filter(item => query.organizationId.equals(item.organizationId))
+        .map(item => ({ ...item, sku: 'A', currentStock: 2, minimumStock: 3 }));
+    }
   }));
   t.mock.method(Membership.collection, 'distinct', async (field, query) => {
     assert.equal(field, 'userId');

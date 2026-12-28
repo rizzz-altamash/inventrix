@@ -67,7 +67,7 @@ beforeEach(t => {
   } };
   const membershipId = id();
   Object.assign(globalThis.fixtureSession.user, { membershipId: String(membershipId), selectionId: 'session' });
-  const item = { price: 10, costPrice: 4, currentStock: 2, minimumStock: 3, totalSold: 0, status: 'active' };
+  const item = { price: 10, costPrice: 4, currentStock: 2, minimumStock: 3, maximumStock: 1000, totalSold: 0, status: 'active' };
   const active = { isActive: true, organizationAccount: true, emailVerified: true };
   const member = { status: 'approved', role: 'admin', permissions: [] };
   tables = {
@@ -108,7 +108,7 @@ beforeEach(t => {
     for (const op of ['findOneAndUpdate', 'findOneAndDelete', 'deleteMany', 'updateOne']) {
       stub(op, async (filter, update) => {
         writes.push({ op, filter, update });
-        if (op === 'updateOne') return { matchedCount: find(filter).length };
+        if (op === 'updateOne') return { matchedCount: find(filter).length, modifiedCount: find(filter).length };
         return find(filter)[0] ?? null;
       });
     }
@@ -212,6 +212,8 @@ test('ownership is server-assigned and uniqueness checks allow another tenantÃ¢â
   assert.equal((await routes.products.POST(req({ ...body, sku: 'A' }))).status, 400);
   assert.equal((await routes.categories.POST(req({ name: 'Test B' }))).status, 201);
   assert.ok(writes[1].organizationId.equals(a));
+  assert.equal(writes[1].newStock, 0);
+  assert.ok(writes[2].organizationId.equals(a));
   assert.equal((await new Product(body).validate().catch(error => error)).errors.organizationId.kind, 'required');
   for (const [model, key] of [[Product, 'sku'], [Category, 'name']]) {
     assert.ok(model.schema.indexes().some(([fields, options]) =>
@@ -219,14 +221,14 @@ test('ownership is server-assigned and uniqueness checks allow another tenantÃ¢â
   }
 });
 
-test('updates, cascading deletes and preference changes include the ownership predicate', async () => {
+test('updates, archival and preference changes include the ownership predicate', async () => {
   assert.equal((await products.PUT(req({ name: 'Updated' }), ctx(pa))).status, 200);
   assert.equal((await products.DELETE(req(), ctx(pa))).status, 200);
   assert.equal((await routes['user-preferences'].POST(req({ receiveLowStockAlerts: false }))).status, 200);
-  assert.deepEqual(writes.map(row => row.op), ['findOneAndUpdate', 'deleteMany', 'findOneAndDelete', 'updateOne']);
+  assert.deepEqual(writes.map(row => row.op), ['findOneAndUpdate', 'updateOne', 'updateOne']);
   for (const { filter } of writes) assert.ok(filter.organizationId.equals(a));
-  assert.ok(writes[3].filter.userId.equals(user));
-  assert.equal(writes[3].update.$set['notificationPreferences.receiveLowStockAlerts'], false);
+  assert.ok(writes[2].filter.userId.equals(user));
+  assert.equal(writes[2].update.$set['notificationPreferences.receiveLowStockAlerts'], false);
 });
 
 test('membership suspension and lost grants override stale session roles', async () => {
@@ -260,7 +262,7 @@ test('a staff movement records ownership and updates only the scoped product', a
 });
 
 test('an old workspace header rejects reads and writes before operations', async () => {
-  const request = req({ productId: String(pa), type: 'out', quantity: 1 });
+  const request = req({ productId: String(pa), type: 'out', reason: 'sale', quantity: 1 });
   request.headers = new Headers({ 'X-Inventrix-Workspace': 'stale' });
   for (const handler of [routes.products.GET, routes['inventory/movement'].POST]) {
     const result = await handler(request);
@@ -273,7 +275,7 @@ test('an old workspace header rejects reads and writes before operations', async
 test('invalid quantities, overdraws and oversized transfers never write stock', async () => {
   for (const [type, quantity] of [['in', -1], ['in', 0], ['out', 1.5], ['in', '3x'],
     ['transfer', 3], ['out', 3], ['in', Number.MAX_SAFE_INTEGER]]) {
-    const response = await routes['inventory/movement'].POST(req({ productId: String(pa), type, quantity }));
+    const response = await routes['inventory/movement'].POST(req({ productId: String(pa), type, quantity, reason: type === 'in' ? 'purchase' : type === 'transfer' ? 'transfer_out' : 'sale' }));
     assert.equal(response.status, 400);
   }
   assert.deepEqual(writes, []);
@@ -305,7 +307,7 @@ test('stock read, movement and conditional stock update share the transaction an
     assert.equal(update.$set.totalSold, 1);
     return null;
   });
-  const response = await routes['inventory/movement'].POST(req({ productId: String(pa), type: 'out', quantity: 1 }));
+  const response = await routes['inventory/movement'].POST(req({ productId: String(pa), type: 'out', reason: 'sale', quantity: 1 }));
   assert.equal(response.status, 409);
   assert.equal(aborted, true);
   assert.equal(sessions.length, 3);
@@ -314,7 +316,7 @@ test('stock read, movement and conditional stock update share the transaction an
 
 test('editing a product cannot overwrite a newer stock count', async () => {
   const response = await products.PUT(req({ currentStock: 20, expectedStock: 1 }), ctx(pa));
-  assert.equal(response.status, 409);
-  assert.equal(writes[0].filter.currentStock, 1);
-  assert.equal((await products.PUT(req({ currentStock: 20 }), ctx(pa))).status, 409);
+  assert.equal(response.status, 400);
+  assert.equal((await products.PUT(req({ currentStock: 20 }), ctx(pa))).status, 400);
+  assert.deepEqual(writes, []);
 });

@@ -2,7 +2,7 @@ import { validFields, validId } from '@/lib/inventoryScope';
 import { NextResponse } from 'next/server';
 import { authorize } from '@/lib/authorization';
 import Product from '../../../../models/Product';
-import InventoryMovement from '../../../../models/InventoryMovement';
+import { productPatch } from '@/lib/productRules';
 
 // GET single product
 export async function GET(request, { params }) {
@@ -12,7 +12,7 @@ export async function GET(request, { params }) {
 
     const { id } = await params;
     if (!validId(id)) return NextResponse.json({ message: 'Product not found' }, { status: 404 });
-    const product = await Product.findOne({ ...scope.match, _id: id })
+    const product = await Product.findOne({ ...scope.match, _id: id, status: 'active' })
       .select(admin ? '' : '-costPrice')
       .populate(scope.reference('category', 'name color'))
       .populate(await scope.userReference('createdBy'))
@@ -47,99 +47,70 @@ export async function PUT(request, { params }) {
       return NextResponse.json({ message: 'Forbidden' }, { status: 403 });
     }
 
-    if (!validId(id) || !await Product.exists({ ...scope.match, _id: id })) {
+    if (!validId(id)) {
       return NextResponse.json({ message: 'Product not found' }, { status: 404 });
     }
+    const filter = { ...scope.match, _id: id, status: 'active' };
+    const current = await Product.findOne(filter);
+    if (!current) return NextResponse.json({ message: 'Product not found' }, { status: 404 });
     if ('category' in body && !await scope.hasCategory(body.category)) {
       return NextResponse.json({ message: 'Category not found' }, { status: 404 });
     }
 
-    // Check if SKU already exists (excluding current product)
-    if (body.sku) {
-      const existingProduct = await Product.findOne({ 
-        ...scope.match, sku: body.sku.toUpperCase(),
-        _id: { $ne: id }
-      });
-      if (existingProduct) {
-        return NextResponse.json(
-          { message: 'Product with this SKU already exists' },
-          { status: 400 }
-        );
-      }
-    }
+    if ('currentStock' in body || 'expectedStock' in body)
+      return NextResponse.json({ message: 'Use Inventory to adjust stock.' }, { status: 400 });
+    const parsed = productPatch.safeParse(body);
+    if (!parsed.success) return NextResponse.json({ message: 'Invalid product fields.' }, { status: 400 });
 
-    const filter = { ...scope.match, _id: id };
-    if ('currentStock' in body) {
-      if (!Number.isSafeInteger(body.expectedStock) || body.expectedStock < 0) {
-        return NextResponse.json({ message: 'Refresh before changing stock.' }, { status: 409 });
-      }
-      if (typeof body.currentStock === 'string' && /^\d+$/.test(body.currentStock)) {
-        body.currentStock = Number(body.currentStock);
-      }
-      if (!Number.isSafeInteger(body.currentStock) || body.currentStock < 0) {
-        return NextResponse.json({ message: 'Stock must be a non-negative whole number.' }, { status: 400 });
-      }
-      filter.currentStock = body.expectedStock;
-    }
-    delete body.expectedStock;
-    delete body.totalSold;
-    const product = await Product.findOneAndUpdate(
-      filter,
-      {
-        ...body,
-        updatedBy: user.id,
-        updatedAt: new Date()
-      },
-      { new: true, runValidators: true }
-    ).select(admin ? '' : '-costPrice').populate(scope.reference('category', 'name color'));
-
-    if (!product && 'currentStock' in filter) {
-      return NextResponse.json({ message: 'Stock changed. Refresh before editing.' }, { status: 409 });
-    }
-    if (!product) {
-      return NextResponse.json({ message: 'Product not found' }, { status: 404 });
-    }
-
+    // Keep a concurrent threshold change from invalidating this merged state.
+    filter.minimumStock = current.minimumStock;
+    filter.maximumStock = current.maximumStock;
+    current.set(parsed.data);
+    await current.validate();
+    const product = await Product.findOneAndUpdate(filter, {
+      ...parsed.data, updatedBy: user.id, updatedAt: new Date()
+    }, { new: true, runValidators: true }).select(admin ? '' : '-costPrice')
+      .populate(scope.reference('category', 'name color'));
+    if (!product) return NextResponse.json({ message: 'Product changed. Refresh and retry.' }, { status: 409 });
     return NextResponse.json(product);
-  } catch {
-    console.error('Error updating product');
-    return NextResponse.json(
-      { message: 'Error updating product' },
-      { status: 400 }
-    );
+  } catch (error) {
+    const message = error.code === 11000 ? 'SKU already reserved.' : 'Check product fields and stock thresholds.';
+    return NextResponse.json({ message }, { status: 400 });
   }
 }
 
-// DELETE product
-export async function DELETE(request, context) {
-  const id = (await context.params).id;
-
+async function changeArchive(request, context, restore) {
   try {
-    const { scope, denied } = await authorize('manage_inventory', request);
+    const { scope, denied, user } = await authorize('manage_inventory', request);
     if (denied) return denied;
-
-    // Check if product exists
-    const product = validId(id) && await Product.exists({ ...scope.match, _id: id });
-    if (!product) {
-      return NextResponse.json({ message: 'Product not found' }, { status: 404 });
+    if (restore) {
+      const body = await request.json().catch(() => null);
+      if (body?.action !== 'restore' || Object.keys(body).length !== 1)
+        return NextResponse.json({ message: 'Expected a restore action.' }, { status: 400 });
     }
-
-    // Also delete associated inventory movements
-    await InventoryMovement.deleteMany({ ...scope.match, productId: id });
-    
-    // Now, delete the product itself
-    await Product.findOneAndDelete({ ...scope.match, _id: id });
-    
-    return NextResponse.json({
-      message: 'Product and associated movements deleted successfully',
-      deleted: true
-    });
-
-  } catch {
-    console.error('Error in DELETE /api/products/[id]');
-    return NextResponse.json(
-      { message: 'Error deleting product' },
-      { status: 500 }
-    );
+    const { id } = await context.params;
+    const filter = { ...scope.match, _id: id, status: restore ? 'archived' : 'active' };
+    const product = validId(id) && await Product.findOne(filter);
+    if (!product) return NextResponse.json({ message: 'Product unavailable.' }, { status: 404 });
+    if (restore) {
+      if (!await scope.hasCategory(String(product.category)))
+        return NextResponse.json({ message: 'Original category unavailable.' }, { status: 409 });
+      await product.validate();
+    }
+    const status = restore ? 'active' : 'archived';
+    const changed = await Product.updateOne(filter, { $set: { status, updatedBy: user.id, updatedAt: new Date() } });
+    if (!changed.modifiedCount) return NextResponse.json({ message: 'Product changed.' }, { status: 409 });
+    return NextResponse.json({ status });
+  } catch (error) {
+    return NextResponse.json({ message: 'Could not change archive status.' },
+      { status: error.name === 'ValidationError' ? 400 : 500 });
   }
+}
+
+export function DELETE(request, context) {
+  return changeArchive(request, context, false);
+}
+
+export function PATCH(request, context) {
+  return changeArchive(request, context, true);
 }

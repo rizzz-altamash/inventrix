@@ -2,6 +2,10 @@
 
 The dashboard has one workspace assistant. Next.js authenticates each turn. FastAPI uses Gemini 3.5 Flash-Lite to choose an operation and compose verified facts. MongoDB supplies stock and totals. Gemini Embedding 2 and Qdrant supply real workspace agreement matches after a separate publication. Six public demonstration accounts use the normal signed-in dashboard. The optional supplier picker uses a separate fixed synthetic dataset. The old loopback launchers are development fixtures.
 
+## Phase 2D inventory checks
+
+Only active synchronized products are eligible for workspace stock reads. Archive a synthetic product, refresh and ask for its SKU. Expect no active match. Restore the product under Products and check the unchanged balance. Low-stock results can be partial when individual rows are invalid. An invalid count prevents a trustworthy summary. An incomplete document comparison withholds matches to avoid a false absence or ambiguous name. Historical demo samples are independent.
+
 ## Phase 2C selection checks
 
 A rejected applicant can reach the organization chooser. Without an approved selection there is no dashboard assistant, inventory scope or AI grant. The chat gateway returns 409 for the missing workspace. Approval and selection are required before asking a question. Public demo assignments remain fixed.

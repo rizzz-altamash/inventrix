@@ -4,9 +4,13 @@ Baseline main at 35e0a7f on 2026-12-28. The prior audit's 456 passing tests are 
 
 ## Execution and handover
 
-Authorization extends through 2C only. See [local evidence](EVALUATION.md#phase-2c-local-verification). Obtain explicit approval for each later phase. Start with AGENTS.md, current status and revision, architecture, decisions, roadmap, evaluation and source. Recheck each reported cause before editing. Preserve local changes. Use disposable fixtures and no paid dependencies. Keep real environment files, credentials, cloud services, live data, Git history and deployment untouched. No real mail, live Gemini calls or extended evaluation. Request separate approval before deleting a file. Finish each phase with regressions, lint, isolated build, evidence, limitations, owner steps and a stop for review. Keep the owner report in Hinglish and repository documentation in English.
+Authorization extends through 2D only. See [local evidence](EVALUATION.md#phase-2d-local-verification). Obtain explicit approval for each later phase. Start with AGENTS.md, current status and revision, architecture, decisions, roadmap, evaluation and source. Recheck each reported cause before editing. Preserve local changes. Use disposable fixtures and no paid dependencies. Keep real environment files, credentials, cloud services, live data, Git history and deployment untouched. No real mail, live Gemini calls or extended evaluation. Request separate approval before deleting a file. Finish each phase with regressions, lint, isolated build, evidence, limitations, owner steps and a stop for review. Keep the owner report in Hinglish and repository documentation in English.
 
-## Phase 2C handover
+## Phase 2D handover
+
+Clean starting revision 984fe89. Decisions D64–D67 cover opening balances, movement-only stock edits, archival, gross sales and validation. Review [shared arithmetic](../lib/stockRules.js), [product schemas](../lib/productRules.js), products and movement routes, models, Dexie, the inventory forms and Python tool contracts. The [preview procedure](DATABASE_VERIFICATION.md#gross-sales-reconciliation-preview) requires separate authorization for live reads or changes. No new dependencies or environment variables. Refresh clients to pick up the new adjustment and archive behavior. Verify the compound SKU index before rollout. Fourteen issues verified locally, one awaiting owner action and 20 pending. Stop before 2E.
+
+## Phase 2C handover (historical)
 
 Clean starting revision deb3f54. Decisions D61–D63 cover the restricted chooser, retry after 24 hours, fresh code entry and SMTP reservation. Review lib/membershipSession.js, organizationOnboarding.js, registration.js, emailVerification.js and the verification and selection pages. Use [isolated test instructions](DATABASE_VERIFICATION.md#isolated-test). Verify inbox behavior separately. No environment changes, migrations, live data access or new dependencies. Eight verified locally, one owner action and 26 pending. Stop before 2D.
 
@@ -52,11 +56,11 @@ Statuses are Pending, In progress, Implemented, Verified, Already resolved, Bloc
 | 08 | Shared legacy inventory access | 2A | High | Account roles and missing ownership fallback | Verified | security/authorization, inventoryIsolation, organization, aiGateway, database/tenancy, browser/offline | Old sessions denied, scoped switching and both historical queues verified locally | Devices and Atlas were not inspected |
 | 09 | Shared demo changes persist | 2J | High | Public accounts share editable fixtures | Pending | — | — | — |
 | 10 | Previously disclosed credentials | 2A | High | Prior disclosure and unverified rotation | Awaiting owner action | ai/workspace-config, security/aiGateway, test_workspace | Key separation, ignore checks and local configuration failures verified | Owner must revoke and rotate credentials and check hosted privileges |
-| 11 | Product edits bypass history | 2D | High | Separate direct quantity update | Pending | — | — | — |
-| 12 | Product deletion erases movements | 2D | High | Destructive cascade | Pending | — | — | — |
-| 13 | Losses counted as sales | 2D | High | Every out increments sold | Pending | — | — | — |
-| 14 | Transfer in reduces stock and zero adjustment fails | 2D | High | Type-only sign and positive minimum | Pending | — | — | — |
-| 15 | Incompatible product validation | 2D | High | Model, forms and tool constraints differ | Pending | — | — | — |
+| 11 | Product edits bypass history | 2D | High | Separate direct quantity update | Verified | database/tenancy, security/inventoryIsolation | Opening transaction, 100 to 60, stale count and rollback | Prior unaudited edits remain unknown |
+| 12 | Product deletion erases movements | 2D | High | Destructive cascade | Verified | database/tenancy, ai/inventory, browser/scenarios | History retained, SKU reserved, queued request refused, restore and active AI filter | Historical labels use current product reference |
+| 13 | Losses counted as sales | 2D | High | Every out increments sold | Verified | database/tenancy | 10 sales, 5 damage and 3 expiry yield 10 sold and 18 removed. Return preserves last sale | Historical totals need evidence |
+| 14 | Transfer in reduces stock and zero adjustment fails | 2D | High | Type-only sign and positive minimum | Verified | security/stockRules, database/tenancy, browser/scenarios | 50 to 60 or 40 and 10 to zero verified | One side of a transfer only |
+| 15 | Incompatible product validation | 2D | High | Model, forms and tool constraints differ | Verified | security/stockRules, database/tenancy, test_inventory.py | Boundaries, partial edits, conflicting thresholds, malformed list rows | Incomplete aggregates withheld |
 | 16 | Fabricated dashboard trends | 2E | High | Literal display values | Pending | — | — | — |
 | 17 | GMROI and turnover inaccurate | 2E | High | Unsold margins and lifetime counters | Pending | — | — | — |
 | 18 | Different low-stock totals | 2E | Medium | Zero excluded inconsistently | Pending | — | — | — |
@@ -64,7 +68,7 @@ Statuses are Pending, In progress, Implemented, Verified, Already resolved, Bloc
 | 20 | Incomplete snapshots | 2F | High | Only first 1,000 rows fetched | Pending | — | — | — |
 | 21 | Other users' changes remain stale | 2F | High | No periodic healthy refresh | Pending | — | — | — |
 | 22 | Transient sync failure persists | 2F | High | Retry conditions exclude cached idle users | Pending | — | — | — |
-| 23 | Invalid offline edits block FIFO | 2D | Medium | Validation happens too late | Pending | — | — | — |
+| 23 | Invalid offline edits block FIFO | 2D | Medium | Validation happens too late | Verified | browser/scenarios, security/stockRules, database/tenancy | Invalid edits leave queue unchanged. Archive refusal blocks the head until review | Older incompatible operations require manual review |
 | 24 | Inconsistent offline chat grace | 2I | Medium | Attachment threads cleared immediately | Pending | — | — | — |
 | 25 | Contradictory SKU results | 2G | High | Overlapping identifier matches | Pending | — | — | — |
 | 26 | Wrong variant matched | 2G | High | Name fallback ignores conflicting identifiers | Pending | — | — | — |

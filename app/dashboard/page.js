@@ -1,6 +1,8 @@
 /* eslint-disable react/no-unescaped-entities */
 'use client';
 
+import { signedChange } from '@/lib/stockRules';
+
 import { dashboardCsv } from '@/lib/dashboardCsv';
 import LoadError from '@/components/LoadError';
 import useWorkspaceFetch from '@/hooks/useWorkspaceFetch';
@@ -109,7 +111,7 @@ const MobileActivityCard = ({ activity }) => {
       ? 'Adjustment'
       : 'Activity';
   const product = activity.productId?.name || 'Unknown Product';
-  const quantity = activity.quantity;
+  const quantity = signedChange(activity);
   const time = new Date(activity.timestamp).toLocaleString('en-IN', {
     hour: '2-digit',
     minute: '2-digit',
@@ -144,7 +146,7 @@ const MobileActivityCard = ({ activity }) => {
           type === 'out' ? 'text-red-600' :
           'text-blue-600'
         }`}>
-          {type === 'in' ? '+' : ''}{quantity}
+          {quantity}
         </p>
         <p className="text-xs text-gray-500">
           {time}
