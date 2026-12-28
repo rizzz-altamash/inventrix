@@ -1,5 +1,11 @@
 # Architecture decisions
 
+## Phase 2H
+
+- D76. Route from the user question at the signed gateway. Keep ordinary inventory questions on the workspace graph. Determine simple aggregate requests under existing admin permissions. Count available products by subtracting out-of-stock rows from active products.
+- D77. Use original page text for summaries and label the presentation separately. Identify coverage per topic per file. Use Gemini for semantic passage selection with server-validated indexes and requested topic checks. No generated contract terms or inferred deadlines.
+- D78. Resolve singular references only within one authorized attachment with one clear code. Use explicit unit quantities and an exact signed stock read for order checks. Reject ambiguous order scope and duplicate SKUs. Avoid retaining transcript context or reserving inventory.
+
 ## Phase 2G
 
 - D74. Parse labeled and standalone identifiers together. Keep hyphens inside codes. Resolve a name alone only when the entire candidate matches one active product. A conflicting description prevents a positive stock claim. Group repeated products and preserve their cited pages.

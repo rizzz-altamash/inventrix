@@ -4,7 +4,11 @@ Baseline main at 35e0a7f on 2026-12-28. The prior audit's 456 passing tests are 
 
 ## Execution and handover
 
-Authorization extends through 2G only. See [local evidence](EVALUATION.md#phase-2g-local-verification). Obtain explicit approval for each later phase. Start with AGENTS.md, current status and revision, architecture, decisions, roadmap, evaluation and source. Recheck each reported cause before editing. Preserve local changes. Use disposable fixtures and no paid dependencies. Keep real environment files, credentials, cloud services, live data, Git history and deployment untouched. No real mail, live Gemini calls or extended evaluation. Request separate approval before deleting a file. Finish each phase with regressions, lint, isolated build, evidence, limitations, owner steps and a stop for review. Keep the owner report in Hinglish and repository documentation in English.
+Authorization extends through 2H only. See [local evidence](EVALUATION.md#phase-2h-local-verification). Obtain explicit approval for each later phase. Start with AGENTS.md, current status and revision, architecture, decisions, roadmap, evaluation and source. Recheck each reported cause before editing. Preserve local changes. Use disposable fixtures and no paid dependencies. Keep real environment files, credentials, cloud services, live data, Git history and deployment untouched. No real mail, live Gemini calls or extended evaluation. Request separate approval before deleting a file. Finish each phase with regressions, lint, isolated build, evidence, limitations, owner steps and a stop for review. Keep the owner report in Hinglish and repository documentation in English.
+
+## Phase 2H handover
+
+Clean base 7d0e749. Review D76–D78, the [gateway](../lib/aiGateway.js), [attachment intents](../ai-backend/app/document_intent.py), [answers](../ai-backend/app/document_answers.py), [order checks](../ai-backend/app/document_order.py) and [development cases](../ai-backend/tests/test_document_routing.py). The authorized attachments provide bounded context. No history store, new dependencies or configuration. 28 locally verified, issue 10 awaiting owner action and six pending. Stop before 2I.
 
 ## Phase 2G handover
 
@@ -84,9 +88,9 @@ Statuses are Pending, In progress, Implemented, Verified, Already resolved, Bloc
 | 24 | Inconsistent offline chat grace | 2I | Medium | Attachment threads cleared immediately | Pending | — | — | — |
 | 25 | Contradictory SKU results | 2G | High | Overlapping identifier matches | Verified | test_document_items, test_uploads | One SKU-100 result with seven units and a page citation | Requires extractable text |
 | 26 | Wrong variant matched | 2G | High | Name fallback ignores conflicting identifiers | Verified | test_document_items, ai/inventory | Variants, conflicts and duplicate names withhold uncertain stock | Exact names only |
-| 27 | Hinglish delivery treated as file count | 2H | High | Broad count classifier | Pending | — | — | — |
-| 28 | Generic PDF highlights | 2H | High | Sentence selection ignores question topic | Pending | — | — | — |
-| 29 | PDF mode misroutes inventory questions | 2H | High | Limited routing and reference resolution | Pending | — | — | — |
+| 27 | Hinglish delivery treated as file count | 2H | High | Broad count classifier | Verified | test_document_routing, test_uploads | Hinglish delivery uses semantic search. File counts use authorized attachments | Vocabulary and provider relevance limits |
+| 28 | Generic PDF highlights | 2H | High | Sentence selection ignores question topic | Verified | test_document_routing, test_uploads | Per-file clauses with original text, missing evidence and page citations | Extractive summaries and ten source limit |
+| 29 | PDF mode misroutes inventory questions | 2H | High | Limited routing and reference resolution | Verified | aiGateway, test_document_routing, test_uploads | Workspace totals, references, low stock, order quantities and ambiguous evidence | One explicit order, no conversation history |
 | 30 | Partial hybrid coverage | 2I | Medium | Six-search bound | Pending | — | — | — |
 | 31 | PDF comparison caps inventory at 1,000 | 2G | Medium | Full catalog scan | Verified | test_document_items, inventory_replica, ai/inventory | Two targeted reads with 1,500 filler rows and isolated tenants | 64 references and ten results. Check hosted query plans |
 | 32 | Recruiter stock differs from dashboard | 2I | High | Independent fixed dataset | Pending | — | — | — |

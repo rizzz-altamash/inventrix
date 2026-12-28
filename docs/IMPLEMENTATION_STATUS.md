@@ -1,5 +1,9 @@
 # Implementation status
 
+## Phase 2H | Question routing and summaries
+
+Started from 7d0e749. Issues 27–29 cover attachment routing, cited topic summaries, scoped evidence and read-only order checks. See the [register](PHASE_2_STABILIZATION.md), D76–D78 and [local evidence](EVALUATION.md#phase-2h-local-verification). No dependency, migration or environment changes. Live provider accuracy and hosted performance remain unverified. Stop before 2I.
+
 ## Phase 2G | PDF inventory matching
 
 Starting revision 996a3ba. Issues 25, 26 and 31 cover single-pass identifiers, exact descriptions and bounded active stock queries. See [register](PHASE_2_STABILIZATION.md), D74–D75 and [local evidence](EVALUATION.md#phase-2g-local-verification). No migration, new dependency or environment change. Hosted query performance remains unverified. Issue 10 still requires owner confirmation. Stop before 2H.

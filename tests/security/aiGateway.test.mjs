@@ -386,6 +386,9 @@ test('attached questions only authorize stock for explicit comparisons or worksp
     return Response.json(url.pathname === '/v1/assistant' ? sample : response);
   };
   for (const question of ['How many PDFs are uploaded?', 'Summarize the pdf info.', 'How many PDFs are available?',
+    'PDF ke hisaab se delivery kitne din mein hogi?', 'PDF mein kya likha hai?',
+    'Kitne PDFs uploaded hain?', 'Is document mein kitne items hain?', 'How do I upload a PDF?',
+    'Summarize only the payment terms and cancellation conditions.', 'What is the delivery time for this item?',
     'What warranty applies?', 'Summarize the inventory PDF']) {
     assert.equal((await send(question)).status, 503, 'a plain document response cannot include products');
     const [route, data] = calls.at(-1);
@@ -393,6 +396,8 @@ test('attached questions only authorize stock for explicit comparisons or worksp
     assert.equal(data.grant, undefined);
   }
   for (const question of ['Are the items mention in the pdf available in my inventory?',
+    'Which products mentioned in this document are low?', 'In sab products ka current quantity batao.',
+    'Is this available?', 'Can we fulfil this order?', 'Are the items in these PDFs available?',
     'PDF ke products mere stock mein hain?', 'Are these items available?']) {
     assert.equal((await send(question)).status, 200);
     const [route, data] = calls.at(-1);
@@ -402,6 +407,12 @@ test('attached questions only authorize stock for explicit comparisons or worksp
     assert.equal(claims.call.tool, 'match_document_stock');
     assert.equal(claims.exp - claims.iat, 5);
     assert.equal(claims.org, user.organizationId);
+  }
+  for (const question of ['How many units do we have?', 'Kitna stock bacha hai?', 'Kitne products available hain?',
+    'What does low stock mean?']) {
+    // This fixture always proposes SKU A. The gateway must reject that unrequested SKU.
+    assert.equal((await send(question)).status, 503);
+    assert.deepEqual(calls.at(-1), ['/v1/plan', { question }]);
   }
   assert.equal((await send('Stock for SKU A?')).status, 200);
   assert.deepEqual(calls.at(-2), ['/v1/plan', { question: 'Stock for SKU A?' }]);

@@ -20,6 +20,8 @@ from qdrant_client import models
 from .agents.guards import normalize, safe_content
 from .document_items import extract
 from .document_answers import describe, summarize, compare, intent
+from .document_intent import singular_reference, topics
+from .document_order import fulfil, order_lines
 from .ingestion.extraction import IngestionError, read_pages
 from .providers.contracts import ProviderFailure
 from .providers.gemini import single_part
@@ -233,6 +235,9 @@ async def compose(planner, question, evidence):
     if any(row["expires"] <= time.time() for row in evidence):
         raise HTTPException(410)
     hindi = answer_language(question) == "hinglish"
+    requested = topics(question)
+    if requested and not requested.issubset(set().union(*(topics(passages[i]["text"]) for i in chosen))):
+        chosen = []
     if not chosen:
         return answer("insufficient", "PDFs mein iska jawab nahi mila." if hindi else
                       "I couldn't find an answer in these PDFs.")
@@ -276,10 +281,35 @@ class Uploads:
         except PermissionError:
             return answer("denied", "Unable to answer safely.")
         action = intent(question, item.grant is not None)
-        if action:
+        hindi = answer_language(question) == "hinglish"
+        if action == "deny":
+            return answer("denied", "Read-only chat. No order or stock changes were made.")
+        if action == "help":
+            return answer("ok", "PDF button se 3 text PDFs tak attach karein." if hindi else
+                          "Use the PDF button to attach up to three text PDFs. Ask about terms or compare stock.")
+        clarify = answer("clarify", "Ek product ka SKU aur PDF batayein." if hindi else
+                         "Please specify a single product SKU and the relevant PDF.")
+        if action == "clarify":
+            return clarify
+        singular = singular_reference(question)
+        if action or singular:
             files = await cloud_call(read_files, self.client, *scope(claims, item.login), item.documents)
-            if action == "compare":
+            if action == "fulfil":
+                order = order_lines(files, question)
+                if not order:
+                    return answer("clarify", "Ek order PDF dein. Har SKU ki units likhein, jaise SKU-100 | 5 units."
+                                  if hindi else "Attach one order with each SKU and quantity, e.g. SKU-100 | 5 units.")
+                refs, quantities = order
+                response = fulfil(question, refs, quantities, await read_stock(item, refs))
+            elif action == "compare" or not action:
                 refs = await asyncio.to_thread(extract, files)
+                if singular:
+                    codes = {ref.sku for ref in refs.items if ref.sku}
+                    if (len(files) != 1 or len(codes) != 1 or refs.truncated
+                            or any(ref.ambiguous or (not ref.sku and not topics(ref.name)) for ref in refs.items)):
+                        return clarify
+                if not action:
+                    return await self.semantic(planner, question, claims, item)
                 result = await read_stock(item, refs)
                 response = await asyncio.to_thread(compare, question, refs, result)
             elif action == "summary":
@@ -289,6 +319,9 @@ class Uploads:
             if any(row["expires"] <= time.time() for file in files for row in file):
                 raise HTTPException(410)
             return response
+        return await self.semantic(planner, question, claims, item)
+
+    async def semantic(self, planner, question, claims, item):
         vector, = await asyncio.to_thread(self.encoder.encode, [question])
         evidence = await cloud_call(search, self.client, *scope(claims, item.login), item.documents, vector)
         return await compose(planner, question, evidence)

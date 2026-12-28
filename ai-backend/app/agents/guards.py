@@ -39,6 +39,14 @@ OVER_WEEK = re.compile(
     r"|\b(?:7|saat) din se (?:zyada|jyada|adhik)\b", re.I)
 
 
+def inventory_total(question):
+    """Recognize an unqualified workspace total without broadening filtered summaries."""
+    return bool(re.fullmatch(
+        r"(?:how many (?:units|products)(?: do we have| are available)?|"
+        r"kitn[aei] (?:products? available|stock bacha|units? (?:bache|available)) (?:hai|hain))[\s?.!]*",
+        question, re.I))
+
+
 def topics_in(question: str) -> set[Action]:
     return {a for a, pattern in INTENTS.items() if re.search(pattern, question, re.I)}
 
@@ -122,7 +130,7 @@ def consistent(action: Action, question: str) -> bool:
     if action == Action.LOW:
         return not topics and bool(re.search(r"low[- ]stock|low on stock|restock", question, re.I))
     if action == Action.SUMMARY:
-        return not topics and bool(TOTAL.search(question))
+        return not topics and (bool(TOTAL.search(question)) or inventory_total(question))
     return True
 
 

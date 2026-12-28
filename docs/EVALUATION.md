@@ -1,5 +1,14 @@
 # Evaluation protocol
 
+## Phase 2H local verification
+
+Base 7d0e749. Final selected suites reported 339 passes, zero final failures and zero runner skips. Repeated runs count once. These are development fixtures with known expected outputs. They do not estimate production accuracy.
+
+- From ai-backend in Git Bash run `.venv/Scripts/python.exe -m pytest -q -W error tests/{test_inventory,test_chat,test_agent,test_application_chat,test_workspace,test_uploads,test_document_items,test_access,test_document_routing,test_guardrails,test_gemini_guardrails}.py`. All 227 passed. Within test_document_routing, 21/21 routing cases passed (18 attachment intent and three role-checked workspace decisions). The remaining 26/26 answer cases passed (three LangGraph totals, eight clause and evidence checks, fourteen attachment responses and one unsupported passage rejection). Some assertions check status, expected facts or abstention rather than exact prose.
+- A separate signed FastAPI lifecycle test used generated PDFs, local Qdrant, synthetic embeddings and mocked passage selection. The Hinglish delivery question returned the 12-calendar-day excerpt on page two. Singular item delivery succeeded with one SKU and requested clarification across two files. The fixture also tested hostile uploads, expiry, tampering, scope changes and signed comparison replay.
+- From the root, `node --test tests/security/*.test.mjs` passed 111. The gateway fixture always proposes SKU A. Its initial test expected a second request for unrelated totals. The corrected assertion verifies rejection before execution. Workspace graph tests independently check actual totals. With INVENTRIX_MONGOD pointing to the disposable binary, `node --test --test-concurrency=1 tests/ai/inventory.test.mjs` passed one signed MongoDB replica test. This separate path does not exercise a live order.
+- ESLint and the isolated Next.js production build passed with 45/45 pages. Node reported gateway module type detection and Next.js warned about the nested build root. No live Gemini, Qdrant Cloud, Atlas, SMTP, browser regression or extended evaluation ran. See [manual checks](WORKSPACE_CHAT.md#temporary-pdf-chats).
+
 ## Phase 2G local verification
 
 Base 996a3ba. Final targeted runs passed 249 tests with zero failures and zero runner skips. Repetitions count once. ESLint passed. The isolated production build generated 45/45 pages with a nested workspace-root warning. Node reported module-type detection on the gateway.

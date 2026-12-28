@@ -10,7 +10,7 @@ from ..providers.contracts import ProviderFailure, RateLimited
 from ..providers.generation import GeminiGenerator, Line, answer_language
 from ..tools.contracts import Summary
 from .evidence import DELIVERY, TOPICS, extract
-from .guards import normalize, verify_inventory
+from .guards import inventory_total, normalize, verify_inventory
 from .planner import Action
 from .workflow import Agent, Answer
 
@@ -145,6 +145,21 @@ async def ask_grounded(agent: Agent, generator: GeminiGenerator, question: str) 
         if not lines:
             return Reply(answer, answer.text)
         question = normalize(question)
+        if (inventory_total(question) and answer.status == "ok"
+                and answer.inventory and type(answer.inventory.rows[0]) is Summary):
+            row = answer.inventory.rows[0]
+            available = row.activeProducts - row.outOfStockProducts
+            language = answer_language(question)
+            if "product" in question.lower():
+                if "available" in question.lower():
+                    text = (f"{available} active products stock mein hain." if language == "hinglish" else
+                            f"{available} active products are in stock.")
+                else:
+                    text = f"{row.activeProducts} active products."
+            else:
+                text = (f"Total stock mein {row.totalUnits} units hain." if language == "hinglish" else
+                        f"Total stock is {row.totalUnits} units.")
+            return Reply(answer, text, language)
         async with asyncio.timeout(30):
             language, text = await generator.compose(question, lines)
         if _facts(agent, scope, answer) != lines:

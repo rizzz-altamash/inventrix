@@ -99,7 +99,7 @@ async def test_signed_pdf_lifecycle(key):
             setup(db)
             assert db.count(COLLECTION).count == 3
             state.uploads = Uploads(db, encoder)
-            query = dict(login=login, documents=[file["document"]], question="Delivery kitne din mein hogi?")
+            query = dict(login=login, documents=[file["document"]], question="PDF ke hisaab se delivery kitne din mein hogi?")
             for claims in [dict(org="7" * 24), dict(sub="8" * 24), dict(role="admin"),
                            dict(membership="4" * 24)]:
                 await post(ask, query, 410, **claims)
@@ -162,6 +162,9 @@ async def test_signed_pdf_lifecycle(key):
             assert "12 calendar days" in source["quote"] and source["quote"] in result["text"]
             assert "3 days" not in result["text"] and "PDF se" in result["text"]
             assert encoder.encode_documents.call_count == 2
+            follow = {**query, "question": "What is the delivery time for this item?"}
+            assert "12 calendar days" in (await post(ask, follow))["text"]
+            assert (await post(ask, {**follow, "documents": selected}))["status"] == "clarify"
             state.planner.request.return_value = selection([0, 2])
             both = {**query, "documents": [file["document"], other["document"]]}
             assert len((await post(ask, both))["sources"]) == 2

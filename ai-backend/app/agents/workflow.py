@@ -20,7 +20,7 @@ from ..suppliers.contracts import Catalog
 from ..suppliers.resolution import FixtureScope, SupplierResolver
 from ..tools.contracts import LowStockCall, Result, Stock, StockCall, Summary, SummaryCall, ToolCall
 from .evidence import TOPICS, Citation, extract
-from .guards import LOW, OVER_WEEK, Window, consistent, normalize, recover, safe_content, verify_inventory
+from .guards import LOW, OVER_WEEK, Window, consistent, inventory_total, normalize, recover, safe_content, verify_inventory
 from .planner import Action
 
 MAX_SEARCHES = 6
@@ -109,6 +109,8 @@ def validate(action: Action, question: str, sku: str) -> Action:
 def decide(action: Action, question: str, role: str):
     codes = re.findall(r"\bSKU\s+([A-Z0-9-]{1,64})(?=$|[\s,.?!])", question.upper())
     sku = codes[0] if len(codes) == 1 else ""
+    if action != Action.REFUSE and inventory_total(question):
+        action = Action.SUMMARY
     action = validate(recover(action, question, sku), question, sku)
     if action != Action.REFUSE and len(re.findall(r"\bSKU\b", question, re.I)) > 1:
         action = Action.CLARIFY

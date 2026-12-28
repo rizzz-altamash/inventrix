@@ -5,27 +5,8 @@ from collections import defaultdict
 
 from .agents.guards import safe_content
 from .document_items import MAX_RESULTS, References, extract, normalize_name
+from .document_intent import TOPICS, VOCAB, intent, topics, words
 from .providers.generation import answer_language
-
-FILES = re.compile(r"\b(?:pdfs?|files?|documents?|attachments?|uploaded|attached)\b", re.I)
-COUNT = re.compile(r"\b(?:how many|number of|count|kitn[aei]|list|which|names?|kaun|kon)\b", re.I)
-SUMMARY = re.compile(r"\b(?:summari[sz]\w*|summary|summaries|overview|main points?|highlights?|"
-                     r"key (?:points?|details|takeaways)|saar|short mein|brief|gist|what (?:is|are) .*about)\b", re.I)
-STOCK = re.compile(r"\b(?:inventory|stocks?|warehouse|available|availability|uplabdh|bacha|bache)\b", re.I)
-
-
-def intent(question, has_grant):
-    if has_grant and STOCK.search(question):
-        return "compare"
-    if SUMMARY.search(question) or (FILES.search(question) and re.search(
-            r"\b(what(?:'s| is) (?:in|inside)|what do .* (?:say|contain)|kya (?:hai|likha)|"
-            r"ke (?:baare|bare) (?:mein|me) batao)\b", question, re.I)):
-        return "summary"
-    if FILES.search(question) and COUNT.search(question) and not re.search(
-            r"\b(?:items?|pages?|products?|units?|days?|months?|skus?|suppliers?|terms?|prices?|mentions?|contains?|covers?|says?)\b",
-            question, re.I):
-        return "files"
-    return None
 
 
 def response(text, sources=(), status="ok", products=(), retrieved=None):
@@ -72,14 +53,67 @@ def highlights(group):
         yield unit, row
 
 
+def clauses(group):
+    """Associate a heading and adjacent qualifications with their original page."""
+    for row in group:
+        active = set()
+        heading = ""
+        for line in row["quote"].splitlines():
+            for sentence in re.split(r"(?<=[.!?])\s+", line.strip()):
+                if not sentence:
+                    continue
+                labels = topics(sentence)
+                primary = labels - {"exceptions"}
+                if labels and not re.search(r"\d", sentence) and words(sentence) <= (
+                        VOCAB.keys() | {"conditions", "terms", "policy", "the", "and", "of", "time"}):
+                    heading = sentence
+                    active = labels
+                    continue
+                if primary:
+                    if not active & primary:
+                        heading = ""
+                    active = primary
+                elif re.match(r"^(?:section\s+\d|[A-Z][A-Z ]+:?$)", sentence):
+                    active = set()
+                    heading = ""
+                if labels or active:
+                    yield labels | active, (heading + "\n" + sentence if heading else sentence), row
+                    heading = ""
+
+
 def summarize(question, files):
-    lines = ["PDF ki mukhya baatein" if answer_language(question) == "hinglish" else "PDF highlights"]
+    hindi = answer_language(question) == "hinglish"
+    requested = topics(question)
+    if not requested and re.search(r"\bonly\b", question, re.I):
+        return response("Is topic ka verified summary nahi mila." if hindi else
+                        "Insufficient evidence for this specific topic.", status="insufficient")
+    lines = ["PDF ki mukhya baatein (original text)" if hindi else "PDF highlights (original text)"]
     sources = []
+    partial = False
+    limited = False
+    remaining = 9000
     for group in files:
         lines.append("\n" + group[0]["filename"])
-        for unit, row in highlights(group):
+        covered = set()
+        candidates = clauses(group) if requested else ((set(), unit, row) for unit, row in highlights(group))
+        for labels, unit, row in candidates:
+            if requested and not labels & requested:
+                continue
+            if (row not in sources and len(sources) >= MAX_RESULTS) or len(unit) + 20 > remaining:
+                limited = True
+                continue
+            remaining -= len(unit) + 20
+            covered.update(labels)
             lines.append("- " + unit + cite(sources, row))
-    return response("\n".join(lines), sources)
+        for topic in TOPICS:
+            if topic in requested - covered:
+                partial = True
+                lines.append(f"{topic.title()} ke liye paryapt saboot nahi mila." if hindi else
+                             f"Insufficient evidence for {topic}.")
+    if limited:
+        lines.append("Kuch hisse chhoot gaye hain." if hindi else "Coverage is incomplete.")
+    status = "insufficient" if not sources else "partial" if partial or limited else "ok"
+    return response("\n".join(lines), sources, status)
 
 
 def compare(question, files, result):
@@ -118,6 +152,8 @@ def compare(question, files, result):
             entry["pages"].append(item.source)
 
     sources, lines, products = [], [], []
+    cited = []
+    excluded = []
     limited = refs.truncated
     partial = unresolved
     for key, entry in groups.items():
@@ -130,25 +166,36 @@ def compare(question, files, result):
         product = entry["product"]
         if entry["reason"]:
             partial = True
+            cited.append(entry)
             lines.append(f"{key} — {entry['reason']}. Confirm the SKU." + cite(sources, row))
             continue
         if not safe_content(product.name) or not safe_content(product.sku):
             raise PermissionError
-        products.append(product)
-        if hindi:
+        if re.search(r"\blow\b", question, re.I):
+            if product.currentStock > product.minimumStock:
+                excluded.append(row)
+                continue
+            status = "stock kam hai" if hindi else "low stock"
+        elif hindi:
             status = "stock mein hai" if product.currentStock else "stock khatam hai"
         else:
             status = "in stock" if product.currentStock else "out of stock"
+        products.append(product)
+        cited.append(entry)
         lines.append(f"{product.name} (SKU {product.sku}) — {status}, {product.currentStock} units"
                      + cite(sources, row))
+    if not lines and excluded and not (limited or unresolved):
+        message = "Verified products mein low stock nahi hai." if hindi else "No verified product is low on stock."
+        for row in excluded[:MAX_RESULTS]:
+            if row not in sources:
+                message += cite(sources, row)
+        return response(message, sources, "partial" if len(excluded) > MAX_RESULTS else "ok")
     if not lines:
         if limited:
             return response("Too many possible references. Please specify a SKU.", status="partial")
         return response("I couldn't verify any exact SKU or product name in the attached PDFs. "
                         "Please provide a SKU to check stock.", status="insufficient")
-    for i, entry in enumerate(groups.values()):
-        if i >= len(lines):
-            break
+    for i, entry in enumerate(cited):
         for row in entry["pages"][1:]:
             if row not in sources and len(sources) == MAX_RESULTS:
                 limited = True
