@@ -100,7 +100,9 @@ export default function PdfUpload({ request, attached = [], onReady, onAccessLos
     </div>
     <p className="my-3 leading-5">Add up to 3 text PDFs together or one at a time. Each can have up to 24 pages and 2 MB. Scans and protected files are unsupported.</p>
     <p className="mb-4 rounded-xl bg-amber-50 p-3 text-xs leading-5 text-amber-950">
-      Only upload non-sensitive documents you can share with Gemini. Sections in Qdrant are searchable for up to 24 hours in this login and workspace. Closing the chat detaches them.
+      <strong>Use fictional PDFs only.</strong> Gemini processes document text for search and may receive questions and selected evidence.
+      {' '}Exclude personal data, passwords, API keys, sensitive financial data, confidential business information and private supplier agreements.
+      {' '}Qdrant sections are searchable for up to 24 hours in this login and workspace. Closing the chat detaches them.
     </p>
     <input type="file" multiple accept=".pdf,application/pdf" aria-label="Select PDFs" disabled={!!progress || files.length === 3}
       className="w-full rounded-xl border border-dashed border-indigo-300 p-3 file:mr-2 file:font-semibold file:text-indigo-700"

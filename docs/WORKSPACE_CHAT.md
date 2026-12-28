@@ -2,6 +2,18 @@
 
 The dashboard has one workspace assistant. Next.js authenticates each turn. FastAPI uses Gemini 3.5 Flash-Lite to choose an operation and compose verified facts. MongoDB supplies stock and totals. Gemini Embedding 2 and Qdrant supply real workspace agreement matches after a separate publication. Six public demonstration accounts use the normal signed-in dashboard. The optional supplier picker uses a separate fixed synthetic dataset. The old loopback launchers are development fixtures.
 
+## Phase 2A owner checklist
+
+Keep credentials out of chat, terminal output, screenshots and version control. Perform these steps privately with separate authorization for deployment changes. Local tests cannot confirm rotation or hosted grants.
+
+1. Revoke previously shared Gemini keys, check usage and issue a fresh restricted key for the worker only. See [Google key guidance](https://ai.google.dev/gemini-api/docs/api-key).
+2. In a fresh trusted checkout without an existing key directory, run the Git Bash generator below. Preserve the current local directory. Use a different pair per environment.
+3. Update Vercel server secrets with the new private key and Render with the matching public key. Coordinate cutover while chat is disabled. Never expose secrets through NEXT_PUBLIC variables. Use a dedicated NextAuth secret, HTTPS origins, organization onboarding enabled and explicit production mode on Render. Verify a signed synthetic request after cutover and retire the previous pair.
+4. Check Atlas roles directly. Limit the AI inventory reader to find on products and, when enabled, ai_agreements and recruiter_products. Keep application writes on Next.js. Restrict the separate worker state identity to security state and its TTL index in a different database. Never grant readAnyDatabase or reuse the application writer.
+5. Limit the Qdrant reader to the two permanent agreement collections. Allow a distinct optional upload writer only on inventrix_chat_uploads_v1. Revoke temporary publication credentials. Keep operator keys and ingestion URIs outside both runtimes.
+
+The chat panel and upload picker tell users to submit fictional data only. Keep personal information, credentials, sensitive financial details, confidential business records and private supplier agreements out of questions and files. Storage encryption does not prevent external inference. See [OWASP secret lifecycle guidance](https://cheatsheetseries.owasp.org/cheatsheets/Secrets_Management_Cheat_Sheet.html).
+
 ## Before enabling
 
 Use a disposable organization with non-sensitive data first. Questions, selected inventory facts, SKU values and applicable agreement facts may go to Google. Publication embeds document text. Qdrant receives vectors and identifying metadata. Review [Gemini data terms](https://ai.google.dev/gemini-api/terms) for the actual account. Unpaid services prohibit sensitive, confidential or personal information. Keep approval false until the data and provider arrangement are approved. Revoke any API key shared in chat and use a fresh key.

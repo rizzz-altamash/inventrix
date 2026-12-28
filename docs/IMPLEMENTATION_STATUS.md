@@ -1,5 +1,13 @@
 # Implementation status
 
+## 2026-12-28 | Phase 2A organization access, credentials and AI privacy
+
+Phase 2A is implemented locally from the clean 35e0a7f baseline. [The register](PHASE_2_STABILIZATION.md) assigns all 35 issues to gates 2A–2K. Earlier entries are historical. The owner reports clearing old MongoDB records. No live verification or device cleanup was performed.
+
+NextAuth, membership resolution, inventory scopes and models require organization ownership. The old account fallback is gone from preferences, directory, notifications, offline unlock and receipts. Existing organization database names and FIFO semantics remain intact. Old tab profiles and replay markers fail closed. Onboarding still supports pending accounts and multiple organization selection. Keep ORGANIZATION_ONBOARDING_ENABLED=true for supported sign-in.
+
+The worker now rejects ambiguous credentials and non-production Render configuration. Chat and upload surfaces identify external processing. No dependencies, secrets, quotas or data migrations changed. See [evidence](EVALUATION.md#phase-2a-local-verification) and the [owner checklist](WORKSPACE_CHAT.md#phase-2a-owner-checklist). Rotation and hosted privileges remain unverified. Wait for explicit authorization before 2B.
+
 ## 2026-12-28 | Multiple attachments and PDF inventory checks
 
 The owner confirmed external uploads work. The earlier PDF-only flow replaced previous selections and treated file counts, summaries and inventory comparisons as passage search. The updated `PdfUpload.jsx` and `Conversation.jsx` keep an editable selection. The gateway and chat contract route inventory questions separately. FastAPI `uploads.py`, `document_answers.py`, workspace, security and inventory modules validate the selected files, extract cited highlights and match items against authorized synced stock. See [verification](WORKSPACE_CHAT.md#verification-and-limits).

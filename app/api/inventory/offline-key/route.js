@@ -11,13 +11,13 @@ const reply = (body, status = 200) => Response.json(body, {
 // logout without storing decryption material alongside IndexedDB records.
 export async function POST(request) {
   try {
-    const { user, scope, admin, denied } = await authorize('view_inventory', request);
+    const { user, admin, denied } = await authorize('view_inventory', request);
     if (denied) return denied;
     if (request.headers.get('origin') !== new URL(process.env.NEXTAUTH_URL).origin ||
         request.headers.get('X-Inventrix-Workspace') !== workspaceKey(user)) {
       return reply({ message: 'Invalid workspace.' }, 403);
     }
-    const _id = user.id + ':' + (scope.legacy ? 'legacy' : user.organizationId);
+    const _id = user.id + ':' + user.organizationId;
     const collection = mongoose.connection.collection('offlinekeys');
     const key = () => randomBytes(32).toString('base64');
     try {

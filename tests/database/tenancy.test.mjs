@@ -213,20 +213,12 @@ test('isolated MongoDB replica set', { timeout: 150000 }, async t => {
     const legacyUser = await User.create({ name: 'Legacy', email: 'legacy@example.invalid', password: randomUUID(), role: 'admin' });
     globalThis.readFixtureSession = () => ({ user: { id: String(legacyUser._id), role: 'admin' } });
     try {
-      const legacy = await (await get('products')).json();
-      assert.equal(legacy.products.length, 1);
-      assert.equal(legacy.products[0].sku, 'LEGACY');
-      assert.ok(legacy.products.every(item => !item.organizationId));
-      assert.equal((await post('products', product(north.categoryId, 'Invalid'))).status, 404);
-      assert.equal((await post('inventory/movement', { productId: north.productId, type: 'in', quantity: 1 })).status, 404);
-      const category = await post('categories', { name: 'Tea' });
-      assert.equal(category.status, 201);
-      const created = await post('products', product((await category.json())._id, 'Legacy item'));
-      assert.equal(created.status, 201);
-      const legacyItem = await created.json();
-      assert.equal(Object.hasOwn(legacyItem, 'organizationId'), false);
-      assert.equal((await post('inventory/movement', { productId: legacyItem._id, type: 'in', quantity: 1 })).status, 200);
-      assert.equal(await Movement.countDocuments({ productId: legacyItem._id, organizationId: { $exists: false } }), 1);
+      assert.equal((await get('products')).status, 403);
+      assert.equal((await post('inventory/movement', { productId: north.productId, type: 'in', quantity: 1 })).status, 403);
+      assert.equal((await post('categories', { name: 'Tea' })).status, 403);
+      assert.equal((await post('products', product(north.categoryId, 'Legacy item'))).status, 403);
+      assert.equal(await Movement.countDocuments({ organizationId: { $exists: false } }), 0);
+      assert.equal(await Product.countDocuments({ organizationId: { $exists: false }, sku: 'LEGACY' }), 1);
       assert.equal((await User.findById(legacyUser._id)).organizationAccount, false);
     } finally { as(a.account, selectA); }
     assert.equal((await (await get('products')).json()).pagination.total, 1);

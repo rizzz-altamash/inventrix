@@ -25,7 +25,7 @@ export default function BackupSettingsPage() {
       const link = document.createElement('a');
       const url = URL.createObjectURL(blob);
       link.href = url;
-      link.download = `inventrix_${user.organizationId || 'legacy'}_${daily ? 'daily' : 'local'}_${Date.now()}.json`;
+      link.download = `inventrix_${user.organizationId}_${daily ? 'daily' : 'local'}_${Date.now()}.json`;
       link.click();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
     } catch { toast.error('Unable to export this inventory snapshot.'); }
@@ -36,7 +36,7 @@ export default function BackupSettingsPage() {
     <Layout>
       <div className="mx-auto max-w-3xl space-y-5 text-slate-700">
         <h1 className="text-2xl font-bold text-slate-900">Backup &amp; export</h1>
-        <p className="break-words">{user?.organizationName || 'Legacy inventory'} / {user?.name}</p>
+        <p className="break-words">{user?.organizationName} / {user?.name}</p>
         <p>New snapshots on this device are encrypted. Downloaded JSON files are readable. Store them privately.</p>
         <p>Older shared backups and unsent edits stay separate because their owner cannot be verified.
           Keep browser data intact until any older edits have been reconciled.</p>

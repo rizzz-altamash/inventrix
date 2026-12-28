@@ -65,13 +65,15 @@ beforeEach(t => {
   globalThis.fixtureSession = { user: {
     id: String(user), organizationId: String(a), organizationAccount: true, role: 'admin'
   } };
+  const membershipId = id();
+  Object.assign(globalThis.fixtureSession.user, { membershipId: String(membershipId), selectionId: 'session' });
   const item = { price: 10, costPrice: 4, currentStock: 2, minimumStock: 3, totalSold: 0, status: 'active' };
   const active = { isActive: true, organizationAccount: true, emailVerified: true };
   const member = { status: 'approved', role: 'admin', permissions: [] };
   tables = {
     Organization: [{ _id: a, status: 'active' }, { _id: b, status: 'active' }],
     Membership: [
-      { ...member, _id: id(), userId: user, organizationId: a },
+      { ...member, _id: membershipId, userId: user, organizationId: a },
       { ...member, _id: id(), userId: other, organizationId: b }
     ],
     User: [
@@ -162,13 +164,24 @@ test('populated foreign references are suppressed even for a malformed local rec
   assert.equal(item.createdBy, null);
 });
 
-test('legacy session sees only records without ownership and cannot modify tenant data', async () => {
-  globalThis.fixtureSession = { user: { id: String(legacy), role: 'admin' } };
-  const result = await (await routes.products.GET(req())).json();
-  assert.deepEqual(result.products.map(row => row.sku), ['C']);
-  assert.equal((await products.DELETE(req(), ctx(pa))).status, 404);
-  assert.equal((await routes.categories.POST(req({ name: 'New' }))).status, 201);
-  assert.equal(writes[0].organizationId, undefined);
+test('all inventory models require ownership even with the obsolete local marker', async () => {
+  for (const Model of [Category, Product, Movement]) {
+    const record = new Model();
+    record.$locals.legacyInventory = true;
+    await assert.rejects(record.validate(), error => error.errors.organizationId?.kind === 'required');
+  }
+});
+
+test('unowned and stale identities cannot read or write inventory', async () => {
+  const current = globalThis.fixtureSession.user;
+  for (const unsupported of [{ id: String(legacy), role: 'admin' }, { ...current, organizationId: null },
+    { ...current, membershipId: String(id()) }, { ...current, selectionId: undefined }]) {
+    globalThis.fixtureSession.user = unsupported;
+    assert.equal((await routes.products.GET(req())).status, 403);
+    assert.equal((await products.DELETE(req(), ctx(pa))).status, 403);
+    assert.equal((await routes.categories.POST(req({ name: 'New' }))).status, 403);
+  }
+  assert.deepEqual(writes, []);
 });
 
 test('dashboard scopes all aggregate inputs and joins, reports sum only local value', async () => {

@@ -1,5 +1,13 @@
 # Inventrix architecture
 
+## Phase 2A access boundary
+
+The current [stabilization register](PHASE_2_STABILIZATION.md) supersedes historical compatibility notes. NextAuth accepts organization accounts only. A valid login selection, approved membership and active organization are required for inventory. Unselected users can use the existing organization selector. Pending, suspended and rejected memberships grant no inventory access. Registration, verification and membership state transitions still operate independently of inventory ownership.
+
+Online handlers re-resolve access and bind the membership ID to the session. Inventory models require immutable organization IDs. Search, preferences, notifications, offline keys, movement receipts and AI grants use the same tenant boundary. Browser restoration requires a valid user and organization profile with inventory rights. The existing organization database names, keys and queue order remain unchanged. The application never opens inventoryDB or a historical unowned v2 database. A marked old replay is rejected.
+
+The assistant and upload picker explain external processing. Gemini receives questions and may process selected evidence and document text. Encryption of stored upload excerpts cannot hide inputs from the embedding or generation provider. Only synthetic, non-sensitive data is appropriate for the portfolio configuration.
+
 ## Temporary PDF chat and source previews
 
 The signed-in chat gateway derives a login binding from the NextAuth selection, rechecks current access before releasing data and signs the exact request body for `/v1/upload` or `/v1/documents`. Only uploads use the larger base64 body allowance. FastAPI extracts page text in a bounded subprocess, checks untrusted text, preserves page and section boundaries and batches up to 16 chunks per Gemini Embedding 2 request. It stores 768-dimensional cosine vectors in `inventrix_chat_uploads_v1`. Names, page numbers and text are AES-GCM protected with a login-scoped key. The owner token, opaque document ID, expiry and vectors remain searchable. Original PDFs are never persisted by the application.
@@ -83,7 +91,7 @@ At 0C.1 organization isolation was pending. Later milestones below cover server 
 
 ## Registration and membership sessions in 0C.2B
 
-The backend is staged. With `ORGANIZATION_ONBOARDING_ENABLED` absent or different from `true`, registration, verification and resend return HTTP 503. New organization sign-ins and sessions are disabled. Existing test accounts retain legacy sign-in. The previous unrestricted signup path was retired. Both signup modes and the confirmation page are implemented locally. Keep the flag off on Vercel.
+The backend is staged. With `ORGANIZATION_ONBOARDING_ENABLED` absent or different from `true`, registration, verification and resend return HTTP 503. New organization sign-ins and sessions are disabled. Phase 2A also disables sign-in for all unsupported accounts. The previous unrestricted signup path was retired. Both signup modes and the confirmation page are implemented locally. The historical rollout kept the flag off on Vercel. Any future deployment needs it enabled for supported sign-in. No hosted settings were changed.
 
 | Endpoint | Contract |
 | --- | --- |
@@ -108,13 +116,13 @@ The backend is staged. With `ORGANIZATION_ONBOARDING_ENABLED` absent or differen
 
 [Signin](../app/auth/signin/page.js) refreshes the session. [Navigation](../lib/authNavigation.js) sends unselected organization sessions to [membership selection](../app/auth/select-organization/page.js). The header opens that page for switching or requesting another membership. A confirmed switch reloads the dashboard. [Workspace mounting](../context/InventoryProvider.js) waits for authenticated access and resets search and inventory when identity or membership changes.
 
-Organization workspaces skip shared Dexie inventory, backup and queue synchronization. Legacy movement replay carries a marker rejected by organization sessions. The new PWA rule sends same-origin API GETs to the network. Existing workers and caches remain a rollout concern. Full offline partitioning and multi-tab tests are pending.
+Historical 0C.2 behavior before the isolated 0C.3 implementation skipped shared Dexie synchronization. Legacy movement replay carries a marker rejected by organization sessions. The new PWA rule sends same-origin API GETs to the network. Existing workers and caches remain a rollout concern. See 0C.3 for subsequent partitioning and multi-tab tests.
 
 ## Stabilization in 0C.2D.1
 
 - [Workspace requests](../hooks/useWorkspaceFetch.js) send a consistency header with the rendered user, organization, role and grants. Authorization compares it with the freshly resolved session. A mismatch returns 409 with a refresh marker before business operations. Missing headers retain normal authorization for existing clients. Only server session and membership checks establish scope. NextAuth session refreshes notify other tabs. Restoring a page from the back/forward cache reloads it.
 - [Inventory loading](../lib/workspace.js) requires valid product and movement arrays. Organization load failures block stock views until retry. Activities show an explicit error and paginate the most recent 100 entries locally. The dashboard exports a summary from its scoped GET endpoint. Detail sections retain the API limits of ten movements, ten low-stock items and five top products.
-- [Movement writes](../app/api/inventory/movement/route.js) read scoped stock, insert history and conditionally update the product in one Mongoose transaction. The callback can retry on write conflicts. Optional display lookups and alerts run after commit. Product edits omit unchanged stock and require an expected stock count for intentional changes. Transactions require a replica set or sharded deployment even for legacy stock movements. Network retry deduplication remains separate work.
+- [Movement writes](../app/api/inventory/movement/route.js) read scoped stock, insert history and conditionally update the product in one Mongoose transaction. The callback can retry on write conflicts. Optional display lookups and alerts run after commit. Product edits omit unchanged stock and require an expected stock count for intentional changes. Transactions require a replica set or sharded deployment for stock movements. Current queued writes use idempotency receipts.
 - The built worker uses NetworkOnly for same-origin API GETs. The [activation script](../public/retire-api-cache.js) retires the previous apis cache without touching queued actions or offline inventory. A previously installed worker needs to update before these protections apply.
 
 ## Team management in 0C.2E
@@ -133,15 +141,15 @@ After verification commits, or after a signed-in user joins another organization
 
 ## Inventory isolation in 0C.2C
 
-[Authorization](../lib/authorization.js) resolves current grants and returns an [inventory scope](../lib/inventoryScope.js). Organization accounts require an approved active selection. Legacy test accounts query only records with no organizationId field. New documents require immutable ownership except for explicitly marked legacy writes.
+[Authorization](../lib/authorization.js) resolves current grants and returns an [inventory scope](../lib/inventoryScope.js). Organization accounts require an approved active selection. Phase 2A denies unowned records and requires immutable ownership on every new inventory record.
 
 | Operation | Ownership boundary |
 | --- | --- |
 | Products and categories | Scope lists, counts, duplicate checks, references, updates and deletes. Product deletion applies the same ownership filter to movement cleanup. |
 | Movements | Resolve and update the product with both identifiers. Assign the same ownership to the movement. The movement insert and conditional stock update share one transaction. |
 | Dashboard and reports | Filter source documents, aggregation inputs, category joins and populated references. Financial reports require admin access. |
-| Search and attribution | Match current approved member IDs before retrieving organization users. Admin search displays membership role and department. Legacy searches exclude organization accounts. |
-| Stock alerts | Select low-stock rows and eligible opted-in memberships in the same business. Require active verified organization users. Legacy notifications retain account preferences and exclude organization users. |
+| Search and attribution | Match current approved member IDs before retrieving organization users. Admin search displays membership role and department. |
+| Stock alerts | Select low-stock rows and eligible opted-in memberships in the same business. Require active verified organization users. |
 
 Compound indexes are declared with automatic indexing disabled for inventory models. The [database suite](../tests/database/tenancy.test.mjs) verified scoped uniqueness, real aggregation and population, membership lifecycle, concurrent sales and transaction rollback on a disposable MongoDB 8.0.16 replica set. The launcher uses a new temporary data directory and checks the local process and replica set identity. The [index review helper](../scripts/inventory-index-review.mjs) accepts an authorized database handle and performs only metadata reads, counts and duplicate scans. Atlas index enforcement must be verified separately using the [transition guide](DATABASE_VERIFICATION.md). Signup remains disabled by default. See 0C.3 below for browser storage changes.
 
@@ -321,7 +329,7 @@ Separate development and production credentials. Limit connection pools, request
 ## 0C.3 offline inventory
 
 - The [session gate](../components/auth/SessionProvider.jsx) registers the production worker. It precaches public page shells for dashboard, inventory, products, activities and backup. An installed worker and a successful initial online refresh are required. A cached shell does not make server-only features work offline.
-- [Offline unlock](../app/api/inventory/offline-key/route.js) requires a current inventory grant, the configured origin and a matching workspace header. MongoDB stores random per-user and per-organization material in offlinekeys. Legacy accounts use a separate namespace. Admin and staff snapshots use distinct keys. Only stock managers receive the queue key.
+- [Offline unlock](../app/api/inventory/offline-key/route.js) requires a current inventory grant, the configured origin and a matching workspace header. MongoDB stores random per-user and per-organization material in offlinekeys. Unowned profiles cannot request keys. Admin and staff snapshots use distinct keys. Only stock managers receive the queue key.
 - Dexie databases use inventrix.v2 plus owner IDs. AES-GCM protects snapshot, queue and archive payloads. Database names, keys used for indexing and sequence numbers remain visible. [Tab storage](../lib/offlineSession.js) holds a minimal profile and unlock material until session expiry or invalidation. Logout locks access locally and retries server sign-out online. Offline revocation cannot be immediate. This design trusts the running origin and unlocked tab.
 - A queue transaction validates stock including pending edits. A live query redraws inventory and activity. On connection, manual refresh or pending retry, Web Locks or a short IndexedDB lease serialize replay. Each UUID is acknowledged before removal. A permanent validation failure blocks later entries until reviewed and archived. Temporary failures leave the queue intact.
 - The [movement endpoint](../app/api/inventory/movement/route.js) stores a scoped receipt in movementreceipts with the stock and history transaction. Replays check the payload digest. Absolute adjustments require the stock observed when queued. This requires MongoDB transaction support.

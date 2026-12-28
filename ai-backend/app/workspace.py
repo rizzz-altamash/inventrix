@@ -54,11 +54,18 @@ class WorkspaceSettings(BaseSettings):
     qdrant_ingest_api_key: SecretStr | None = None
 
     def check(self):
-        if not (self.inventrix_ai_public_key and self.inventrix_ai_data_approved and
+        credentials = (self.mongodb_readonly_uri, self.inventrix_ai_state_uri, self.gemini_api_key,
+                       self.qdrant_read_api_key, self.qdrant_upload_api_key)
+        if any(value is not None and value.get_secret_value() and
+               not value.get_secret_value().strip() for value in credentials):
+            raise RuntimeError("Invalid workspace credentials.")
+        if not (self.inventrix_ai_public_key.strip() and self.inventrix_ai_data_approved and
                 self.mongodb_readonly_uri and self.gemini_api_key):
             raise RuntimeError("Workspace chat needs a public key, data approval and read credentials.")
         if self.inventrix_ai_environment == "production" and not self.inventrix_ai_state_uri:
             raise RuntimeError("Shared security state required.")
+        if self.inventrix_ai_state_uri and self.inventrix_ai_state_uri == self.mongodb_readonly_uri:
+            raise RuntimeError("Separate security database required.")
         if self.inventrix_ai_private_key:
             raise RuntimeError("The signing key belongs only on the web server.")
         if self.mongodb_ingest_uri or self.qdrant_ingest_api_key:
@@ -66,7 +73,7 @@ class WorkspaceSettings(BaseSettings):
         if self.qdrant_upload_api_key and (not self.inventrix_ai_documents_enabled or
                                            self.qdrant_upload_api_key == self.qdrant_read_api_key):
             raise RuntimeError("Uploads require documents and a separate collection-scoped key.")
-        if self.inventrix_ai_documents_enabled and not (self.qdrant_url and self.qdrant_read_api_key):
+        if self.inventrix_ai_documents_enabled and not (self.qdrant_url.strip() and self.qdrant_read_api_key):
             raise RuntimeError("Agreement retrieval requires Qdrant read credentials.")
 
 

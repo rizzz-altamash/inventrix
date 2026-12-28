@@ -5,6 +5,7 @@ from unittest.mock import AsyncMock, Mock, patch
 
 import pytest
 from bson import ObjectId
+from pydantic import SecretStr
 from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 from fastapi import HTTPException
 from httpx import ASGITransport, AsyncClient
@@ -32,6 +33,9 @@ def test_configuration():
     with pytest.raises(RuntimeError, match="security"):
         config.check()
     config = config.model_copy(update={"inventrix_ai_state_uri": config.mongodb_readonly_uri})
+    with pytest.raises(RuntimeError, match="Separate security"):
+        config.check()
+    config.inventrix_ai_state_uri = SecretStr("isolated-state")
     config.check()
     config.inventrix_ai_documents_enabled = True
     with pytest.raises(RuntimeError, match="Qdrant"):
@@ -39,6 +43,27 @@ def test_configuration():
     config.mongodb_ingest_uri = config.mongodb_readonly_uri
     with pytest.raises(RuntimeError, match="ingestion"):
         config.check()
+
+
+@pytest.mark.parametrize("field,value", [
+    ("inventrix_ai_public_key", " "), ("gemini_api_key", SecretStr(" ")),
+    ("inventrix_ai_data_approved", False), ("mongodb_readonly_uri", None),
+    ("inventrix_ai_state_uri", None), ("qdrant_read_api_key", None),
+    ("qdrant_url", ""), ("inventrix_ai_private_key", SecretStr("secret-fixture")),
+    ("qdrant_ingest_api_key", SecretStr("secret-fixture")),
+    ("qdrant_upload_api_key", SecretStr("reader")),
+])
+def test_production_credentials_fail_closed(field, value):
+    config = WorkspaceSettings(inventrix_ai_environment="production", inventrix_ai_enabled=True,
+                               inventrix_ai_data_approved=True, inventrix_ai_public_key="public",
+                               inventrix_ai_state_uri="security", mongodb_readonly_uri="inventory",
+                               gemini_api_key="fixture", inventrix_ai_documents_enabled=True,
+                               qdrant_read_api_key="reader", qdrant_url="https://fixture.invalid",
+                               qdrant_upload_api_key="upload")
+    config.check()
+    with pytest.raises(RuntimeError) as error:
+        config.model_copy(update={field: value}).check()
+    assert "secret-fixture" not in str(error.value)
 
 
 @pytest.mark.anyio

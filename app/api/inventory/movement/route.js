@@ -19,7 +19,7 @@ export async function POST(request) {
     const { scope, denied, user, admin } = await authorize('manage_inventory', request);
     if (denied) return denied;
 
-    if (!scope.legacy && request.headers?.get('X-Legacy-Queue') === '1') {
+    if (request.headers?.get('X-Legacy-Queue') === '1') {
       return NextResponse.json({ message: 'Legacy sync paused' }, { status: 409 });
     }
 
@@ -43,7 +43,7 @@ export async function POST(request) {
       throw new MovementError('Invalid queued movement');
     }
     const receipts = operationId && mongoose.connection.collection('movementreceipts');
-    const receiptId = operationId && [user.id, scope.legacy ? 'legacy' : user.organizationId, operationId].join(':');
+    const receiptId = operationId && [user.id, user.organizationId, operationId].join(':');
     const digest = operationId && createHash('sha256').update(JSON.stringify([
       productId, type, quantity, reason, reference, notes, location, body.expectedStock
     ])).digest('hex');

@@ -9,6 +9,9 @@ from .workspace import WorkspaceSettings, attach
 
 
 def build_app():
+    # Render must never fall back to local settings or process-only replay protection.
+    if os.getenv("RENDER") and os.getenv("INVENTRIX_AI_ENVIRONMENT") != "production":
+        raise RuntimeError("Production environment required on Render.")
     local = Path(__file__).resolve().parents[1] / ".env"
     config = WorkspaceSettings(_env_file=None if os.getenv("INVENTRIX_AI_ENVIRONMENT") else local)
     service = create_app(Settings(environment=config.inventrix_ai_environment,

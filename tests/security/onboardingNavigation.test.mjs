@@ -4,7 +4,7 @@ import { destination, signInMessage, registrationDetails, verificationToken } fr
 
 test('unselected memberships must choose an organization before loading inventory', () => {
   assert.equal(destination(), '/auth/signin');
-  assert.equal(destination({ id: 'legacy' }), '/dashboard');
+  assert.equal(destination({ id: 'legacy' }), '/auth/signin');
   const member = { id: 'member', organizationAccount: true };
   assert.equal(destination(member), '/auth/select-organization');
   assert.equal(destination({ ...member, organizationId: 'selected' }), '/dashboard');

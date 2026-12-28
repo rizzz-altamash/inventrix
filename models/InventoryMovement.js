@@ -3,7 +3,7 @@ import mongoose from 'mongoose';
 const InventoryMovementSchema = new mongoose.Schema({
   organizationId: {
     type: mongoose.Schema.Types.ObjectId, ref: 'Organization', immutable: true,
-    required() { return this.$locals?.legacyInventory !== true; }
+    required: true
   },
   productId: {
     type: mongoose.Schema.Types.ObjectId,

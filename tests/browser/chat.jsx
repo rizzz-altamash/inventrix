@@ -69,6 +69,12 @@ async function scenario() {
         text().includes('Sample workspace') || !suggestion('List low stock') ||
         Boolean(suggestion('Show inventory summary')) !== admin ||
         Boolean(suggestion('Which low-stock')) !== admin) throw Error('workspace actions');
+    const privacy = () => {
+      const notice = select('aside[aria-label="AI privacy"]')?.innerText;
+      if (!notice?.includes('Gemini') || !notice.includes('PDF text') || !notice.includes('passwords'))
+        throw Error('missing chat privacy notice');
+    };
+    privacy();
     const panel = select('dialog');
     const composer = select('input');
     function checkPanel() {
@@ -99,6 +105,7 @@ async function scenario() {
     suggestion('Activate').click();
     await until(() => text().includes('5 active sections'), 'single activation');
     checkPanel();
+    privacy();
     suggestion('Stock for SKU SCN-10').click();
     await until(() => text().includes('Fictional scanner stock'), 'sample chat');
     click('Change demo PDFs');
@@ -123,6 +130,8 @@ async function scenario() {
     if (text().includes('Gemini processes your questions') || text().includes('Last 12 questions')) throw Error('old notices');
     click('Upload PDFs');
     await until(() => select('input[type=file]'), 'upload picker');
+    if (!text().includes('Gemini processes document text') || !text().includes('private supplier agreements'))
+      throw Error('missing upload privacy notice');
     uploads = [];
     async function choose(...names) {
       const files = new DataTransfer();
@@ -148,6 +157,7 @@ async function scenario() {
     }
     if (uploads.join() !== 'one.pdf,two.pdf') throw Error('PDF replaced or reindexed');
     checkPanel();
+    privacy();
     suggestion('What are the main points').click();
     await until(() => text().includes('Selected PDF answer'), 'selected PDFs');
     select('[aria-expanded=false]').click();

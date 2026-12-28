@@ -1,0 +1,71 @@
+# Phase 2 stabilization
+
+Baseline main at 35e0a7f on 2026-12-28. The prior audit's 456 passing tests are historical. The owner reports removing old MongoDB records. Device storage is independent. No historical records may be opened, migrated, replayed or deleted. Scope covers issues 01–35 only.
+
+## Execution and handover
+
+Only 2A is authorized. Obtain explicit approval for each later phase. Start with AGENTS.md, current status and revision, architecture, decisions, roadmap, evaluation and source. Recheck each reported cause before editing. Preserve local changes. Use disposable fixtures and no paid dependencies. Keep real environment files, credentials, cloud services, live data, Git history and deployment untouched. No real mail, live Gemini calls or extended evaluation. Request separate approval before deleting a file. Finish each phase with regressions, lint, isolated build, evidence, limitations, owner steps and a stop for review. Keep the owner report in Hinglish and repository documentation in English.
+
+## Phase 2A handover
+
+Local work covers authentication and membership, inventory models and scope, offline identity and receipts, search, preferences, notification recipients, worker configuration and assistant disclosures. No dependencies or database migrations. Verified 08 and 33 locally. Issue 10 remains open for the [owner checklist](WORKSPACE_CHAT.md#phase-2a-owner-checklist). Review [test evidence](EVALUATION.md#phase-2a-local-verification) and decisions D55–D57. No cloud actions, secrets, data deletion, commits or deployment. Next proposed phase is 2B, pending explicit approval. Do not infer authorization from this document.
+
+Regression references below are relative to tests or ai-backend/tests. Key files include [auth](../tests/security/authorization.test.mjs), [isolation](../tests/security/inventoryIsolation.test.mjs), [replica](../tests/database/tenancy.test.mjs), [offline](../tests/browser/scenarios.mjs), [chat](../tests/browser/chat.jsx), [gateway](../tests/security/aiGateway.test.mjs), [startup](../tests/ai/workspace-config.test.mjs) and [worker](../ai-backend/tests/test_workspace.py).
+
+## Roadmap and acceptance gates
+
+| Phase | Issues | Work and verification |
+| --- | --- | --- |
+| 2A | 08, 10, 33 | Require organization ownership, reject unsupported identities and preserve historical device records. Check credentials, provider notices, session switching, isolation, demo and chat. Owner verifies rotation. |
+| 2B | 01, 02, 04 | Atomic five-failure lock for 15 minutes with fresh cycles. Normal account reset with generic responses, rate limits and single-use expiring hashed tokens. Exclude public demos. Test concurrency, credential changes and consistent 24-hour selection, AI and offline expiry across tabs. Preserve encrypted edits. |
+| 2C | 03, 05, 06 | Reapplication or organization change without suspension bypass or duplicates. Require valid fresh invitations after rotation. Simulate failed and concurrent resend, cooldown, timeout, expiry and single use with previous link recovery. |
+| 2D | 11–15, 23 | Centralize opening stock and movements, archive products with history and SKU policy, define returns and count genuine sales only. Validate full product updates, 64-character SKUs, thresholds, prices and offline fields. Test 100 to 60, zero, transfers 50 to 60 or 40, sales 10 plus damage 5 and expiry 3, rollback, duplicate receipts, archives, invalid input and FIFO recovery. |
+| 2E | 07, 16–19 | Deliver deduplicated, durable transition alerts to eligible recipients. Remove invented trends, separate realized and potential amounts, report period ratios only with evidence. Check currency before INR display. Include zero in low stock. Verify CSV quoting, formula handling and permissions against calculated fixtures. |
+| 2F | 20–22 | Stable bounded pagination, explicit history coverage, stale indicators, foreground, periodic, manual and reconnect refresh with bounded retry. Test 1,500 products, over 1,000 movements, partial failures, multiple users and tabs, lost acknowledgements, encrypted backups, leases, logout and storage errors in Chromium and MongoDB. |
+| 2G | 25, 26, 31 | Prioritize exact identifiers, deduplicate variants and preserve page citations. Use bounded signed tenant lookups. Test SKU-100 at seven units, Blue Pen XL, conflicting OTHER-2, duplicates, tables, archived and zero stock, large catalogs and repeated SKUs across tenants. |
+| 2H | 27–29 | Multilingual routing, topic-aware cited summaries, missing clauses and bounded authorized references. Test delivery versus file count, mixed inventory, quantities and fulfilment, ambiguity, indirect instructions and unsupported claims. Report targeted accuracy only. |
+| 2I | 24, 30, 32 | Preserve memory-only messages across all three modes for 120 seconds with expiry, cancellation and reauthorization. Test sleep, tabs and unstable connections. Improve bounded coverage across eight agreements. Use synchronized demo stock only via verified relationships, label fixed samples explicitly. Check all six accounts and permissions. |
+| 2J | 09, 34, 35 | Protect shared identities and implement demo-only idempotent restoration with preview and stale queue protection. Separate detachment, 24-hour access expiry and eventual cleanup. Test delayed cleanup, session isolation, concurrent budgets and retries. Keep 12/450 generation, 8/300 demo generation and 80/900 embedding bounds unless separately authorized. |
+| 2K | 01–35 | Recheck all issues across identity, email, tenancy, stock, analytics, browser recovery, RAG, citations, guardrails and quotas. Run full local Python, Node, replica, browser and gateway suites plus lint, dependency, links, whitespace, isolated build and Docker if available. Record overlap, outstanding external checks, rollback and readiness in docs/PHASE_2_FINAL_REPORT.md. No deployment. |
+
+## Audit register
+
+Statuses are Pending, In progress, Implemented, Verified, Already resolved, Blocked and Awaiting owner action. Pending causes reflect the historical audit. Dashes indicate no Phase 2 evidence yet.
+
+| Issue | Original observation | Phase | Priority | Root cause | Status | Regression tests | Verification evidence | Remaining limitations |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 01 | Account lockout cycle | 2B | High | Non-atomic counters survive expiry | Pending | — | — | — |
+| 02 | Forgot password | 2B | High | No reset flow | Pending | — | — | — |
+| 03 | Rejected staff cannot retry | 2C | High | Rejected state has no recovery transition | Pending | — | — | — |
+| 04 | Session expiry mismatch | 2B | Medium | Rolling session versus fixed selection | Pending | — | — | — |
+| 05 | Rotated joining code blocks verification | 2C | High | Stored invitation digest becomes invalid | Pending | — | — | — |
+| 06 | Resend failure invalidates usable links | 2C | High | Token replaced before SMTP success | Pending | — | — | — |
+| 07 | Repeated low-stock messages | 2E | High | Full alert scan per movement | Pending | — | — | — |
+| 08 | Shared legacy inventory access | 2A | High | Account roles and missing ownership fallback | Verified | security/authorization, inventoryIsolation, organization, aiGateway, database/tenancy, browser/offline | Old sessions denied, scoped switching and both historical queues verified locally | Devices and Atlas were not inspected |
+| 09 | Shared demo changes persist | 2J | High | Public accounts share editable fixtures | Pending | — | — | — |
+| 10 | Previously disclosed credentials | 2A | High | Prior disclosure and unverified rotation | Awaiting owner action | ai/workspace-config, security/aiGateway, test_workspace | Key separation, ignore checks and local configuration failures verified | Owner must revoke and rotate credentials and check hosted privileges |
+| 11 | Product edits bypass history | 2D | High | Separate direct quantity update | Pending | — | — | — |
+| 12 | Product deletion erases movements | 2D | High | Destructive cascade | Pending | — | — | — |
+| 13 | Losses counted as sales | 2D | High | Every out increments sold | Pending | — | — | — |
+| 14 | Transfer in reduces stock and zero adjustment fails | 2D | High | Type-only sign and positive minimum | Pending | — | — | — |
+| 15 | Incompatible product validation | 2D | High | Model, forms and tool constraints differ | Pending | — | — | — |
+| 16 | Fabricated dashboard trends | 2E | High | Literal display values | Pending | — | — | — |
+| 17 | GMROI and turnover inaccurate | 2E | High | Unsold margins and lifetime counters | Pending | — | — | — |
+| 18 | Different low-stock totals | 2E | Medium | Zero excluded inconsistently | Pending | — | — | — |
+| 19 | Activities CSV misalignment and formula risk | 2E | High | Unescaped cells | Pending | — | — | — |
+| 20 | Incomplete snapshots | 2F | High | Only first 1,000 rows fetched | Pending | — | — | — |
+| 21 | Other users' changes remain stale | 2F | High | No periodic healthy refresh | Pending | — | — | — |
+| 22 | Transient sync failure persists | 2F | High | Retry conditions exclude cached idle users | Pending | — | — | — |
+| 23 | Invalid offline edits block FIFO | 2D | Medium | Validation happens too late | Pending | — | — | — |
+| 24 | Inconsistent offline chat grace | 2I | Medium | Attachment threads cleared immediately | Pending | — | — | — |
+| 25 | Contradictory SKU results | 2G | High | Overlapping identifier matches | Pending | — | — | — |
+| 26 | Wrong variant matched | 2G | High | Name fallback ignores conflicting identifiers | Pending | — | — | — |
+| 27 | Hinglish delivery treated as file count | 2H | High | Broad count classifier | Pending | — | — | — |
+| 28 | Generic PDF highlights | 2H | High | Sentence selection ignores question topic | Pending | — | — | — |
+| 29 | PDF mode misroutes inventory questions | 2H | High | Limited routing and reference resolution | Pending | — | — | — |
+| 30 | Partial hybrid coverage | 2I | Medium | Six-search bound | Pending | — | — | — |
+| 31 | PDF comparison caps inventory at 1,000 | 2G | Medium | Full catalog scan | Pending | — | — | — |
+| 32 | Recruiter stock differs from dashboard | 2I | High | Independent fixed dataset | Pending | — | — | — |
+| 33 | External Gemini processing privacy | 2A | High | Incomplete disclosure across submission surfaces | Verified | browser/chat and test_uploads | Chromium checked workspace, recruiter, attached files and upload notices | Only fictional data approved for portfolio use |
+| 34 | Physical deletion lags expiry | 2J | Medium | Periodic cleanup depends on runtime | Pending | — | — | — |
+| 35 | Provider quota uncertainty | 2J | Medium | Attempts, batches and token quotas differ | Pending | — | — | — |

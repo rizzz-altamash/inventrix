@@ -58,7 +58,7 @@ test('membership rejects missing IDs, unknown roles and forbidden or duplicate g
 
 // Match the actual query predicates against isolated records without opening a database.
 function fixtures(t) {
-  const account = { _id: user, isActive: true, emailVerified: true };
+  const account = { _id: user, organizationAccount: true, isActive: true, emailVerified: true };
   const organizations = [{ _id: a, status: 'active' }, { _id: b, status: 'active' }];
   const members = [
     { organizationId: a, userId: user, status: 'approved', role: 'admin', permissions: [] },
@@ -117,7 +117,7 @@ test('pending, suspended and rejected members have no access', async t => {
 
 test('inactive or unverified users and unavailable organizations are denied', async t => {
   const { account, organizations } = fixtures(t);
-  for (const field of ['isActive', 'emailVerified']) {
+  for (const field of ['organizationAccount', 'isActive', 'emailVerified']) {
     account[field] = false;
     assert.equal(await resolveOrganizationAccess(user, a), null);
     account[field] = true;

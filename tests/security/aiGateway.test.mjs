@@ -98,6 +98,13 @@ test('rejects invalid browser context and configuration before forwarding', asyn
   assert.equal(calls.length, 0);
 });
 
+test('unsupported organization identity never reaches AI, even with an old selection', async () => {
+  const session = async () => ({ user: { ...user, organizationAccount: false } });
+  const input = request({}, JSON.stringify({ question: 'Stock for SKU A' }));
+  assert.equal((await handleChat(input, { ...config, session, enabled: true, mode: 'workspace' })).status, 403);
+  assert.equal(calls.length, 0);
+});
+
 test('inactive account, suspended staff, disabled organization and lost grants deny access', async () => {
   for (const update of [
     () => { active = false; }, () => { approved = false; },

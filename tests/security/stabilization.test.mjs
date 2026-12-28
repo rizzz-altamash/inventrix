@@ -35,7 +35,8 @@ test('dashboard CSV uses scoped API fields, quotes cells and neutralizes formula
     stats: { totalValue: 1200 }, categoryDistribution: [], lowStockItems: [],
     recentActivity: [{ type: 'in', productId: { name: 'Tea, "large" box' }, quantity: 3 }],
     topProducts: [{ name: '=fixture', currentStock: 3, totalValue: 1200, costPrice: 'private' }]
-  }, { name: 'Test' });
+  }, { name: 'Test', organizationName: 'Fixture tenant' });
+  assert.ok(csv.includes('"Dashboard summary","Fixture tenant"'));
   assert.ok(csv.includes('"Tea, ""large"" box"'));
   assert.ok(csv.includes("'=fixture"));
   assert.ok(csv.includes('"3","1200"'));

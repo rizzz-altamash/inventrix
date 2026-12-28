@@ -1,7 +1,6 @@
 import Membership from '../../../models/Membership.js';
 import { NextResponse } from 'next/server';
 import { authorize } from '@/lib/authorization';
-import User from '../../../models/User';
 
 export async function POST(request) {
   try {
@@ -14,16 +13,10 @@ export async function POST(request) {
       return NextResponse.json({ message: 'Expected a boolean preference' }, { status: 400 });
     }
 
-    if (scope.legacy) {
-      await User.findByIdAndUpdate(user.id, {
-        'preferences.receiveLowStockAlerts': receiveLowStockAlerts,
-      });
-    } else {
-      const result = await Membership.updateOne({
-        ...scope.match, userId: user.id, status: 'approved'
-      }, { $set: { 'notificationPreferences.receiveLowStockAlerts': receiveLowStockAlerts } });
-      if (!result.matchedCount) return NextResponse.json({ message: 'Forbidden' }, { status: 403 });
-    }
+    const result = await Membership.updateOne({
+      ...scope.match, userId: user.id, status: 'approved'
+    }, { $set: { 'notificationPreferences.receiveLowStockAlerts': receiveLowStockAlerts } });
+    if (!result.matchedCount) return NextResponse.json({ message: 'Forbidden' }, { status: 403 });
 
     return NextResponse.json({ message: 'Preferences updated successfully' });
   } catch {

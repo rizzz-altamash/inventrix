@@ -1,5 +1,11 @@
 # Architecture decisions
 
+## Phase 2A | Organization-only inventory and AI privacy, 2026-12-28
+
+- D55. Retire the shared inventory namespace, including old sessions and offline unlocks. The owner reports clearing historical Atlas records. This provides no evidence about existing browsers. Preserve both historical stores without opening, converting or replaying their contents. Keep the replay rejection marker. Membership grants remain authoritative even when historical account fields exist.
+- D56. Keep authentication, business writes and the private signing key on Next.js. Require explicit production mode on Render, a separate security database for enabled production chat and separate upload and read keys. Operator ingestion credentials stay outside runtime. Only the owner can confirm external privileges and credential rotation.
+- D57. Show concise synthetic-data guidance before chat and upload. Encrypted storage and sensitive-content filtering cannot guarantee provider-side privacy. Preserve all provider budgets, guardrails and retrieval decisions.
+
 ## Inventory access with attachments, 2026-12-28
 
 - D54 extends D52. Keep up to three active attachments in a chat. Preserve already indexed IDs when adding files. File counts and extractive summaries cover every selected file. Ordinary stock questions use the workspace planner. Explicit cross-checks require a separate, signed, single-use document stock grant. Only exact matches use current stock values. No change to agreement publication, offline inventory, credential scope or provider budgets.

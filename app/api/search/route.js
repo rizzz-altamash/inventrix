@@ -72,26 +72,24 @@ export async function GET(request) {
 
     // Search Users (Admin only)
     if (admin) {
-      const members = scope.legacy ? null : await Membership.find({
+      const members = await Membership.find({
         ...scope.match, status: 'approved'
       }).select('userId role department').lean();
-      const directory = members && new Map(members.map(m => [String(m.userId), m]));
+      const directory = new Map(members.map(m => [String(m.userId), m]));
       const users = await User.find({
-        ...(directory
-          ? { _id: { $in: members.map(m => m.userId) }, organizationAccount: true, emailVerified: true }
-          : { organizationAccount: { $ne: true } }),
+        _id: { $in: members.map(m => m.userId) }, organizationAccount: true, emailVerified: true,
         $or: [
           { name: searchRegex },
           { email: searchRegex }
         ],
         isActive: true
       })
-      .select('name email role department')
+      .select('name email')
       .limit(Math.max(1, Math.floor(limit / 4)))
       .lean();
 
       users.forEach(user => {
-        const profile = directory ? directory.get(String(user._id)) : user;
+        const profile = directory.get(String(user._id));
         if (!profile) return;
         results.push({
           id: user._id.toString(),

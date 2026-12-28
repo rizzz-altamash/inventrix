@@ -27,7 +27,7 @@ test(agent ? 'agent joins signed reads and PDF evidence (' + mode + ')' :
   const fixtureId = n => new mongoose.Types.ObjectId(n.toString(16).padStart(24, '0'));
   const organizationId = agent ? fixtureId(1) : id(), other = id(), userId = id(), membershipId = id();
   const productId = agent ? fixtureId(201) : id();
-  await User.collection.insertOne({ _id: userId, emailVerified: true, isActive: true });
+  await User.collection.insertOne({ _id: userId, organizationAccount: true, emailVerified: true, isActive: true });
   await Organization.collection.insertOne({ _id: organizationId, status: 'active' });
   await Membership.collection.insertOne({
     _id: membershipId, organizationId, userId, status: 'approved', role: 'admin', permissions: []

@@ -24,6 +24,10 @@ async function readSession(options) {
 }
 
 const User = {
+  async exists(query) {
+    assert.equal(query.organizationAccount, true);
+    return account?.organizationAccount && account.emailVerified && account.isActive;
+  },
   findOne(filter) {
     assert.equal(filter.isActive, true);
     if (filter.email) return account;
@@ -31,24 +35,49 @@ const User = {
     return { select: () => ({ lean: () => account?.isActive ? account : null }) };
   },
   find(filter) {
-    assert.deepEqual(filter.organizationAccount, { $ne: true });
+    assert.equal(filter.organizationAccount, true);
     assert.equal(filter.isActive, true);
-    assert.equal(filter['preferences.receiveLowStockAlerts'], true);
-    assert.deepEqual(filter.$or, [{ role: 'admin' }, { role: 'staff', permissions: 'view_inventory' }]);
+    assert.equal(filter.emailVerified, true);
+    assert.deepEqual(filter._id.$in, [id]);
     return { select: () => [{ email: 'staff@example.invalid' }] };
+  }
+};
+
+const Membership = {
+  findOne(filter) {
+    assert.equal(String(filter.organizationId), id);
+    assert.equal(filter.status, 'approved');
+    return { select: () => ({ lean: () => ({
+      _id: productId, role: account.role, permissions: account.permissions
+    }) }) };
   },
-  findByIdAndUpdate(key, update) { changes.push({ key, update }); }
+  distinct(field, filter) {
+    assert.equal(field, 'userId');
+    assert.equal(String(filter.organizationId), id);
+    assert.equal(filter.status, 'approved');
+    if (filter.$or) {
+      assert.equal(filter['notificationPreferences.receiveLowStockAlerts'], true);
+      assert.deepEqual(filter.$or, [{ role: 'admin' }, { role: 'staff', permissions: 'view_inventory' }]);
+      return [id];
+    }
+    return { exec: async () => [id] };
+  },
+  async updateOne(filter, update) {
+    changes.push({ key: filter.userId, organizationId: String(filter.organizationId), update });
+    return { matchedCount: 1 };
+  }
 };
 
 const Product = {
   find(filter) {
-    assert.deepEqual(filter.organizationId, { $exists: false });
+    assert.equal(String(filter.organizationId), id);
     reads++;
     if (filter.$expr) return alertRows;
     return { populate: () => ({ lean: () => [] }) };
   },
   exists(filter) {
-    assert.deepEqual(filter, { _id: productId, organizationId: { $exists: false } });
+    assert.equal(String(filter.organizationId), id);
+    assert.equal(filter._id, productId);
     return true;
   },
   findOne(filter) {
@@ -86,6 +115,16 @@ const mocks = {
   mongodb: { MongoClient: class { connect() { return Promise.resolve({}); } } },
   'lib/mongodb': { default: async () => {} },
   'models/User': { default: User },
+  'models/Membership': { default: Membership },
+  'lib/membershipSession': {
+    startSelection: async () => 'selected',
+    membershipSession: async (profile, selectionId) => selectionId === 'selected' ? {
+      id, selectionId, organizationId: id, membershipId: productId, organizationAccount: true,
+      role: profile.role, permissions: profile.permissions
+    } : null,
+    approvedOrganizations: async () => [],
+    switchOrganization: async () => false
+  },
   'models/Product': { default: Product },
   'models/Category': { default: {} },
   'models/InventoryMovement': { default: Movement },
@@ -142,8 +181,12 @@ const move = () => routes['inventory/movement'].POST(request({ productId, type: 
 
 beforeEach(async t => {
   t.mock.method(mongoose.connection, 'transaction', fn => fn({}));
-  account = { _id: id, role: 'staff', permissions: ['view_inventory', 'manage_inventory'], isActive: true };
-  cookie = await authOptions.jwt.encode({ secret, token: { sub: id } });
+  const { default: Organization } = await import('../../models/Organization.js');
+  t.mock.method(Organization.collection, 'findOne', async filter => (
+    String(filter._id) === id && filter.status === 'active' ? { name: 'Fixture' } : null
+  ));
+  account = { _id: id, organizationAccount: true, emailVerified: true, role: 'staff', permissions: ['view_inventory', 'manage_inventory'], isActive: true };
+  cookie = await authOptions.jwt.encode({ secret, token: { sub: id, selectionId: 'selected' } });
   reads = 0;
   changes = [];
   deliveries = [];
@@ -171,7 +214,7 @@ test('credentials sign-in and update cannot inject identity, roles or permission
   const update = await authOptions.callbacks.jwt({
     token, trigger: 'update', session: { sub: 'other', role: 'admin', permissions: ['manage_users'] }
   });
-  assert.deepEqual(update, { sub: id });
+  assert.deepEqual(update, { sub: id, selectionId: 'selected' });
   const session = await readSession(authOptions);
   assert.equal(session.user.role, 'staff');
   assert.equal(session.user.password, undefined);
@@ -184,7 +227,24 @@ test('pre-fix cookies are rejected', async t => {
   assert.deepEqual(log.mock.calls[0].arguments, ['Authentication error', 'JWT_SESSION_ERROR']);
 });
 
+test('unsupported credentials and previous account cookies cannot access any protected endpoint', async () => {
+  account.organizationAccount = false;
+  account.password = await require('bcryptjs').hash('fixture', 4);
+  await assert.rejects(authOptions.providers[0].options.authorize({
+    email: 'old@example.invalid', password: 'fixture'
+  }), /Invalid email or password/);
+  for (const selectionId of [undefined, 'selected']) {
+    cookie = await authOptions.jwt.encode({ secret, token: { sub: id, selectionId } });
+    for (const handlers of Object.values(routes)) {
+      for (const handler of Object.values(handlers)) assert.equal((await handler({}, context)).status, 401);
+    }
+  }
+  assert.equal(reads, 0);
+  assert.deepEqual(changes, []);
+});
+
 test('legacy sessions cannot call organization endpoints', async () => {
+  account.organizationAccount = false;
   for (const action of ['mine', 'current', 'join', 'switch', 'code', 'review', 'team', 'rotate']) {
     assert.equal((await handleOrganization(action, {})).status, 401);
   }
@@ -259,6 +319,7 @@ test('financial reports require an active admin, even with a stale staff grant',
   assert.equal((await routes.reports.GET()).status, 403);
   assert.equal(reads, 0);
   account.role = 'admin';
+  account.permissions = [];
   assert.equal((await routes.reports.GET()).status, 200);
   account.isActive = false;
   assert.equal((await routes.reports.GET()).status, 401);
@@ -304,7 +365,7 @@ test('preference writes use the authenticated ID and require booleans', async ()
   const { POST } = routes['user-preferences'];
   assert.equal((await POST(request({ receiveLowStockAlerts: 'true' }))).status, 400);
   assert.equal((await POST(request({ id: 'other', receiveLowStockAlerts: false }))).status, 200);
-  assert.deepEqual(changes, [{ key: id, update: { 'preferences.receiveLowStockAlerts': false } }]);
+  assert.deepEqual(changes, [{ key: id, organizationId: id, update: { $set: { 'notificationPreferences.receiveLowStockAlerts': false } } }]);
 });
 
 test('movement callers cannot choose the alert recipient, subject or HTML', async () => {

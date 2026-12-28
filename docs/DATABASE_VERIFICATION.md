@@ -18,7 +18,7 @@ The [database suite](../tests/database/tenancy.test.mjs) runs the application mo
 1. Identify the intended deployment and database with the owner. Keep onboarding disabled. Obtain explicit authorization before accessing any remote service. Use a read-only account for review and avoid logging URIs or records.
 2. Capture exact collection options and index definitions, including names, key order, uniqueness, collation, partial predicates and sparse settings. Check products, categories, inventory movements, memberships, organizations, users, organization selections and rate-limit buckets. Treat a missing collection as a separate provisioning case.
 3. Run [reviewInventoryIndexes](../scripts/inventory-index-review.mjs) only with an already authorized native MongoDB Db handle. This helper performs listIndexes, counts and aggregations. It has no connection or write path. Budget for collection scans. A timeout, permission failure or missing collection is an incomplete review.
-4. Stop on malformed keys, invalid ownership, scoped duplicates or conflicting index definitions. Check SKU uppercase and trimmed category names. Missing ownership is the shared legacy namespace. Explicit null is invalid and can collide with missing keys in a unique compound index. Independently check that organization IDs resolve, and that category parents, products, movements, creators and memberships agree with their intended organizations. The helper checks BSON types, not referential integrity.
+4. Stop on malformed keys, invalid ownership, scoped duplicates or conflicting index definitions. Check SKU uppercase and trimmed category names. Missing ownership is unsupported and inaccessible in Phase 2A. Explicit null is invalid and can collide with missing keys in a unique compound index. Independently check that organization IDs resolve, and that category parents, products, movements, creators and memberships agree with their intended organizations. The helper checks BSON types, not referential integrity.
 5. Verify unique account email, organization slug, code hash and organization/user membership pair. Verify expiresAt TTL of zero on selection and rate-limit collections, and the sparse verification hash index. Check the movement query indexes against the schema. Record metadata and counts only.
 
 ## Future supplier mapping review
@@ -32,10 +32,10 @@ Phase 1D used [synthetic relationships](../ai-backend/tests/fixtures/supplier_ca
 
 ## Proposed transition
 
-- Preserve existing test users and inventory in the legacy namespace. Do not infer ownership from creation order, email or role. Moving or retiring any records requires a separately reviewed mapping and owner approval.
+- Leave any historical unowned rows untouched and inaccessible. Do not infer ownership from creation order, email or role. Moving or retiring any records requires a separately reviewed mapping and owner approval.
 - Schedule a write pause, including offline replay, and obtain a verified restore point. Recheck duplicate counts and the index catalog after writes stop. If there is no usable backup or write pause, postpone the change.
 - With explicit approval, build the unique product index on ordered keys organizationId then sku with simple comparison, and the unique category index on organizationId then name with English collation and strength 2. Keep existing global uniqueness during the build. Check the exact resulting definitions and corresponding query indexes. Avoid blanket syncIndexes or dropIndexes operations.
-- Retire only the individually approved global SKU and category name constraints from the captured catalog after verifying replacements. Preserve unrelated indexes. Recheck scoped uniqueness, legacy access and tenant isolation in a disposable clone before resuming writes. Do not enable onboarding as part of this operation.
+- Retire only the individually approved global SKU and category name constraints from the captured catalog after verifying replacements. Preserve unrelated indexes. Recheck scoped uniqueness, legacy denial and tenant isolation in a disposable clone before resuming writes. Do not enable onboarding as part of this operation.
 
 ## Rollback boundary
 

@@ -41,6 +41,11 @@ test('two-terminal startup loads matching keys and mounts only enabled workspace
     const config = resolve(root.path, '.env');
     appendFileSync(config, keys('worker.env'));
     check(false);
+    const hosted = spawnSync(python, ['-c', 'from app.main import app'], {
+      ...options, env: { ...options.env, RENDER: 'true', INVENTRIX_AI_ENVIRONMENT: 'development' }
+    });
+    assert.notEqual(hosted.status, 0);
+    assert.match(hosted.stderr.toString(), /Production environment required/);
     appendFileSync(config, 'INVENTRIX_AI_DATA_APPROVED=true\nINVENTRIX_AI_ENABLED=true\n' +
       'MONGODB_READONLY_URI=mongodb://127.0.0.1:1/fixture\nGEMINI_API_KEY=dummy\n');
     check(true);

@@ -1,5 +1,37 @@
 # Evaluation protocol
 
+## Phase 2A local verification
+
+2026-12-28, baseline 35e0a7f plus local Phase 2A edits. The counts below replace no historical results.
+
+| Suite | Passed | Coverage |
+| --- | ---: | --- |
+| Node security | 93 | NextAuth cookie and credential rejection, membership resolution, required ownership, cross-tenant access, redaction, alerts, AI grants |
+| Database and AI integration | 19 | 14 tenancy results including the parent, one demo fixture result, two NextAuth modes, one signed hybrid fixture and one configuration result |
+| Chromium workflows | 2 | Chat including admin and staff privacy notices, plus real IndexedDB, live edits, concurrent sync, historical stores and restoration rejection |
+| Python | 355 | All tests under ai-backend/tests except test_gemini_trial.py, with warnings treated as errors. Includes ten additional invalid worker configuration cases |
+
+Final result across those suites was 469 passed, zero failed and zero runner skips. Counts include nested tests and overlapping feature coverage. Reruns are counted once. The first database launch could not find mongod. A local 8.0.16 executable was selected explicitly. The sandbox returned no Chrome result. Both standalone workflows and both NextAuth cases passed with temporary browser profiles outside that restriction. The integrated walkthrough checked the demo chooser and all six public logins against synthetic organizations. The tenancy suite also passed on a focused rerun.
+
+Real components included local Next.js, NextAuth, FastAPI, Chromium, a disposable loopback MongoDB replica set and local Qdrant fixtures. Provider responses and SMTP were simulated. No Atlas, hosted Qdrant, live Gemini, mail delivery or credential rotation was tested. The deferred 377 executions remain excluded. This establishes local behavior only.
+
+Reproduce from the root using Git Bash with the locked project environments, a trusted mongod executable and Chrome. Supply actual local executable paths for the two test variables.
+
+~~~bash
+node --test tests/security/*.test.mjs
+export INVENTRIX_MONGOD='C:/path/to/mongod.exe'
+export INVENTRIX_BROWSER='C:/Program Files/Google/Chrome/Application/chrome.exe'
+INVENTRIX_TEST_AGENT=gemini-fixture node --test --test-concurrency=1 tests/database/*.test.mjs tests/ai/*.test.mjs
+node --test tests/browser/chat.test.mjs tests/browser/offline.test.mjs
+(cd ai-backend && .venv/Scripts/python.exe -m pytest -q -W error --tb=short --show-capture=no tests --ignore=tests/test_gemini_trial.py)
+~~~
+
+ESLint passed across application sources, context, scripts and tests. Git whitespace checks and newly added local documentation links passed. The tracker contains exactly 35 unique issues mapped to the 11 gates. Git ignore checks covered dotenv paths, local signing files and certificate extensions. Only the placeholder worker example was tracked among the checked patterns. These checks do not establish credential validity or historical secrecy.
+
+An isolated Next.js 15.5.31 production build initially failed when Google Fonts was blocked. A retry with font access and a dummy database URL compiled but emitted connection warnings. The final isolated build using a disposable MongoDB replica passed all 40 static pages. The temporary second lockfile produced a workspace-root warning and Browserslist reported stale data. The build used copied sources and generated PWA files in a temporary directory only.
+
+See the [issue register](PHASE_2_STABILIZATION.md) for owner actions and scope.
+
 ## 2026-12-28 | Attachment management, summaries and synced stock
 
 - 70 focused Python tests passed across uploads, workspace, access, inventory, guardrails and recruiter fixtures. Cases covered last-page highlights, ambiguous names, zero vs missing stock, conflicting printed quantities, login isolation and grants for the wrong workspace, membership, role or document order. The initial mismatch fixture included an unrelated access action and failed authentication early. Removing the extra field exercised the intended authorization rejection.

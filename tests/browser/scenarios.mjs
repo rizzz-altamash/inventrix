@@ -5,7 +5,7 @@ import { rememberTab, readTab, invalidateTabs } from '../../lib/offlineSession.j
 function check(ok, message) { if (!ok) throw new Error(message); }
 const key = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(32))));
 const keys = { cache: key(), queue: key() };
-const user = { id: 'user', organizationAccount: true, organizationId: 'A', role: 'admin', name: 'Admin' };
+const user = { id: '1'.repeat(24), organizationAccount: true, organizationId: 'a'.repeat(24), role: 'admin', name: 'Admin' };
 const session = { user, expires: new Date(Date.now() + 60000).toISOString() };
 const active = rememberTab(session, keys);
 check(active(), 'initial workspace active');
@@ -19,6 +19,19 @@ check(!readTab(), 'expired unlock');
 const legacy = new Dexie('inventoryDB');
 legacy.version(1).stores({ syncQueue: '++id' });
 await legacy.syncQueue.add({ old: true });
+const unowned = new Dexie('inventrix.v2:' + user.id + ':legacy');
+unowned.version(1).stores({ queue: '++sequence' });
+await unowned.queue.add({ preserved: true });
+for (const change of [{ organizationAccount: false }, { organizationId: null }, { organizationId: 'legacy' },
+  { role: 'staff', permissions: [] }]) {
+  const unsupported = { ...user, ...change };
+  sessionStorage.setItem('inventrix.tab.v1', JSON.stringify({
+    ...session, user: unsupported, epoch: localStorage.getItem('inventrix.epoch'), keys
+  }));
+  check(!readTab(), 'unsupported offline session rejected');
+  await openInventory(unsupported, keys).then(() => { throw new Error('unexpected database access'); },
+    error => check(error.message.includes('workspace'), 'reject before opening IndexedDB'));
+}
 const signal = AbortSignal.timeout(30000);
 let stock = 10, mode = 'online';
 const deliveries = new Map();
@@ -68,7 +81,7 @@ check(rejected, 'offline overdraft');
 a.close();
 a = await openInventory(user, keys);
 check((await a.read()).pending === 2, 'persisted offline writes');
-for (const change of [{ organizationId: 'B' }, { id: 'other' }, { organizationAccount: false }]) {
+for (const change of [{ organizationId: 'b'.repeat(24) }, { id: '2'.repeat(24) }]) {
   const other = await openInventory({ ...user, ...change }, keys);
   const state = await other.read();
   check(!state.syncedAt && !state.pending, 'workspace isolation');
@@ -78,7 +91,7 @@ const staff = await openInventory({ ...user, role: 'staff', permissions: ['view_
 check(!(await staff.read()).products && !(await staff.read()).pending, 'no admin snapshot or queue for reader');
 await staff.exportData().then(() => { throw new Error('unauthorized export'); }, () => {});
 staff.close();
-const raw = new Dexie('inventrix.v2:user:A');
+const raw = new Dexie('inventrix.v2:' + user.id + ':' + user.organizationId);
 await raw.open();
 check((await raw.table('queue').toArray()).every(r => r.ciphertext && !r.body), 'queue encryption');
 check((await raw.table('snapshots').toArray()).every(r => r.ciphertext && !r.products), 'snapshot encryption');
@@ -137,4 +150,6 @@ try {
 }
 tab.close();
 a.close();
+check((await unowned.queue.get(1)).preserved && await unowned.queue.count() === 1, 'unowned queue retained');
+unowned.close();
 legacy.close();

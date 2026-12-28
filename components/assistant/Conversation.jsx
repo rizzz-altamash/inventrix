@@ -274,12 +274,14 @@ export default function Conversation({ request, admin, offline: disconnected, pe
           }} onAccessLost={accessLost} close={() => setPickerOpen(null)} />}
         {workspace && pickerOpen === 'demo' && !blocked && <RecruiterDemo request={request}
           selectedSkus={demo?.ready ?? []} onReady={prepared} onAccessLost={accessLost} close={() => setPickerOpen(null)} />}
+        {!inventory && <aside aria-label="AI privacy" className="border-b border-indigo-100 bg-indigo-50 px-5 py-2 text-xs leading-4 text-indigo-950">
+          <strong>Use fictional data only.</strong> Questions go to Gemini, which may also process selected evidence and PDF text.
+          {' '}Keep personal data, passwords, keys, sensitive finances and confidential business or supplier information out.
+        </aside>}
         {(!workspace || demo || blocked || (!files && pending > 0)) && <div className="space-y-1 bg-amber-50 px-5 py-3 text-xs leading-5 text-amber-950">
           {demo && <p className="font-semibold">{demo.chunks} active sections &middot; 8 sample products</p>}
-          {(demo || !workspace) && <p>{demo ? 'Gemini receives your questions. Use fictional data only.'
-            : inventory ? 'Saved inventory only. Pending changes and supplier agreements are excluded.'
+          {!workspace && <p>{inventory ? 'Saved inventory only. Pending changes and supplier agreements are excluded.'
             : 'Demo data only. Live stock and pending edits are excluded.'}</p>}
-          {mode === 'gemini' && <p>Questions go to Gemini. Use sample data only.</p>}
           {!thread && pending > 0 && <p>{pending} local changes pending. Last refresh {syncedAt ? new Date(syncedAt).toLocaleString() : 'unknown'}.</p>}
           {blocked && <div className="font-semibold">
             <span role="status">{denied ? 'Access changed. Refresh your workspace to continue.'

@@ -1,5 +1,7 @@
 # Agentic RAG roadmap
 
+The [Phase 2 stabilization register](PHASE_2_STABILIZATION.md) covers issues 01–35 and gates 2A–2K. Only 2A is authorized. Earlier phases below record historical milestones. The current runtime rejects legacy accounts and unowned inventory.
+
 The objective is a deployed, reproducible demonstration of dynamic routing across Qdrant and MongoDB, with measured improvements from guardrails. [Implementation status](IMPLEMENTATION_STATUS.md) records progress. Each implementation milestone requires scope approval and a review before the next one.
 
 Phases 1A through 1J have local synthetic verification. The [additional optimization](EVALUATION.md) improved fresh exact passes from 31/50 to 44/50. Routing and numeric coverage remain below target. Keep activation deferred. Permanent supplier policy and migration remain pending. Financial tools remain deferred under O03. See the [service setup](../ai-backend/README.md) and [verification record](IMPLEMENTATION_STATUS.md). Phase 1K has [local release evidence](WORKSPACE_CHAT.md). Deployment, account changes and business data publication require separate authorization.
@@ -32,7 +34,7 @@ Phases 1A through 1J have local synthetic verification. The [additional optimiza
 - **0C.1 completed locally** — Session identity, API permissions, financial visibility, internal stock alerts and isolated regression tests. See [status](IMPLEMENTATION_STATUS.md) for coverage limits.
 - **0C.2A completed locally** — Organization and membership schemas, permission rules, join codes, access helpers and isolated tests.
 - **0C.2B complete locally, activation deferred** — Registration, verification, first administrator, membership-aware sessions and organization APIs. Keep signup disabled during the transition. Test real transactions and indexes in an isolated environment before rollout.
-- **0C.2C completed locally** — Scoped inventory queries, references, aggregations, search, preferences and stock alerts. Application tests cover synthetic organizations and legacy access. Database behavior was tested locally in 0C.2F. Remote index review remains pending.
+- **0C.2C completed locally** — Scoped inventory queries, references, aggregations, search, preferences and stock alerts. Current tests cover synthetic organizations and denial of legacy access. Database behavior was tested locally in 0C.2F. Remote index review remains pending.
 - **0C.2D completed locally, activation deferred** — Signup, email verification, signin, organization switching, administrator code reveal and initial offline safeguards.
 - **0C.2D.1 completed locally** - Transactional stock movements, workspace consistency checks, API cache retirement, retry screens and route repairs. Validate transactions with concurrent writes in 0C.2F and browser upgrades and multi-tab behavior in 0C.3.
 - **0C.2E completed locally, activation deferred** — Team requests, permission editing, suspension and reactivation, joining code regeneration and scoped notifications.

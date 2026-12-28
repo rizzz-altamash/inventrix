@@ -535,8 +535,8 @@ export default function ActivitiesPage() {
             </p>
           </div>
           <div className="flex space-x-3 mt-4 lg:mt-0">
-            {(!session?.user?.organizationAccount || session.user.role === 'admin' ||
-              session.user.permissions.includes('export_data')) && <Button onClick={handleExport} variant="outline">
+            {(session?.user?.role === 'admin' ||
+              session?.user?.permissions?.includes('export_data')) && <Button onClick={handleExport} variant="outline">
               <DocumentArrowDownIcon className="h-5 w-5 mr-2" />
               Export CSV
             </Button>}
