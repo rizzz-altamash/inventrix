@@ -57,6 +57,8 @@ const UserSchema = new mongoose.Schema({
       organizationName: String,
       businessEmail: String,
       joinCodeHash: String,
+      organizationId: mongoose.Schema.Types.ObjectId,
+      resendHash: String,
       tokenHash: { type: String, required: true },
       expiresAt: { type: Date, required: true },
       sentAt: { type: Date, required: true }

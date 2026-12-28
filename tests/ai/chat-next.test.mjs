@@ -159,6 +159,28 @@ for (const workspace of [false, true]) test('NextAuth through the chat route, wo
         await once(browser, 'close');
         assert.equal(dom.match(/<output>(.*?)<[/]output>/)?.[1], 'passed');
       }
+      // Exercise the real credentials callback and restricted selector before the demo logins.
+      const declined = 'declined@example.invalid';
+      const { insertedId } = await db.collection('users').insertOne({
+        email: declined, password: await bcrypt.hash(password, 4),
+        organizationAccount: true, isActive: true, emailVerified: true
+      });
+      await db.collection('memberships').insertOne({
+        userId: insertedId, organizationId, role: 'staff', status: 'rejected'
+      });
+      const csrf = await (await request('/api/auth/csrf')).json();
+      const restricted = await request('/api/auth/callback/credentials', {
+        method: 'POST', body: new URLSearchParams({ csrfToken: csrf.csrfToken, email: declined, password, json: 'true' })
+      });
+      assert.equal(restricted.status, 200);
+      const identity = (await (await request('/api/auth/session')).json()).user;
+      assert.equal(identity.organizationId, null);
+      assert.deepEqual(identity.permissions, []);
+      const restrictedHeaders = { 'content-type': 'application/json', 'X-Inventrix-Workspace': workspaceKey(identity) };
+      assert.deepEqual(await (await request('/api/organizations/mine')).json(), { organizations: [] });
+      assert.equal((await request('/api/products', { headers: restrictedHeaders })).status, 403);
+      assert.equal((await request('/api/ai/chat', { method: 'POST', headers: restrictedHeaders,
+        body: JSON.stringify({ question: 'Stock for SKU ABC' }) })).status, 409);
       for (const org of demoOrganizations) {
         for (const account of org.accounts) {
           const { csrfToken } = await (await request('/api/auth/csrf')).json();

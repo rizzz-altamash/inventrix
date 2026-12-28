@@ -7,6 +7,7 @@ import { postJSON, requestError, verificationToken } from '@/lib/authNavigation'
 
 export default function VerifyEmail() {
   const [token, setToken] = useState(null);
+  const [needsCode, setNeedsCode] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [result, setResult] = useState(null);
@@ -20,11 +21,15 @@ export default function VerifyEmail() {
   async function verify(event) {
     event.preventDefault();
     if (!token || busy) return;
-    const password = new FormData(event.currentTarget).get('password');
+    const fields = Object.fromEntries(new FormData(event.currentTarget));
     setBusy(true);
     setError('');
     try {
-      const { status, data } = await postJSON('/api/auth/verify-email', { token, password });
+      const { status, data } = await postJSON('/api/auth/verify-email', { token, ...fields });
+      if (status === 400 && data.code === 'FRESH_CODE_REQUIRED') {
+        setNeedsCode(true);
+        return setError('This joining code is no longer valid. Ask your administrator for a current code for the same organization and try again.');
+      }
       if (status === 200 && ['pending', 'approved'].includes(data.status)) {
         setResult(data);
         setToken('');
@@ -47,6 +52,7 @@ export default function VerifyEmail() {
       {token === null ? <p role="status">Checking link...</p> : token ? (
         <form method="post" onSubmit={verify} className="space-y-4">
           <Field name="password" type="password" label="Registration password" autoComplete="current-password" />
+          {needsCode && <Field name="joinCode" label="Current joining code" autoComplete="off" maxLength={64} />}
           <Notice>{error}</Notice>
           <button className={primary} disabled={busy}>{busy ? 'Verifying...' : 'Verify email'}</button>
         </form>

@@ -1,5 +1,13 @@
 # Evaluation protocol
 
+## Phase 2C local verification
+
+Base deb3f54. The security suite passed 98 results and the disposable MongoDB suite passed 23 including parent tests. SMTP was intercepted. [Registration](../tests/security/registration.test.mjs) advances a simulated clock through the 12-second deadline and checks old-link verification after a late success. [Membership](../tests/security/membershipAuth.test.mjs) checks chooser permissions and suspension. [Replica tests](../tests/database/tenancy.test.mjs) exercise transactions, two concurrent applications, stale review versions, invitation rotation, wrong-organization codes, failed and concurrent resends and a verification that completes during delivery. The replica suite replaces the session boundary.
+
+The [workspace integration](../tests/ai/chat-next.test.mjs) passed one additional result with real local NextAuth, Next.js, FastAPI and disposable MongoDB, using fixture AI services. The rejected login had no approved choices, products returned 403 and chat returned 409 for an unselected workspace. The initial chat assertion expected 403 and was corrected to the established 409 contract. All six public demo logins and PDF scenarios passed in the rerun. Final total 122 passed, zero failed and zero runner skips, counting reruns once. ESLint passed.
+
+An early syntax conflict in the provisioning helper was fixed before the successful suites. The isolated Next.js production build generated 44 of 44 pages with synthetic configuration. The temporary copy produced a multiple-lockfile warning and Browserslist reported stale data. No real email, Atlas, Qdrant, live Gemini, extended evaluation, full Python suite or browser walkthrough. Use the [local database instructions](DATABASE_VERIFICATION.md#isolated-test) to repeat the focused checks.
+
 ## Phase 2B local verification
 
 Base 171da14 with local changes. Node reported 94 security results, 19 existing database and AI integration results, five [recovery results](../tests/database/recovery.test.mjs) including the parent, and two Chromium workflows. Total 120 passed, zero failed, zero runner skips. Counts include parent tests and overlapping functionality. The recovery file was run separately from the initial database glob. Reruns of the expanded browser and NextAuth cases count once.

@@ -36,7 +36,7 @@ export default function JoiningCode({ user, manage = false }) {
   async function reveal(rotate = false) {
     if (busy) return;
     if (rotate) {
-      if (!window.confirm('Replace the joining code? The old code and unverified signups using it will stop working. Existing members and verified requests are unaffected.')) return;
+      if (!window.confirm('Replace the joining code? The old code will stop working. Unverified applicants will need the new code. Existing members and verified requests are unaffected.')) return;
       setCode('');
     } else if (code) return setCode('');
     setBusy(true);

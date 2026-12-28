@@ -1,5 +1,9 @@
 # Implementation status
 
+## Phase 2C | Membership and verification
+
+Clean starting revision deb3f54. Issues 03, 05 and 06 are implemented locally. See [tracking](PHASE_2_STABILIZATION.md), [architecture](ARCHITECTURE.md#phase-2c-membership-and-verification), decisions D61–D63 and [verification](EVALUATION.md#phase-2c-local-verification). No dependency, environment or migration changes. Existing replica transactions and unique membership indexes remain required. Verify real inbox delivery separately. Prior credential rotation remains an owner action. Stop before 2D.
+
 ## Phase 2B | Authentication and recovery
 
 Starting revision 171da14, clean. Issues 01, 02 and 04 are locally implemented. See [tracking](PHASE_2_STABILIZATION.md), decisions D58–D60, [architecture](ARCHITECTURE.md#phase-2b-login-lifetime-and-recovery) and [tests](EVALUATION.md#phase-2b-local-verification). The earlier 2A approval boundary is historical. Stop for approval before 2C.

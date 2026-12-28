@@ -1,5 +1,11 @@
 # Architecture decisions
 
+## Phase 2C | Staff recovery and email verification
+
+- D61. Reuse the organization chooser and existing signed-in join endpoint. Retain one membership per organization and user. Wait 24 hours after rejection before reopening with a new review version. Never reopen suspended memberships.
+- D62. Bind new staff intents to the original organization. Keep token and password mandatory on every verification attempt. Revalidate invitations transactionally and ask for a fresh code on failure.
+- D63. Use the unverified account as a one-attempt reservation. Keep the original digest until SMTP acceptance and conditional replacement. Bound the wait to 12 seconds. A generic response and the existing attempt limits apply even on failure.
+
 ## Phase 2B | Authentication and account recovery
 
 - D58. Serialize password outcomes with a conditional MongoDB update against the checked hash and unlocked account. The fifth consecutive failure starts a 15-minute lock. A failure after expiry starts a new cycle at one. Successful authentication clears the counter. Public demo accounts have the same policy.

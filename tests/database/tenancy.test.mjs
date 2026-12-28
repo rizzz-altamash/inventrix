@@ -41,7 +41,7 @@ const hooks = registerHooks({
 });
 const routes = {};
 for (const name of ['products', 'products/[id]', 'categories', 'inventory/movement', 'inventory/offline-key', 'reports',
-  'dashboard', 'search', 'organizations/team', 'organizations/join-code/rotate', 'organizations/switch']) {
+  'dashboard', 'search', 'organizations/team', 'organizations/join-code/rotate', 'organizations/switch', 'organizations/join']) {
   routes[name] = await import('../../app/api/' + name + '/route.js');
 }
 hooks.deregister();
@@ -77,7 +77,12 @@ async function verify({ token, email }) {
 test('isolated MongoDB replica set', { timeout: 150000 }, async t => {
   const stop = await startReplica();
   t.after(stop);
-  t.mock.method(nodemailer, 'createTransport', () => ({ async sendMail(mail) { mails.push(mail); } }));
+  let onSend;
+  t.mock.method(nodemailer, 'createTransport', () => ({ async sendMail(mail) {
+    await onSend?.(mail);
+    mails.push(mail);
+    return { accepted: [mail.to.address] };
+  } }));
   const db = mongoose.connection.db;
   for (const model of Object.values(mongoose.models)) {
     await model.createCollection();
@@ -339,15 +344,104 @@ test('isolated MongoDB replica set', { timeout: 150000 }, async t => {
     assert.equal(await Membership.countDocuments({ userId: user._id, status: 'approved', role: 'admin' }), 1);
   });
 
+  await t.test('rejected staff retry once, without workspace or suspension bypass', async () => {
+    const { account } = await verify(await register('reapply', a.joinCode));
+    const query = { userId: account._id, organizationId: a.organizationId };
+    const member = await Membership.findOne(query);
+    const review = (action, version, extra = {}) => post('organizations/team',
+      { membershipId: String(member._id), version, action, ...extra });
+    assert.equal((await review('reject', 0)).status, 200);
+    const selection = await startSelection(account);
+    as(account, selection);
+    const join = (joinCode = a.joinCode) => post('organizations/join', { joinCode });
+    assert.equal((await get('products')).status, 403);
+    assert.equal((await get('organizations/team')).status, 403);
+    assert.equal((await post('organizations/switch', { organizationId: a.organizationId })).status, 403);
+    assert.equal((await (await join()).json()).code, 'REAPPLY_COOLDOWN');
+    assert.equal((await join(b.joinCode)).status, 201);
+    await Membership.updateOne(query, { $set: { reviewedAt: new Date(0) } });
+    const before = mails.length;
+    assert.deepEqual((await Promise.all([join(), join()])).map(r => r.status).sort(), [201, 409]);
+    assert.equal(mails.length, before + 1);
+    assert.equal(await Membership.countDocuments(query), 1);
+    const retry = await Membership.findById(member._id);
+    assert.equal(retry.status, 'pending');
+    assert.equal(retry.reviewedBy, undefined);
+    assert.equal(retry.__v, 2);
+    assert.equal((await get('products')).status, 403);
+    as(a.account, selectA);
+    const grants = { permissions: ['view_inventory'] };
+    assert.equal((await review('approve', 0, grants)).status, 409);
+    assert.equal((await review('approve', 2, grants)).status, 200);
+    as(account, selection);
+    assert.equal((await post('organizations/switch', { organizationId: a.organizationId })).status, 200);
+    assert.equal((await get('products')).status, 200);
+    await Membership.updateOne({ userId: account._id, organizationId: b.organizationId },
+      { $set: { status: 'suspended' } });
+    assert.equal((await join(b.joinCode)).status, 409);
+    assert.equal((await membershipSession(account, selection)).organizationId, a.organizationId);
+    as(a.account, selectA);
+  });
+
+  await t.test('SMTP failure preserves old link and concurrent resends promote one replacement', async () => {
+    const { email, token } = await register('delivery');
+    const ready = () => User.updateOne({ email }, { $set: { 'onboarding.sentAt': new Date(0) } });
+    const read = () => User.findOne({ email }).select('+onboarding');
+    const old = (await read()).onboarding;
+    await ready();
+    onSend = () => { throw new Error('fixture'); };
+    assert.equal((await call('resend', { email })).status, 202);
+    onSend = null;
+    const retained = (await read()).onboarding;
+    assert.equal(retained.tokenHash, old.tokenHash);
+    assert.deepEqual(retained.expiresAt, old.expiresAt);
+    assert.equal(retained.resendHash, undefined);
+    const before = mails.length;
+    await call('resend', { email });
+    assert.equal(mails.length, before);
+    await ready();
+    await Promise.all([call('resend', { email }), call('resend', { email })]);
+    assert.equal(mails.length, before + 1);
+    const fresh = mails.at(-1).html.match(/#token=([0-9a-f]{64})/)[1];
+    assert.equal((await call('verify', { token, password })).status, 400);
+    assert.equal((await call('verify', { token: fresh, password })).status, 200);
+    assert.equal((await call('verify', { token: fresh, password })).status, 400);
+  });
+
+  await t.test('verification during SMTP wins over late resend completion', async () => {
+    const { email, token } = await register('inflight');
+    await User.updateOne({ email }, { $set: { 'onboarding.sentAt': new Date(0) } });
+    const started = Promise.withResolvers(), finish = Promise.withResolvers();
+    onSend = () => { started.resolve(); return finish.promise; };
+    const sending = call('resend', { email });
+    await started.promise;
+    try {
+      assert.equal((await call('verify', { token, password })).status, 200);
+    } finally { onSend = null; finish.resolve(); }
+    assert.equal((await sending).status, 202);
+    const user = await User.findOne({ email }).select('+onboarding');
+    assert.equal(user.emailVerified, true);
+    assert.equal(user.onboarding, undefined);
+    assert.equal(await Membership.countDocuments({ userId: user._id }), 1);
+  });
+
   await t.test('code rotation invalidates an unverified registration without consuming its claim', async () => {
     const waiting = await register('waiting', a.joinCode);
     const response = await post('organizations/join-code/rotate', { confirm: true });
     assert.equal(response.status, 200);
-    assert.notEqual((await response.json()).joinCode, a.joinCode);
+    const fresh = (await response.json()).joinCode;
+    assert.notEqual(fresh, a.joinCode);
+    const retry = joinCode => call('verify', { token: waiting.token, password, joinCode });
+    assert.equal((await (await retry(a.joinCode)).json()).code, 'FRESH_CODE_REQUIRED');
+    assert.equal((await retry(b.joinCode)).status, 400);
     assert.equal((await call('verify', { token: waiting.token, password })).status, 400);
     const account = await User.findOne({ email: waiting.email }).select('+onboarding');
     assert.equal(account.emailVerified, false);
     assert.ok(account.onboarding.tokenHash);
     assert.equal(await Membership.countDocuments({ userId: account._id }), 0);
+    assert.equal((await retry(fresh)).status, 200);
+    assert.equal((await retry(fresh)).status, 400);
+    assert.equal(await Membership.countDocuments({ userId: account._id, organizationId: a.organizationId,
+      status: 'pending', role: 'staff' }), 1);
   });
 });

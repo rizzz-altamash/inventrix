@@ -54,6 +54,7 @@ function Choices({ user }) {
       const { status, data } = await postJSON('/api/organizations/' + action, body, workspaceFetch);
       if (action === 'join') {
         if (status === 201 && data.status === 'pending') return setPending(true);
+        if (data.code === 'REAPPLY_COOLDOWN') return setError('Wait 24 hours after a decline before reapplying to that organization.');
         return setError(requestError(status, status === 409 ? 'You already have a membership or request.' : 'Check the joining code with your administrator.'));
       }
       if (status !== 200) return setError(requestError(status, 'Could not switch. Refresh your memberships.'));
@@ -80,7 +81,7 @@ function Choices({ user }) {
     <AuthLayout title="Choose an organization" subtitle="Select an approved membership to open your dashboard.">
       <div className="space-y-2">
         {items === null && !error && <p role="status">Loading memberships...</p>}
-        {items?.length === 0 && <p>No approved memberships available.</p>}
+        {items?.length === 0 && <p>No approved memberships yet. If your request was declined, reapply after 24 hours or use a code for another organization.</p>}
         {items?.map(org => (
           <button key={org._id} disabled={busy} onClick={() => submit('switch', { organizationId: org._id })}
             className="block w-full break-words rounded-xl border border-indigo-200 p-3 text-left hover:bg-indigo-50 disabled:opacity-60">
@@ -90,9 +91,9 @@ function Choices({ user }) {
           </button>
         ))}
       </div>
-      {user.publicDemo ? <p>Demo accounts are assigned to one organization.</p> : pending ? <p role="status">Request sent. Your current organization stays the same while you wait for approval.</p> :
+      {user.publicDemo ? <p>Demo accounts are assigned to one organization.</p> : pending ? <p role="status">Request sent. An administrator must approve it before you can access that organization.</p> :
         <details>
-          <summary className={link + ' cursor-pointer'}>Join another organization</summary>
+          <summary className={link + ' cursor-pointer'}>Join or reapply with a code</summary>
           <form method="post" className="mt-3 space-y-3" onSubmit={event => {
             event.preventDefault();
             submit('join', Object.fromEntries(new FormData(event.currentTarget)));

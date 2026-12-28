@@ -54,9 +54,9 @@ test('verified login uses the approved membership instead of a global admin role
   assert.equal(member.membershipId, String(memberships[0]._id));
 });
 
-test('unverified, pending, rejected, suspended and inactive organization logins fail', async () => {
+test('unverified, pending, suspended and inactive organization logins fail', async () => {
   await assert.rejects(startSelection({ ...user, emailVerified: false }), /verification/);
-  for (const [status, reason] of [['pending', /approval/], ['rejected', /rejected/], ['suspended', /suspended/]]) {
+  for (const [status, reason] of [['pending', /approval/], ['suspended', /suspended/]]) {
     memberships[0].status = status;
     await assert.rejects(startSelection(user), reason);
   }
@@ -64,6 +64,28 @@ test('unverified, pending, rejected, suspended and inactive organization logins 
   organizations[0].status = 'suspended';
   await assert.rejects(startSelection(user), /No active/);
   assert.equal(selections.size, 0);
+});
+
+test('verified accounts without a membership can request access only', async () => {
+  memberships = [];
+  const session = await membershipSession(user, await startSelection(user));
+  assert.equal(session.organizationId, null);
+  assert.equal(await switchOrganization(session, a), false);
+});
+
+test('declined staff can select only after approval, never as a fixed demo account', async () => {
+  memberships[0].status = 'rejected';
+  const selection = await startSelection(user);
+  const restricted = await membershipSession(user, selection);
+  assert.equal(restricted.organizationId, null);
+  assert.equal(restricted.role, null);
+  assert.deepEqual(restricted.permissions, []);
+  assert.equal(await switchOrganization(restricted, a), false);
+  await assert.rejects(startSelection({ ...user, demoOrganizationId: a }), /rejected/);
+  memberships[0].status = 'approved';
+  assert.equal(await switchOrganization(restricted, a), true);
+  memberships[0].status = 'suspended';
+  assert.equal(await membershipSession(user, selection), null);
 });
 
 test('multiple memberships require selection and switching is isolated per login', async () => {

@@ -204,6 +204,7 @@ test('signed-in staff requesting another business notify only that business afte
     assert.equal(filter.joinCodeHash, hashJoinCode(joinCode));
     return { _id: other, name: 'Other Store', settings: { notifyAdminOnJoinRequest: true } };
   });
+  t.mock.method(Membership.collection, 'findOne', async () => null);
   let inserted = false;
   t.mock.method(Membership.collection, 'insertOne', async doc => {
     assert.ok(doc.organizationId.equals(other));

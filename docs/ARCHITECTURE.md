@@ -1,5 +1,15 @@
 # Inventrix architecture
 
+## Phase 2C membership and verification
+
+[Login selection](../lib/membershipSession.js) allows a verified non-demo account with no approved active organization and a rejected staff request or no membership to open the organization chooser. This selection has no organization, role, membership ID or grants. An approved switch clears recovery mode. Pending-only accounts await review and suspended memberships require administrator action. Existing approved organizations remain selectable.
+
+[Staff requests](../lib/organizationOnboarding.js) check an active organization accepting the supplied code. A signed-in retry can change only a rejected staff row after 24 hours from review. A conditional update checks the membership version and advances it, clears decision fields and resets request time. A concurrent duplicate cannot notify reviewers twice. The unique membership index covers first applications. A review must use the new version.
+
+New staff registrations store the original organization ID with the code digest. Verification checks the password and unexpired email token before requesting a replacement code. The transaction conditionally touches the organization timestamp to serialize a successful claim with rotation. A failed lookup rolls back verification. Older intents without an organization ID can supply a current valid invitation for a pending application only.
+
+[Resend](../lib/emailVerification.js) reserves a digest and attempt time without replacing the live digest. Only SMTP acceptance within 12 seconds permits promotion, conditional on the same reservation and an active unverified account. Verification removes the entire onboarding record. A timeout can still deliver an inactive message, as can a crash after SMTP acceptance. Retry after 60 seconds within hourly limits. Token expiration is independent of retries. No queue or delivery guarantee.
+
 ## Phase 2B login lifetime and recovery
 
 The credentials provider checks the password once, then [records the outcome](../lib/loginAttempts.js) conditionally. A change to the hash or an active lock prevents the pending login from committing. Failed attempts are serialized and the fifth locks the account for 15 minutes. A correct password still requires a valid membership before a workspace can be opened.
@@ -106,13 +116,13 @@ The backend is staged. With `ORGANIZATION_ONBOARDING_ENABLED` absent or differen
 | Endpoint | Contract |
 | --- | --- |
 | POST /api/auth/register | Strict JSON with name, email, password and mode. Use `create_organization` with organizationName and businessEmail, or `join_organization` with joinCode and optional department. Passwords require at least eight characters and at most 72 UTF-8 bytes. Eligible and duplicate emails receive a generic 202 response. |
-| POST /api/auth/resend-verification | Email only. Eligible unverified accounts rotate their digest after a 60-second cooldown. A generic 202 does not guarantee delivery. |
-| POST /api/auth/verify-email | Token and registration password. The page reads the link fragment and requires confirmation. Owners see the code on success and can reveal it later on the dashboard. Staff verification returns pending status. Never cache these responses or log tokens. |
+| POST /api/auth/resend-verification | Email only. A 60-second cooldown applies to attempts. Only an accepted resend can rotate the digest. A generic 202 does not guarantee delivery. |
+| POST /api/auth/verify-email | Token and registration password, plus a current joining code when requested. The page reads the link fragment and requires confirmation. Owners see the code on success and can reveal it later on the dashboard. Staff verification returns pending status. Never cache these responses or log tokens. |
 | GET /api/organizations/mine | Approved, active organizations for the signed-in organization account. |
 | GET /api/organizations/current | Selected organization, membership and grants, or 409 if selection is required. |
 | POST /api/organizations/switch | Same-origin JSON with organizationId. Revalidate destination membership, update only the current login, then refresh the client session. |
 | POST /api/organizations/join-code | Same-origin empty JSON object. An active administrator may reveal only the current organization code while requests are enabled. The response is private and uncached. |
-| POST /api/organizations/join | Same-origin JSON with joinCode and optional department. An existing organization account can request another pending membership. |
+| POST /api/organizations/join | Same-origin JSON with joinCode and optional department. An existing organization account can request another pending membership or retry a declined application after 24 hours. |
 
 [Registration](../lib/registration.js) stores a pending intent and token digest in the user document. [Email delivery](../lib/mailer.js) uses the configured NEXTAUTH_URL and existing SMTP transport. The verification token expires after 30 minutes. [Provisioning](../lib/organizationOnboarding.js) runs in a MongoDB transaction with the conditional token claim. A new owner receives an approved administrator membership in a new organization only. Staff joining codes are checked again at confirmation. Failure aborts the claim and related writes.
 

@@ -28,19 +28,22 @@ const call = (action, data) => handleRegistration(action,
   }), async () => {});
 
 let account, deliveries, organizations, members, smtpFailure, insertFailure, attempts;
-let fixtureHash;
+let fixtureHash, beforeSend;
 beforeEach(async t => {
   fixtureHash ??= await bcrypt.hash(password, 4);
   account = null;
   deliveries = [];
+  beforeSend = undefined;
   organizations = [];
   members = [];
   smtpFailure = insertFailure = false;
   attempts = new Map();
   t.mock.method(nodemailer, 'createTransport', () => ({
     async sendMail(message) {
+      if (beforeSend) await beforeSend();
       if (smtpFailure) throw new Error('private diagnostic');
       deliveries.push(message);
+      return { accepted: [message.to.address] };
     }
   }));
   t.mock.method(mongoose.models.AuthBucket.collection, 'findOneAndUpdate', async (query, update) => {
@@ -68,11 +71,15 @@ beforeEach(async t => {
     return prior;
   });
   t.mock.method(User.collection, 'updateOne', async (query, update) => {
-    if (!account || account.onboarding.sentAt > query['onboarding.sentAt'].$lte) return { modifiedCount: 0 };
-    for (const [path, value] of Object.entries(update.$set)) account.onboarding[path.split('.')[1]] = value;
+    if (!account || account.emailVerified ||
+        (query['onboarding.sentAt'] && account.onboarding.sentAt > query['onboarding.sentAt'].$lte) ||
+        (query['onboarding.resendHash'] && account.onboarding.resendHash !== query['onboarding.resendHash']))
+      return { modifiedCount: 0 };
+    if (update.$unset) delete account.onboarding.resendHash;
+    for (const [path, value] of Object.entries(update.$set ?? {})) account.onboarding[path.split('.')[1]] = value;
     return { modifiedCount: 1 };
   });
-  t.mock.method(Organization.collection, 'findOne', async query =>
+  for (const method of ['findOne', 'findOneAndUpdate']) t.mock.method(Organization.collection, method, async query =>
     query.joinCodeHash === hashJoinCode(code) && query.status === 'active' &&
     query['settings.allowJoinRequests'] ? { _id: orgId } : null);
   t.mock.method(Organization.collection, 'insertOne', async (doc, options) => {
@@ -203,6 +210,35 @@ test('resend respects cooldown, rotates the digest and limits attempts', async (
   assert.equal((await call('verify', { token, password })).status, 400);
   for (let i = 0; i < 3; i++) await call('resend', { email });
   assert.equal((await call('resend', { email })).status, 429);
+});
+
+test('a timed-out resend cannot revoke or later replace the usable original', async t => {
+  t.mock.method(console, 'error', () => {});
+  const token = pending();
+  account.onboarding.sentAt = new Date(0);
+  const started = Promise.withResolvers(), finish = Promise.withResolvers();
+  beforeSend = () => { started.resolve(); return finish.promise; };
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const request = call('resend', { email });
+  await started.promise;
+  t.mock.timers.tick(12_000);
+  assert.equal((await request).status, 202);
+  t.mock.timers.reset();
+  finish.resolve();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(account.onboarding.tokenHash, tokenDigest(token));
+  beforeSend = undefined;
+  assert.equal((await call('verify', { token, password })).status, 200);
+});
+
+test('expired verification can be replaced by resend without reviving the old link', async () => {
+  const token = pending();
+  account.onboarding.expiresAt = account.onboarding.sentAt = new Date(0);
+  assert.equal((await call('verify', { token, password })).status, 400);
+  assert.equal((await call('resend', { email })).status, 202);
+  const fresh = deliveries[0].html.match(/#token=([0-9a-f]{64})/)[1];
+  assert.equal((await call('verify', { token, password })).status, 400);
+  assert.equal((await call('verify', { token: fresh, password })).status, 200);
 });
 
 test('provisioning failure aborts the transaction and allows retry', async t => {
