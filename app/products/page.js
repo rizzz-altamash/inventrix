@@ -21,10 +21,11 @@ import Layout from '../../components/Layout/Layout';
 import Button from '../../components/ui/Button';
 import Input from '../../components/ui/Input';
 import ProductDetailModal from '../../components/ProductDetailModal';
-import { formatCurrency, formatDisplayCurrency, cn } from '../../lib/utils';
+import { formatStockMoney, cn } from '../../lib/utils';
 import { toast } from 'react-hot-toast';
 
 const ProductCard = ({ product, onEdit, onArchive, onView }) => {
+  const { data: session } = useSession();
   const getStockStatus = () => {
     if (product.currentStock === 0) return 'out-of-stock';
     if (product.currentStock <= product.minimumStock) return 'low-stock';
@@ -95,12 +96,12 @@ const ProductCard = ({ product, onEdit, onArchive, onView }) => {
       <div className="grid grid-cols-2 gap-4 mb-4">
         <div>
           <p className="text-xs text-gray-500">Selling Price</p>
-          <p className="font-semibold text-gray-900">{formatDisplayCurrency(product.price)}</p>
+          <p className="font-semibold text-gray-900">{formatStockMoney(product.price, session?.user?.currency)}</p>
         </div>
         <div>
-          <p className="text-xs text-gray-500">Total Value</p>
+          <p className="text-xs text-gray-500">Stock at selling price</p>
           <p className="font-semibold text-gray-900">
-            {formatDisplayCurrency(product.currentStock * product.price)}
+            {formatStockMoney(product.currentStock * product.price, session?.user?.currency)}
           </p>
         </div>
       </div>

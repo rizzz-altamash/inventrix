@@ -53,11 +53,30 @@ const request = async (url, options) => {
     if (mode === 'lost') throw new TypeError('response lost');
     return Response.json(deliveries.get(id));
   }
-  return Response.json(url.includes('products')
-    ? { products: [{ _id: 'p', name: 'Private inventory', currentStock: stock, costPrice: 55 }] }
-    : { movements: [] });
+  check(url === '/api/inventory/snapshot', 'snapshot request');
+  return new Response(JSON.stringify({ key: 'products', offset: 0,
+    rows: [{ _id: 'p', name: 'Private inventory', currentStock: stock, costPrice: 55 }] }) +
+    '\n{"complete":{"products":1,"movements":0}}\n');
 };
 let a = await openInventory(user, keys);
+await a.sync(request, signal);
+const original = await a.read();
+const frames = [];
+for (const [key, count] of [['products', 1500], ['movements', 1100]]) {
+  for (let offset = 0; offset < count; offset += 250) {
+    const rows = Array.from({ length: Math.min(250, count - offset) }, (_, i) => ({
+      _id: String(9999 - offset - i), currentStock: 10, name: 'Fixture'
+    }));
+    frames.push(JSON.stringify({ key, offset, rows }));
+  }
+}
+const pages = async () => new Response(frames.join('\n') + '\n');
+await a.sync(pages, signal).then(() => check(false, 'accepted truncated pages'), () => {});
+check((await a.read()).syncedAt === original.syncedAt, 'failed refresh preserves previous snapshot');
+frames.push(JSON.stringify({ complete: { products: 1500, movements: 1100 } }));
+await a.sync(pages, signal);
+const big = await a.read();
+check(big.products.length === 1500 && big.movements.length === 1100 && big.complete, 'large snapshot');
 await a.sync(request, signal);
 const body = { type: 'out', reason: 'sale', quantity: 2, productId: 'p' };
 const observed = new Promise((resolve, reject) => {
@@ -182,3 +201,38 @@ a.close();
 check((await unowned.queue.get(1)).preserved && await unowned.queue.count() === 1, 'unowned queue retained');
 unowned.close();
 legacy.close();
+await import('/sync.js');
+await window.verifySync({ ...session, user: { ...user, id: '4'.repeat(24) } }, keys);
+
+// A second same-origin browser window owns a separate Dexie connection and tab unlock.
+const peerUser = { ...user, id: '5'.repeat(24) };
+const peerSession = { user: peerUser, expires: new Date(Date.now() + 60000).toISOString() };
+window.peerFixture = { session: peerSession, keys };
+const main = await openInventory(peerUser, keys);
+mode = 'online';
+stock = 10;
+const deadline = AbortSignal.timeout(20000);
+await main.sync(request, deadline);
+await main.enqueue(body);
+const nextEvent = () => new Promise((resolve, reject) => {
+  const timer = setTimeout(() => reject(Error('second window timeout')), 6000);
+  window.peerEvent = value => { clearTimeout(timer); resolve(value); };
+});
+let event = nextEvent();
+const peer = window.open('/peer', '_blank');
+check(peer, 'second window');
+try {
+  check(await event === 1, 'second window sees pending edit');
+  event = nextEvent();
+  peer.location.reload();
+  check(await event === 1, 'offline profile restores queue after window reload');
+  const before = deliveries.size;
+  await Promise.all([main.sync(request, deadline), peer.peerStore.sync(request, deadline)]);
+  check(deliveries.size === before + 1 && stock === 8, 'two windows commit once');
+  event = nextEvent();
+  invalidateTabs();
+  check(await event === 'locked', 'second window received logout epoch');
+} finally {
+  peer.close();
+  main.close();
+}

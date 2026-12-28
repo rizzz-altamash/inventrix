@@ -12,6 +12,7 @@ const { encode } = require('next-auth/jwt');
 const secret = randomUUID();
 const id = '0123456789abcdef01234567';
 const productId = 'aaaaaaaaaaaaaaaaaaaaaaaa';
+let deferred;
 let account, cookie, reads, changes, deliveries, alertRows, failMail;
 
 // Exercise NextAuth's real cookie decoding and callbacks against isolated accounts.
@@ -40,7 +41,7 @@ const User = {
     assert.equal(filter.isActive, true);
     assert.equal(filter.emailVerified, true);
     assert.deepEqual(filter._id.$in, [id]);
-    return { select: () => [{ email: 'staff@example.invalid' }] };
+    return { select: () => ({ limit: () => ({ lean: () => [{ _id: id, email: 'staff@example.invalid' }] }) }) };
   }
 };
 
@@ -73,8 +74,7 @@ const Product = {
   find(filter) {
     assert.equal(String(filter.organizationId), id);
     reads++;
-    if (filter.$expr) return alertRows;
-    return { populate: () => ({ lean: () => [] }) };
+    return { select() { return this; }, session() { return this; }, lean: () => [], populate() { return this; } };
   },
   exists(filter) {
     assert.equal(String(filter.organizationId), id);
@@ -84,7 +84,7 @@ const Product = {
   findOne(filter) {
     this.exists(filter);
     return {
-      currentStock: 5, minimumStock: 1, maximumStock: 20,
+      currentStock: 5, minimumStock: alertRows.length ? 3 : 1, maximumStock: 20,
       set(values) { Object.assign(this, values); },
       async validate() { assert.ok(this.minimumStock < this.maximumStock); },
       select(fields) {
@@ -93,7 +93,15 @@ const Product = {
       }
     };
   },
+  async updateOne(filter) { this.exists(filter); },
   findOneAndUpdate(key, update) {
+    if (key['stockAlert.due']) {
+      this.exists(key);
+      assert.equal(changes[0].update.stockAlert.state, 'low');
+      return { select: () => ({ lean: () => ({
+        ...alertRows[0], _id: productId, stockAlert: { state: 'low', attempts: 0 }
+      }) }) };
+    }
     changes.push({ key, update });
     const { currentStock, ...filter } = key;
     if (currentStock !== undefined) assert.equal(currentStock, 5);
@@ -102,6 +110,11 @@ const Product = {
 };
 
 class Movement {
+  static find(filter) {
+    assert.equal(String(filter.organizationId), id);
+    assert.ok(filter.timestamp.$lt > filter.timestamp.$gte);
+    return { select() { return this; }, sort() { return this; }, session() { return this; }, lean: () => [] };
+  }
   constructor(fields) { this.$locals = {}; Object.assign(this, fields); }
   async save() {}
   $session() {}
@@ -112,6 +125,7 @@ class Movement {
 // Only intercept imports of the application under test. Never initialize real clients.
 const root = new URL('../../', import.meta.url);
 const mocks = {
+  'next/server': { after: callback => { deferred = callback; } },
   'next-auth/next': { getServerSession: readSession },
   'next-auth/providers/credentials': { default: require('next-auth/providers/credentials').default },
   '@next-auth/mongodb-adapter': { MongoDBAdapter: () => ({}) },
@@ -135,6 +149,7 @@ const mocks = {
     async sendMail(message) {
       if (failMail) throw new Error('private SMTP diagnostic');
       deliveries.push(message);
+      return { accepted: [message.to.address] };
     }
   }) } }
 };
@@ -180,7 +195,7 @@ delete globalThis.securityFixtures;
 
 const context = { params: Promise.resolve({ id: productId }) };
 const request = body => ({ json: async () => body });
-const move = () => routes['inventory/movement'].POST(request({ productId, type: 'in', reason: 'purchase', quantity: 2 }));
+const move = () => routes['inventory/movement'].POST(request({ productId, type: 'out', reason: 'damaged', quantity: 2 }));
 
 beforeEach(async t => {
   t.mock.method(mongoose.connection, 'transaction', fn => fn({}));
@@ -193,6 +208,7 @@ beforeEach(async t => {
   reads = 0;
   changes = [];
   deliveries = [];
+  deferred = null;
   alertRows = [];
   failMail = false;
 });
@@ -321,6 +337,11 @@ test('organization admins with no selected organization cannot fall back to lega
   assert.equal(reads, 0);
 });
 
+test('dashboard export checks the export grant before business reads', async () => {
+  assert.equal((await routes.dashboard.GET(new Request('https://fixture.invalid/?export=1'))).status, 403);
+  assert.equal(reads, 0);
+});
+
 test('financial reports require an active admin, even with a stale staff grant', async () => {
   account.permissions.push('view_reports');
   assert.equal((await routes.reports.GET()).status, 403);
@@ -376,12 +397,14 @@ test('preference writes use the authenticated ID and require booleans', async ()
 });
 
 test('movement callers cannot choose the alert recipient, subject or HTML', async () => {
-  alertRows = [{ name: 'Cable', sku: 'A', currentStock: 7, minimumStock: 8 }];
+  alertRows = [{ name: 'Cable', sku: 'A', currentStock: 3, minimumStock: 3 }];
   const response = await routes['inventory/movement'].POST(request({
-    productId, type: 'in', reason: 'purchase', quantity: 2,
+    productId, type: 'out', reason: 'damaged', quantity: 2,
     to: 'other@example.invalid', subject: 'untrusted', html: '<b>untrusted</b>'
   }));
   assert.equal(response.status, 200);
+  assert.equal(deliveries.length, 0);
+  await deferred();
   assert.equal(deliveries.length, 1);
   assert.equal(deliveries[0].to.address, 'staff@example.invalid');
   assert.equal(deliveries[0].subject, 'Low Stock Alert: Cable | Inventrix');
@@ -389,12 +412,14 @@ test('movement callers cannot choose the alert recipient, subject or HTML', asyn
 });
 
 test('authorized movement sends an internal escaped stock alert and omits costs', async () => {
-  alertRows = [{ name: '<Cable>', sku: 'A', currentStock: 7, minimumStock: 8 }];
+  alertRows = [{ name: '<Cable>', sku: 'A', currentStock: 3, minimumStock: 3 }];
   const result = await (await move()).json();
-  assert.equal(result.newStock, 7);
+  assert.equal(result.newStock, 3);
   assert.equal(result.movement.userId, id);
   assert.equal(result.movement.cost, undefined);
-  assert.equal(changes[0].update.currentStock, 7);
+  assert.equal(changes[0].update.currentStock, 3);
+  assert.equal(deliveries.length, 0);
+  await deferred();
   assert.equal(deliveries.length, 1);
   assert.equal(deliveries[0].to.address, 'staff@example.invalid');
   assert.match(deliveries[0].html, /&lt;Cable&gt;/);
@@ -403,9 +428,10 @@ test('authorized movement sends an internal escaped stock alert and omits costs'
 test('SMTP errors remain private and do not fail an applied movement', async t => {
   const log = t.mock.method(console, 'error', () => {});
   failMail = true;
-  alertRows = [{ name: 'Cable', sku: 'A', currentStock: 7, minimumStock: 8 }];
+  alertRows = [{ name: 'Cable', sku: 'A', currentStock: 3, minimumStock: 3 }];
   const response = await move();
   assert.equal(response.status, 200);
+  await deferred();
   assert.equal(log.mock.callCount(), 1);
   assert.doesNotMatch(JSON.stringify(log.mock.calls[0].arguments) + await response.text(), /private SMTP/);
 });

@@ -6,7 +6,8 @@ import InventoryMovement from '../../../models/InventoryMovement';
 
 export async function GET(request) {
   try {
-    const { scope, denied, admin } = await authorize('view_inventory', request);
+    const exporting = request?.url && new URL(request.url).searchParams.get('export') === '1';
+    const { scope, denied, admin } = await authorize(exporting ? 'export_data' : 'view_inventory', request);
     if (denied) return denied;
 
     // Get basic stats
@@ -22,20 +23,25 @@ export async function GET(request) {
       currentStock: 0
     });
 
+    // Sum integer minor units and reject fractional-cent legacy data.
+    const cents = { $round: [{ $multiply: ['$price', 100] }, 0] };
+    const line = { $multiply: ['$currentStock', cents] };
+    const invalid = { $ne: ['$price', { $divide: [cents, 100] }] };
     // Calculate total inventory value
     const totalValueResult = await Product.aggregate([
       { $match: { ...scope.match, status: 'active' } },
       {
         $group: {
           _id: null,
-          totalValue: {
-            $sum: { $multiply: ['$currentStock', '$price'] }
-          }
+          totalValue: { $sum: line },
+          invalid: { $max: invalid }
         }
       }
     ]);
 
-    const totalValue = totalValueResult[0]?.totalValue || 0;
+    const total = totalValueResult[0];
+    const totalValue = total?.invalid || !Number.isSafeInteger(total?.totalValue ?? 0)
+      ? null : (total?.totalValue ?? 0) / 100;
 
     // Get recent movements (last 7 days)
     const sevenDaysAgo = new Date();
@@ -68,11 +74,12 @@ export async function GET(request) {
       { $match: { ...scope.match, status: 'active' } },
       {
         $addFields: {
-          totalValue: { $multiply: ['$currentStock', '$price'] }
+          totalValue: { $cond: [invalid, null, { $divide: [line, 100] }] }
         }
       },
       { $sort: { totalValue: -1 } },
       { $limit: 5 },
+      { $project: { stockAlert: 0 } },
       ...(admin ? [] : [{ $project: { costPrice: 0 } }]),
       {
         $lookup: {
@@ -92,7 +99,7 @@ export async function GET(request) {
         $group: {
           _id: '$category',
           count: { $sum: 1 },
-          totalValue: { $sum: { $multiply: ['$currentStock', '$price'] } }
+          totalValue: { $sum: line }, invalid: { $max: invalid }
         }
       },
       {
@@ -109,13 +116,14 @@ export async function GET(request) {
           name: { $arrayElemAt: ['$categoryInfo.name', 0] },
           color: { $arrayElemAt: ['$categoryInfo.color', 0] },
           count: 1,
-          totalValue: 1
+          totalValue: { $cond: ['$invalid', null, { $divide: ['$totalValue', 100] }] }
         }
       }
     ]);
 
     return NextResponse.json({
       stats: {
+        currency: scope.currency,
         totalProducts,
         totalValue,
         lowStockItems: lowStockProducts,
@@ -130,14 +138,14 @@ export async function GET(request) {
         {
           type: 'critical',
           title: 'Out of Stock',
-          message: `${outOfStockProducts} products are completely out of stock`,
+          message: `${outOfStockProducts} of the low-stock products are out of stock`,
           count: outOfStockProducts,
           color: 'red'
         },
         {
           type: 'warning',
           title: 'Low Stock',
-          message: `${lowStockProducts} products are running low on inventory`,
+          message: `${lowStockProducts} products at or below minimum, including zero`,
           count: lowStockProducts,
           color: 'yellow'
         },

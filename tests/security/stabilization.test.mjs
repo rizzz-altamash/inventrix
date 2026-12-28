@@ -2,8 +2,29 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
-import { workspaceKey, workspaceChanged, loadInventory } from '../../lib/workspace.js';
+import { refreshClock, refreshInterval, syncFailure, workspaceKey, workspaceChanged, loadInventory } from '../../lib/workspace.js';
 import { dashboardCsv } from '../../lib/dashboardCsv.js';
+
+test('foreground refresh and temporary recovery use capped backoff and reset on success', () => {
+  let now = 0;
+  const clock = refreshClock(refreshInterval('60'), () => now);
+  assert.equal(refreshInterval(undefined), 300000);
+  assert.equal(refreshInterval('1'), 60000);
+  assert.equal(clock.due(), true);
+  for (const delay of [5000, 10000, 20000, 40000, 60000, 60000]) {
+    assert.equal(clock.retry(), delay);
+    now += delay - 1;
+    assert.equal(clock.due(), false);
+    now++;
+    assert.equal(clock.due(), true);
+  }
+  clock.success();
+  assert.equal(clock.due(), false);
+  assert.equal(clock.retry(), 5000);
+  assert.deepEqual([{ status: 503 }, { status: 401 }, { status: 403 }, { workspaceChanged: true },
+    { name: 'QuotaExceededError' }, { capacity: true }].map(syncFailure),
+  ['temporary', 'authentication', 'permission', 'workspace', 'storage', 'capacity']);
+});
 
 test('stale tabs detect account, organization and permission changes', () => {
   const member = { id: 'one', organizationAccount: true, organizationId: 'A',
@@ -21,13 +42,18 @@ test('partial failures and malformed responses do not masquerade as empty invent
   let history = new Response(null, { status: 503 });
   const request = async (url, options) => {
     assert.equal(options.signal, signal);
-    return url.includes('products') ? Response.json({ products: [{ name: 'Fixture' }] }) : history;
+    assert.equal(url, '/api/inventory/snapshot');
+    return history;
   };
   await assert.rejects(loadInventory(request, signal), /request failed/);
-  history = Response.json({});
-  await assert.rejects(loadInventory(request, signal), /Invalid inventory/);
-  history = Response.json({ movements: [] });
-  assert.deepEqual(await loadInventory(request, signal), { products: [{ name: 'Fixture' }], movements: [] });
+  const page = JSON.stringify({ key: 'products', offset: 0, rows: [{ _id: 'p', name: 'Fixture' }] }) + '\n';
+  for (const bad of ['{}', page, page + page.replace('"offset":0', '"offset":1'),
+    page + '{"complete":{"products":2,"movements":0}}\n']) {
+    history = new Response(bad);
+    await assert.rejects(loadInventory(request, signal), /Invalid inventory/);
+  }
+  history = new Response(page + '{"complete":{"products":1,"movements":0}}\n');
+  assert.deepEqual(await loadInventory(request, signal), { products: [{ _id: 'p', name: 'Fixture' }], movements: [] });
 });
 
 test('dashboard CSV uses scoped API fields, quotes cells and neutralizes formula prefixes', () => {

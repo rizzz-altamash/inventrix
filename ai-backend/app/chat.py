@@ -90,7 +90,7 @@ async def inventory_chat(request: Request):
             if type(row) is not Summary:
                 raise HTTPException(503)
             text = (f"{row.totalUnits} units across {row.activeProducts} active products. "
-                    f"{row.lowStockProducts} low on stock, {row.outOfStockProducts} out of stock.")
+                    f"{row.lowStockProducts} low on stock, including {row.outOfStockProducts} out of stock.")
     elif result.tool == "get_product_stock":
         text = "Current stock"
     else:

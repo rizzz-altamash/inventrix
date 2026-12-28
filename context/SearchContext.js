@@ -19,6 +19,7 @@ export const SearchProvider = ({ children }) => {
   const workspaceFetch = useWorkspaceFetch();
   const [searchTerm, setSearchTerm] = useState('');
   const [searchResults, setSearchResults] = useState([]);
+  const [searchFailed, setSearchFailed] = useState(false);
   const [isSearching, setIsSearching] = useState(false);
   const [showResults, setShowResults] = useState(false);
   const router = useRouter();
@@ -40,6 +41,7 @@ export const SearchProvider = ({ children }) => {
 
     const controller = new AbortController();
     request.current = controller;
+    setSearchFailed(false);
     setIsSearching(true);
     setShowResults(true);
 
@@ -50,11 +52,12 @@ export const SearchProvider = ({ children }) => {
         const data = await response.json();
         setSearchResults(data.results || []);
       } else {
-        console.error('Search failed');
+        setSearchFailed(true);
         setSearchResults([]);
       }
     } catch (error) {
       if (controller.signal.aborted) return;
+      setSearchFailed(true);
       setSearchResults([]);
     } finally {
       if (!controller.signal.aborted) setIsSearching(false);
@@ -120,6 +123,7 @@ export const SearchProvider = ({ children }) => {
   const value = {
     searchTerm,
     searchResults,
+    searchFailed,
     isSearching,
     showResults,
     handleSearchChange,

@@ -47,7 +47,7 @@ export default function Response({ answer }) {
       </div>
       <div className="text-right">
         <div className="font-bold tabular-nums">{row.currentStock} units</div>
-        {row.currentStock <= row.minimumStock && <span className="text-xs text-amber-800">Low stock</span>}
+        {row.currentStock === 0 ? <span className="text-xs text-red-800">Out of stock</span> : row.currentStock <= row.minimumStock && <span className="text-xs text-amber-800">Low stock</span>}
       </div>
     </div>)}
     {answer.retrieved && <p className="text-xs text-slate-500">

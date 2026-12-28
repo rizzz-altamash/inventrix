@@ -1,7 +1,6 @@
-/* eslint-disable react/no-unescaped-entities */
 'use client';
 
-import { signedChange } from '@/lib/stockRules';
+import { isLow, signedChange, stockValue } from '@/lib/stockRules';
 
 import { dashboardCsv } from '@/lib/dashboardCsv';
 import LoadError from '@/components/LoadError';
@@ -16,17 +15,16 @@ import {
   ChartBarIcon,
   ExclamationTriangleIcon,
   ArrowTrendingUpIcon,
-  ArrowTrendingDownIcon,
   EyeIcon,
   BellIcon,
   ClockIcon,
   ChevronRightIcon
 } from '@heroicons/react/24/outline';
 import Layout from '../../components/Layout/Layout';
-import { formatCurrency, formatDate, formatDisplayCurrency } from '../../lib/utils';
+import { formatDate, formatStockMoney } from '../../lib/utils';
 import { toast } from 'react-hot-toast';
 
-const MobileStatCard = ({ title, value, change, icon: Icon, trend, color = 'blue' }) => {
+const MobileStatCard = ({ title, value, icon: Icon, color = 'blue' }) => {
   const colorClasses = {
     blue: 'from-blue-500 to-blue-600',
     green: 'from-green-500 to-green-600',
@@ -49,20 +47,6 @@ const MobileStatCard = ({ title, value, change, icon: Icon, trend, color = 'blue
           <p className="text-xl lg:text-2xl font-bold text-gray-900">
             {value}
           </p>
-          {change && (
-            <div className="flex items-center mt-1">
-              {trend === 'up' ? (
-                <ArrowTrendingUpIcon className="h-3 w-3 text-green-500 mr-1" />
-              ) : (
-                <ArrowTrendingDownIcon className="h-3 w-3 text-red-500 mr-1" />
-              )}
-              <span className={`text-xs font-medium ${
-                trend === 'up' ? 'text-green-600' : 'text-red-600'
-              }`}>
-                {change}
-              </span>
-            </div>
-          )}
         </div>
         <div className={`p-2 lg:p-3 rounded-lg bg-gradient-to-r ${colorClasses[color]}`}>
           <Icon className="h-5 w-5 lg:h-6 lg:w-6 text-white" />
@@ -179,7 +163,7 @@ export default function Dashboard() {
       setExportLoading(true);
       toast.loading('Preparing dashboard report...', { id: 'export-toast' });
 
-      const response = await workspaceFetch('/api/dashboard');
+      const response = await workspaceFetch('/api/dashboard?export=1');
 
       if (!response.ok) {
         throw new Error('Export failed');
@@ -191,7 +175,7 @@ export default function Dashboard() {
       const csvContent = dashboardCsv(exportData, session.user);
 
       // Create and download file
-      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const blob = new Blob(['\uFEFF', csvContent], { type: 'text/csv;charset=utf-8;' });
       const link = document.createElement('a');
       const url = URL.createObjectURL(blob);
       
@@ -215,30 +199,30 @@ export default function Dashboard() {
 
   useEffect(() => {
     if (products && movements) {
-      const totalValue = products.reduce((acc, p) => acc + (p.price * p.currentStock), 0);
-      const lowStockProducts = products.filter(p => p.currentStock > 0 && p.currentStock <= p.minimumStock);
+      const totalValue = stockValue(products);
+      const lowStockProducts = products.filter(isLow);
       const outOfStockProducts = products.filter(p => p.currentStock === 0);
       const reorderRequiredProducts = lowStockProducts.filter(p => p.currentStock <= p.minimumStock / 2);
 
       const newAlerts = [
         {
           type: 'critical',
-          title: 'Out of Stock',
+          title: 'Out of stock (subset)',
           message: `${outOfStockProducts.length} products are completely out of stock`,
           count: outOfStockProducts.length,
           color: 'red'
         },
         {
           type: 'warning',
-          title: 'Low Stock',
-          message: `${lowStockProducts.length} products are running low on inventory`,
+          title: 'Low stock incl. zero',
+          message: `${lowStockProducts.length} products at or below minimum, including zero`,
           count: lowStockProducts.length,
           color: 'yellow'
         },
         {
           type: 'info',
-          title: 'Reorder Required',
-          message: `${reorderRequiredProducts.length} products need immediate reordering`,
+          title: 'At or below half minimum',
+          message: `${reorderRequiredProducts.length} products at or below half their minimum`,
           count: reorderRequiredProducts.length,
           color: 'blue'
         }
@@ -249,8 +233,8 @@ export default function Dashboard() {
         .slice(0, 4)
         .map(p => ({
           name: p.name,
-          sales: p.currentStock, // Using current stock as a proxy for sales volume
-          revenue: p.currentStock * p.price
+          units: p.currentStock,
+          stockValue: stockValue([p])
         }));
 
       setDashboardData({
@@ -291,7 +275,7 @@ export default function Dashboard() {
               Welcome back!
             </h1>
             <p className="text-sm lg:text-base text-gray-600 mt-1">
-              Here's your inventory overview
+              Loaded inventory includes pending edits. Exports use synced records.
             </p>
           </div>
           {(session.user.role === 'admin' || session.user.permissions?.includes('export_data')) && (
@@ -320,41 +304,31 @@ export default function Dashboard() {
           <MobileStatCard
             title="Products"
             value={dashboardData.stats.totalProducts.toLocaleString()}
-            change="+12%"
-            trend="up"
             icon={CubeIcon}
             color="blue"
           />
           <MobileStatCard
-            title="Total Value"
-            value={formatDisplayCurrency(dashboardData.stats.totalValue)}
-            change="+8.2%"
-            trend="up"
+            title="Stock at selling price"
+            value={formatStockMoney(dashboardData.stats.totalValue, session.user.currency)}
             icon={ChartBarIcon}
             color="green"
           />
           <MobileStatCard
-            title="Low Stock"
+            title="Low stock incl. zero"
             value={dashboardData.stats.lowStockItems}
-            change="-5%"
-            trend="down"
             icon={ExclamationTriangleIcon}
             color="orange"
           />
           <MobileStatCard
-            title="Out of Stock"
+            title="Out of stock (subset)"
             value={dashboardData.stats.outOfStock}
-            change="+2"
-            trend="up"
             icon={ExclamationTriangleIcon}
             color="red"
           />
           <div className="col-span-2 lg:col-span-1">
             <MobileStatCard
-              title="Movements"
+              title="Loaded movements"
               value={dashboardData.stats.recentMovements}
-              change="+24%"
-              trend="up"
               icon={ArrowTrendingUpIcon}
               color="purple"
             />
@@ -426,7 +400,7 @@ export default function Dashboard() {
                     Top Products
                   </h2>
                   <p className="text-xs lg:text-sm text-gray-600">
-                    Best sellers
+                    Ranked by stock value at selling price
                   </p>
                 </div>
               </div>
@@ -448,16 +422,16 @@ export default function Dashboard() {
                         {product.name}
                       </p>
                       <p className="text-xs text-gray-600">
-                        {product.sales} units
+                        {product.units} units on hand
                       </p>
                     </div>
                   </div>
                   <div className="text-right flex-shrink-0 ml-2">
                     <p className="font-medium text-gray-900 text-sm">
-                      {formatDisplayCurrency(product.revenue)}
+                      {formatStockMoney(product.stockValue, session.user.currency)}
                     </p>
                     <p className="text-xs text-green-600">
-                      Revenue
+                      Stock value
                     </p>
                   </div>
                 </motion.div>

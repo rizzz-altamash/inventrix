@@ -27,6 +27,8 @@ import Layout from '../../components/Layout/Layout';
 import Button from '../../components/ui/Button';
 import Input from '../../components/ui/Input';
 import { toast } from 'react-hot-toast';
+import useWorkspaceFetch from '@/hooks/useWorkspaceFetch';
+import { activitiesCsv } from '../../lib/dashboardCsv';
 import { formatDate } from '../../lib/utils';
 
 const ActivityCard = ({ activity, onClick }) => {
@@ -399,6 +401,7 @@ const FilterPanel = ({ isOpen, onClose, filters, onFiltersChange }) => {
 };
 
 export default function ActivitiesPage() {
+  const workspaceFetch = useWorkspaceFetch();
   const { session } = useAuth(['view_inventory']);
   const { movements: activities, loading, failed, refetch } = useInventoryContext();
   const [filteredActivities, setFilteredActivities] = useState([]);
@@ -467,33 +470,24 @@ export default function ActivitiesPage() {
 
   const handleExport = async () => {
     try {
-      // Simple CSV export
-      const csvContent = "data:text/csv;charset=utf-8," + 
-        "Date,Type,Product,SKU,Quantity,Previous Stock,New Stock,Reason,Reference,User\n" +
-        filteredActivities.map(activity => [
-          formatDate(activity.timestamp),
-          activity.type,
-          activity.productId?.name || '',
-          activity.productId?.sku || '',
-          activity.quantity,
-          activity.previousStock,
-          activity.newStock,
-          activity.reason || '',
-          activity.reference || '',
-          activity.userId?.name || ''
-        ].join(",")).join("\n");
-
-      const encodedUri = encodeURI(csvContent);
-      const link = document.createElement("a");
-      link.setAttribute("href", encodedUri);
-      link.setAttribute("download", `inventory_activities_${new Date().toISOString().split('T')[0]}.csv`);
+      const response = await workspaceFetch('/api/organizations/current', { cache: 'no-store' });
+      if (!response.ok) throw new Error();
+      const current = await response.json();
+      if (current.organizationId !== session.user.organizationId ||
+          current.membershipId !== session.user.membershipId ||
+          !(current.role === 'admin' || current.permissions?.includes('export_data'))) throw new Error();
+      const csv = activitiesCsv(filteredActivities, formatDate);
+      const url = URL.createObjectURL(new Blob(['\uFEFF', csv], { type: 'text/csv;charset=utf-8;' }));
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = 'inventory_activities_' + new Date().toISOString().split('T')[0] + '.csv';
       document.body.appendChild(link);
       link.click();
-      document.body.removeChild(link);
-      
+      link.remove();
+      URL.revokeObjectURL(url);
       toast.success('Activities exported successfully');
     } catch (error) {
-      toast.error('Export failed');
+      toast.error('Connect to the internet and check your export permission.');
     }
   };
 

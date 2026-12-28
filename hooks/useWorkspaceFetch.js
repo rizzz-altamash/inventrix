@@ -16,7 +16,7 @@ export default function useWorkspaceFetch() {
     if (response.headers.get('X-Inventrix-Refresh') === '1') {
       forgetTab();
       window.location.reload();
-      throw new Error('Your organization changed. Refreshing...');
+      throw Object.assign(new Error('Your organization changed. Refreshing...'), { workspaceChanged: true });
     }
     return response;
   }, [expected]);

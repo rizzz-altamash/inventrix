@@ -142,6 +142,14 @@ async def test_summary_boundaries(key, verifier, monkeypatch):
             assert result.rows[0].totalUnits == result.rows[0].lowStockProducts == size
 
 
+async def test_dashboard_threshold_and_zero_subset(key, verifier, monkeypatch):
+    rows = [{"currentStock": n, "minimumStock": 7} for n in (0, 7, 8)]
+    monkeypatch.setattr(inventory, "_find", AsyncMock(return_value=rows))
+    result = await inventory.execute_inventory(issue(key, SUMMARY), verifier, AsyncMock())
+    row, = result.rows
+    assert (row.activeProducts, row.totalUnits, row.lowStockProducts, row.outOfStockProducts) == (3, 15, 2, 1)
+
+
 @pytest.mark.parametrize("bad", [-1, 0.5, True, "1", None])
 async def test_malformed_stock_never_becomes_zero(key, verifier, monkeypatch, bad):
     rows = [{"currentStock": bad, "minimumStock": 1}]

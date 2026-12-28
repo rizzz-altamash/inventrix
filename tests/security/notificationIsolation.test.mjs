@@ -8,7 +8,7 @@ import User from '../../models/User.js';
 import Product from '../../models/Product.js';
 import { inventoryScope } from '../../lib/inventoryScope.js';
 import { resolveOrganizationAccess } from '../../lib/organizationAccess.js';
-import checkStockLevels from '../../lib/stockAlerter.js';
+import { deliverStockAlert } from '../../lib/stockAlerter.js';
 
 const id = () => new mongoose.Types.ObjectId();
 
@@ -27,18 +27,18 @@ test('alerts use the same organization for products, membership permissions and 
   const items = [{ organizationId: a, name: 'Local' }, { organizationId: b, name: 'Foreign' },
     { name: 'Legacy' }];
   const sent = [];
-  t.mock.method(nodemailer, 'createTransport', () => ({ sendMail: async message => sent.push(message) }));
+  t.mock.method(nodemailer, 'createTransport', () => ({ sendMail: async message => { sent.push(message); return { accepted: [message.to.address] }; } }));
   t.mock.method(User, 'exists', async () => ({ _id: owner }));
   t.mock.method(Membership.collection, 'findOne', async () => members[0]);
   t.mock.method(Organization.collection, 'findOne', async () => ({ _id: a }));
   const scope = inventoryScope(await resolveOrganizationAccess(owner, a));
-  t.mock.method(Product.collection, 'find', query => ({
-    toArray: async () => {
-      assert.equal(query.status, 'active');
-      return items.filter(item => query.organizationId.equals(item.organizationId))
-        .map(item => ({ ...item, sku: 'A', currentStock: 2, minimumStock: 3 }));
-    }
-  }));
+  t.mock.method(Product.collection, 'findOneAndUpdate', async query => {
+    assert.equal(query.status, 'active');
+    const item = items.find(item => query.organizationId.equals(item.organizationId));
+    return { ...item, _id: id(), sku: 'A', currentStock: 2, minimumStock: 3, stockAlert: { state: 'low' } };
+  });
+  t.mock.method(Product.collection, 'findOne', async () => ({ _id: id() }));
+  t.mock.method(Product.collection, 'updateOne', async () => ({ matchedCount: 1 }));
   t.mock.method(Membership.collection, 'distinct', async (field, query) => {
     assert.equal(field, 'userId');
     assert.equal(query.status, 'approved');
@@ -53,10 +53,10 @@ test('alerts use the same organization for products, membership permissions and 
       assert.equal(query.emailVerified, true);
       assert.equal(query.isActive, true);
       return members.filter(m => m.isActive === query.isActive &&
-        query._id.$in.some(key => key.equals(m.userId))).map(m => ({ email: m.userId + '@example.invalid' }));
+        query._id.$in.some(key => key.equals(m.userId))).map(m => ({ _id: m.userId, email: m.userId + '@example.invalid' }));
     }
   }));
-  await checkStockLevels(scope);
+  await deliverStockAlert(scope);
   assert.deepEqual(sent.map(message => message.to.address), [owner, reader].map(key => key + '@example.invalid'));
   for (const message of sent) {
     assert.match(message.subject, /Local/);

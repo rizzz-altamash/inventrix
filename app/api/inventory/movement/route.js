@@ -6,7 +6,8 @@ import { NextResponse } from 'next/server';
 import { authorize } from '@/lib/authorization';
 import Product from '../../../../models/Product';
 import InventoryMovement from '../../../../models/InventoryMovement';
-import checkStockLevels from '../../../../lib/stockAlerter';
+import { stockState } from '@/lib/stockRules';
+import scheduleStockAlert, { alertChange } from '../../../../lib/stockAlerter';
 
 class MovementError extends Error {
   constructor(message, status = 400) {
@@ -67,6 +68,9 @@ export async function POST(request) {
       const movement = scope.create(InventoryMovement, {
         productId, type, quantity, previousStock, newStock, reason, reference, notes,
         location: typeof location === 'string' ? { warehouse: location } : location,
+        ...(type === 'out' && reason === 'sale' && scope.currency && {
+          cost: { unitCost: product.costPrice, currency: scope.currency, unitPrice: product.price }
+        }),
         userId: user.id
       });
       if (receipts) {
@@ -75,7 +79,9 @@ export async function POST(request) {
         }, { session });
       }
       await movement.save({ session });
-      const update = { currentStock: newStock, updatedBy: user.id, updatedAt: new Date() };
+      const transition = alertChange(stockState(previousStock, product.minimumStock),
+        newStock, product.minimumStock, scope.publicDemo);
+      const update = { ...transition, currentStock: newStock, updatedBy: user.id, updatedAt: new Date() };
       if (type === 'in' || reason === 'transfer_in') update.lastRestocked = new Date();
       if (type === 'out' && reason === 'sale') {
         update.totalSold = (product.totalSold || 0) + quantity;
@@ -85,7 +91,7 @@ export async function POST(request) {
         { ...filter, currentStock: previousStock }, update, { session, runValidators: true }
       );
       if (!changed) throw new MovementError('Stock changed. Refresh and try again.', 409);
-      return { movement, newStock, totalSold: update.totalSold };
+      return { notify: Boolean(transition.stockAlert), movement, newStock, totalSold: update.totalSold };
     };
 
     let result;
@@ -117,13 +123,7 @@ export async function POST(request) {
       console.error('Movement details unavailable');
     }
 
-    // Check stock levels and send alerts if necessary
-    try {
-      await checkStockLevels(scope);
-    } catch {
-      // A notification failure must not prompt a retry of an applied movement.
-      console.error('Stock alert processing failed');
-    }
+    if (result.notify) scheduleStockAlert(scope, productId);
     const saved = movement.toObject();
     if (!admin) delete saved.cost;
 

@@ -1,5 +1,13 @@
 # Implementation status
 
+## Phase 2E.1 and Phase 2F | Local verification
+
+Started from 541cfdc with the uncommitted 2E work preserved. Three hardening changes cover monetary precision, alert batch fairness and signed CSV deltas. Issues 20–22 cover paginated snapshot delivery, inventory freshness and temporary recovery. Review [architecture](ARCHITECTURE.md#phase-2f-inventory-synchronization), decisions D71–D73, [evidence](EVALUATION.md#phase-2f-local-verification), [rollout](DATABASE_VERIFICATION.md#phase-2f-rollout) and the [register](PHASE_2_STABILIZATION.md). No new dependency, migration or required environment setting. Production streaming, email delivery, index and credential checks remain external. Stop before 2G.
+
+## Phase 2E | Alerts, analytics and exports
+
+Clean starting revision 541cfdc. Local changes cover 07 and 16–19. See the [register](PHASE_2_STABILIZATION.md), [architecture](ARCHITECTURE.md#phase-2e-alerts-and-financial-reporting), D68–D70, [test evidence](EVALUATION.md#phase-2e-local-verification) and [rollout checks](DATABASE_VERIFICATION.md#phase-2e-rollout). Existing credentials, currency values, hosted delivery and indexes remain unverified. No new dependencies or environment changes. The snapshot limit and refresh policy remain open for 2F. Stop for review before 2F.
+
 ## Phase 2D | Inventory integrity
 
 Clean baseline 984fe89. Local scope covers 11–15 and 23. See [register](PHASE_2_STABILIZATION.md), [architecture](ARCHITECTURE.md#phase-2d-inventory-integrity), decisions D64–D67, [tests](EVALUATION.md#phase-2d-local-verification) and [counter review](DATABASE_VERIFICATION.md#gross-sales-reconciliation-preview). No new dependency, migration or environment setting. Retain the organization SKU index and transaction support. Refresh clients together before use. Old direct stock edits are rejected. Do not roll back to destructive deletion against archived data. Historical counters are unverified. Issue 10 remains with the owner. Stop before 2E.

@@ -39,8 +39,10 @@ const hooks = registerHooks({
     return next(name, ctx);
   }
 });
+const { loadInventory } = await import('../../lib/workspace.js');
+const snapshot = () => loadInventory(() => get('inventory/snapshot'), new AbortController().signal);
 const routes = {};
-for (const name of ['products', 'products/[id]', 'categories', 'inventory/movement', 'inventory/offline-key', 'reports',
+for (const name of ['products', 'products/[id]', 'categories', 'inventory/movement', 'inventory/offline-key', 'inventory/snapshot', 'reports',
   'dashboard', 'search', 'organizations/team', 'organizations/join-code/rotate', 'organizations/switch', 'organizations/join']) {
   routes[name] = await import('../../app/api/' + name + '/route.js');
 }
@@ -260,6 +262,13 @@ test('isolated MongoDB replica set', { timeout: 150000 }, async t => {
     const item = await Product.findById(north.productId);
     assert.equal(item.currentStock, 1);
     assert.equal(item.totalSold, 9);
+    const { keyMetrics, currency } = await (await get('reports')).json();
+    assert.equal(currency, 'INR');
+    assert.equal(keyMetrics.revenue, 90);
+    assert.equal(keyMetrics.cogs, 36);
+    assert.equal(keyMetrics.averageCost, 2);
+    assert.equal(keyMetrics.turnover, 18);
+    assert.equal(keyMetrics.gmroi, 27);
     const history = await Movement.find({ productId: north.productId, type: 'out' }).sort({ previousStock: -1 });
     assert.deepEqual(history.map(m => [m.previousStock, m.newStock]), [[10, 8], [8, 6], [6, 4], [4, 1]]);
     assert.equal((await Product.findById(south.productId)).currentStock, 10);
@@ -407,6 +416,10 @@ test('isolated MongoDB replica set', { timeout: 150000 }, async t => {
     assert.ok(readerKeys.cache);
     assert.equal((await move(1)).status, 403);
     assert.equal((await get('reports')).status, 403);
+    const fresh = await snapshot();
+    assert.ok(fresh.products.length && fresh.movements.length);
+    assert.ok(fresh.products.every(p => !('costPrice' in p) && !('stockAlert' in p)));
+    assert.ok(fresh.movements.every(m => !('cost' in m)));
     as(a.account, selectA);
     assert.equal((await review('suspend', 1)).status, 200);
     assert.equal(await membershipSession(applicant.account, selection), null);
@@ -534,5 +547,91 @@ test('isolated MongoDB replica set', { timeout: 150000 }, async t => {
     assert.equal((await retry(fresh)).status, 400);
     assert.equal(await Membership.countDocuments({ userId: account._id, organizationId: a.organizationId,
       status: 'pending', role: 'staff' }), 1);
+  });
+
+  await t.test('transition jobs survive retries, deduplicate claims and reset after recovery', async () => {
+    const { deliverStockAlert } = await import('../../lib/stockAlerter.js');
+    const { workspaceKey } = await import('../../lib/workspace.js');
+    const scope = { match: { organizationId: new mongoose.Types.ObjectId(a.organizationId) } };
+    await Membership.updateMany(scope.match, { $set: { 'notificationPreferences.receiveLowStockAlerts': false } });
+    await Membership.updateOne({ ...scope.match, userId: a.account._id },
+      { $set: { 'notificationPreferences.receiveLowStockAlerts': true } });
+    const item = await (await post('products', {
+      ...product(north.categoryId, 'Alert'), sku: 'ALERT', minimumStock: 3
+    })).json();
+    const productId = item._id;
+    const send = async (quantity, key = randomUUID(), type = 'out') => {
+      const req = request({ productId, type, quantity, reason: type === 'out' ? 'damaged' : 'purchase' });
+      req.headers.set('X-Inventrix-Workspace', workspaceKey((await globalThis.readFixtureSession()).user));
+      req.headers.set('Idempotency-Key', key);
+      const response = await routes['inventory/movement'].POST(req);
+      assert.equal(response.status, 200);
+      return response.json();
+    };
+    const work = () => deliverStockAlert(scope, productId);
+    const before = mails.length;
+    const key = randomUUID();
+    await send(7, key);
+    assert.equal(mails.length, before);
+    assert.equal(JSON.stringify(await (await get('products')).json()).includes('stockAlert'), false);
+    assert.equal(JSON.stringify(await (await get('dashboard')).json()).includes('stockAlert'), false);
+    await Promise.all([work(), work()]);
+    assert.equal(mails.length, before + 1);
+    assert.equal(mails.at(-1).to.address, a.account.email);
+    assert.equal((await send(7, key)).replayed, true);
+    await send(1);
+    await work();
+    assert.equal(mails.length, before + 1);
+    await send(2);
+    onSend = () => { throw new Error('fixture'); };
+    try { await work(); } finally { onSend = null; }
+    const pending = await Product.findById(productId).select('+stockAlert');
+    assert.equal(pending.stockAlert.attempts, 1);
+    assert.ok(pending.stockAlert.due > new Date());
+    await Product.updateOne({ _id: productId }, { $set: { 'stockAlert.due': new Date(0) } });
+    await work();
+    assert.match(mails.at(-1).subject, /Out of Stock/);
+    await send(5, randomUUID(), 'in');
+    await send(2);
+    await work();
+    assert.equal(mails.length, before + 3);
+    await send(3);
+    await send(5, randomUUID(), 'in');
+    await work();
+    assert.equal(mails.length, before + 3);
+  });
+
+  await t.test('snapshot spans 1500 products and 1500 movements, even during a concurrent change', async t => {
+    as(b.account, selectB);
+    const organizationId = new mongoose.Types.ObjectId(b.organizationId);
+    const items = Array.from({ length: 1499 }, (_, n) => ({
+      _id: new mongoose.Types.ObjectId(), organizationId, status: 'active', sku: 'BIG-' + n,
+      name: 'Sample', category: new mongoose.Types.ObjectId(south.categoryId), createdBy: b.account._id,
+      price: 2, costPrice: 1, currentStock: 10, minimumStock: 5, createdAt: new Date(0)
+    }));
+    await Product.collection.insertMany(items);
+    await Movement.collection.insertMany(items.map(p => ({ organizationId, productId: p._id,
+      userId: b.account._id, timestamp: new Date(0), previousStock: 0, newStock: 10,
+      quantity: 10, type: 'adjustment', reason: 'count_adjustment' })));
+    const populate = Product.populate.bind(Product);
+    let changed = false;
+    t.mock.method(Product, 'populate', async (...args) => {
+      if (!changed) {
+        changed = true;
+        await Product.updateOne({ _id: items[0]._id }, { $set: { currentStock: 9 } });
+      }
+      return populate(...args);
+    });
+    const data = await snapshot();
+    assert.equal(data.products.length, 1500);
+    assert.equal(data.movements.length, 1500);
+    for (const rows of Object.values(data)) {
+      assert.equal(new Set(rows.map(row => row._id)).size, 1500);
+      assert.ok(rows.every(row => row.organizationId === String(organizationId)));
+    }
+    assert.equal(data.products.find(p => p.sku === 'BIG-0').currentStock, 10);
+    assert.equal((await snapshot()).products.find(p => p.sku === 'BIG-0').currentStock, 9);
+    as(a.account, selectA);
+    assert.ok(!(await snapshot()).products.some(p => p.sku === 'BIG-0'));
   });
 });

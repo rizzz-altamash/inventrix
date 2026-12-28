@@ -1,5 +1,26 @@
 # Tenant database verification and index transition
 
+## Phase 2F rollout
+
+Confirm replica-set transaction support and test streaming through the target host before enabling production traffic. Use synthetic workspaces to verify proxy buffering, duration and response size. Pages are 250 rows. Limits are 20,000 active products, 20,000 movements and 32 MiB combined. Do not interpret a size failure as a complete subset. Check refresh latency and database reads for the expected organization size. No database migration is required. No live settings were changed.
+
+Optional Next.js build setting `NEXT_PUBLIC_INVENTORY_REFRESH_SECONDS=300` controls periodic refresh. The allowed range is 60–1800 seconds. Redeploy clients and the endpoint together. Do not clear site storage or downgrade to a first-page client while edits are pending. Verify the [alert index](#phase-2e-rollout) separately.
+
+## Phase 2E rollout
+
+No automatic index creation, historical rewrites or reseeding. Before rollout, separately authorize a review of the organization currency, sale facts, index catalog and query plan. Confirm INR on demo organizations. Preserve legacy USD and unknowns. Existing movements without sale snapshots and products without valuation history can yield unavailable metrics. Do not infer missing historical prices from today's catalog.
+
+If the equivalent partial index is absent, an authorized operator can use this mongosh command in the verified target database. This reduces scans when a first-page request checks for due alerts. Do not drop conflicting indexes automatically.
+
+```js
+db.products.createIndex(
+  { organizationId: 1, "stockAlert.due": 1 },
+  { partialFilterExpression: { "stockAlert.due": { $exists: true } } }
+)
+```
+
+Verify the hosting runtime supports awaited post-response work and test controlled inbox delivery separately. During rollback, preserve pending jobs and movement facts. Older versions may repeat notifications and omit sale snapshots. Avoid mixed writers.
+
 ## Isolated test
 
 Use Node 24.22.1 or a compatible release with synchronous module hooks and disposable temporary directories. Provide a trusted MongoDB Community Server executable on PATH or select its absolute path for this command in Git Bash on Windows.

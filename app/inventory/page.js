@@ -1,6 +1,6 @@
 'use client';
 
-import { reasons, signedChange, stockAfter } from '@/lib/stockRules';
+import { reasons, signedChange, stockAfter, stockValue } from '@/lib/stockRules';
 
 import LoadError from '@/components/LoadError';
 import { useState, useEffect } from 'react';
@@ -18,7 +18,7 @@ import {
 import Layout from '../../components/Layout/Layout';
 import Button from '../../components/ui/Button';
 import Input from '../../components/ui/Input';
-import { formatCurrency, formatDate, formatCompactCurrency } from '../../lib/utils';
+import { formatDate, formatStockMoney } from '../../lib/utils';
 import { toast } from 'react-hot-toast';
 
 const StockUpdateModal = ({ product, isOpen, onClose }) => {
@@ -329,7 +329,7 @@ export default function InventoryPage() {
 
   const totalProductsCount = products?.length || 0;
   const lowStockProductsCount = products?.filter(p => p.currentStock <= p.minimumStock).length || 0;
-  const totalValue = products?.reduce((sum, p) => sum + (p.currentStock * p.price), 0) || 0;
+  const totalValue = stockValue(products ?? []);
 
   const sortedMovements = movements?.slice().sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp)) || [];
 
@@ -378,7 +378,7 @@ export default function InventoryPage() {
                 <ArrowDownIcon className="h-6 w-6 text-red-600" />
               </div>
               <div className="ml-4">
-                <p className="text-sm text-gray-600">Low Stock</p>
+                <p className="text-sm text-gray-600">Low stock incl. zero</p>
                 <p className="text-2xl font-bold text-gray-900">{lowStockProductsCount}</p>
               </div>
             </div>
@@ -390,7 +390,7 @@ export default function InventoryPage() {
                 <ArrowPathIcon className="h-6 w-6 text-green-600" />
               </div>
               <div className="ml-4">
-                <p className="text-sm text-gray-600">Recent Movements</p>
+                <p className="text-sm text-gray-600">Loaded movements</p>
                 <p className="text-2xl font-bold text-gray-900">{sortedMovements.length}</p>
               </div>
             </div>
@@ -402,9 +402,9 @@ export default function InventoryPage() {
                 <AdjustmentsHorizontalIcon className="h-6 w-6 text-purple-600" />
               </div>
               <div className="ml-4">
-                <p className="text-sm text-gray-600">Total Value</p>
+                <p className="text-sm text-gray-600">Stock at selling price</p>
                 <p className="text-2xl font-bold text-gray-900">
-                  {formatCompactCurrency(totalValue)}
+                  {formatStockMoney(totalValue, data?.user?.currency)}
                 </p>
               </div>
             </div>
@@ -493,7 +493,7 @@ export default function InventoryPage() {
           {/* Recent Movements */}
           <div className="bg-white rounded-2xl shadow-sm border border-gray-100">
             <div className="p-6 border-b border-gray-200">
-              <h2 className="text-xl font-bold text-gray-900">Recent Movements</h2>
+              <h2 className="text-xl font-bold text-gray-900">Loaded movements</h2>
               <p className="text-gray-600 mt-1">Latest inventory transactions</p>
             </div>
             

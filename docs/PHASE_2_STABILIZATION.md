@@ -4,7 +4,15 @@ Baseline main at 35e0a7f on 2026-12-28. The prior audit's 456 passing tests are 
 
 ## Execution and handover
 
-Authorization extends through 2D only. See [local evidence](EVALUATION.md#phase-2d-local-verification). Obtain explicit approval for each later phase. Start with AGENTS.md, current status and revision, architecture, decisions, roadmap, evaluation and source. Recheck each reported cause before editing. Preserve local changes. Use disposable fixtures and no paid dependencies. Keep real environment files, credentials, cloud services, live data, Git history and deployment untouched. No real mail, live Gemini calls or extended evaluation. Request separate approval before deleting a file. Finish each phase with regressions, lint, isolated build, evidence, limitations, owner steps and a stop for review. Keep the owner report in Hinglish and repository documentation in English.
+Authorization extends through 2F only. See [local evidence](EVALUATION.md#phase-2f-local-verification). Obtain explicit approval for each later phase. Start with AGENTS.md, current status and revision, architecture, decisions, roadmap, evaluation and source. Recheck each reported cause before editing. Preserve local changes. Use disposable fixtures and no paid dependencies. Keep real environment files, credentials, cloud services, live data, Git history and deployment untouched. No real mail, live Gemini calls or extended evaluation. Request separate approval before deleting a file. Finish each phase with regressions, lint, isolated build, evidence, limitations, owner steps and a stop for review. Keep the owner report in Hinglish and repository documentation in English.
+
+## Phase 2E.1 and 2F handover
+
+Base 541cfdc with local 2E changes preserved. D71–D73 cover minor-unit validation, fair alert retry, signed exports and [snapshot delivery](../app/api/inventory/snapshot/route.js). Review the [reader](../lib/workspace.js), [Dexie store](../lib/db.js), [refresh hook](../hooks/useInventory.js), coverage warnings, [test results](EVALUATION.md#phase-2f-local-verification) and [rollout checks](DATABASE_VERIFICATION.md#phase-2f-rollout). No new dependency or required configuration. 22 verified locally, 1 awaiting owner action and 12 pending. Stop before 2G.
+
+## Phase 2E handover
+
+Clean starting revision 541cfdc. Decisions D68–D70 cover [alerts](../lib/stockAlerter.js), [reports](../lib/financialReport.js) and [CSV](../lib/dashboardCsv.js). Review the product and movement writes, dashboard, reports, activities, workspace currency and [fixtures](../tests/security/reporting.test.mjs). No new dependencies or environment changes. Check the [partial index and hosted prerequisites](DATABASE_VERIFICATION.md#phase-2e-rollout) before rollout. Nineteen verified locally, one awaiting owner action and 15 pending. Stop before 2F.
 
 ## Phase 2D handover
 
@@ -52,7 +60,7 @@ Statuses are Pending, In progress, Implemented, Verified, Already resolved, Bloc
 | 04 | Session expiry mismatch | 2B | Medium | Rolling session versus fixed selection | Verified | security/authorization, membershipAuth, aiGateway, browser/offline | Fixed deadline across refresh and switches, capped AI grant and offline queue recovery | Remote changes require connectivity or expiry |
 | 05 | Rotated joining code blocks verification | 2C | High | Stored invitation digest becomes invalid | Verified | database/tenancy, security/registration | Old and foreign codes rejected, fresh same-organization code creates one pending request | Earlier intents lack a stored organization ID |
 | 06 | Resend failure invalidates usable links | 2C | High | Token replaced before SMTP success | Verified | database/tenancy, security/registration | Failure, timeout, expiry, cooldown, successful rotation and concurrent verification | SMTP acceptance cannot guarantee inbox delivery |
-| 07 | Repeated low-stock messages | 2E | High | Full alert scan per movement | Pending | — | — | — |
+| 07 | Repeated low-stock messages | 2E | High | Full alert scan per movement | Verified | database/tenancy, security/authorization, security/notificationIsolation, security/reporting | Concurrent claim, replay, recovery, permissions and failed delivery retry | Traffic required for retries. SMTP acceptance gap |
 | 08 | Shared legacy inventory access | 2A | High | Account roles and missing ownership fallback | Verified | security/authorization, inventoryIsolation, organization, aiGateway, database/tenancy, browser/offline | Old sessions denied, scoped switching and both historical queues verified locally | Devices and Atlas were not inspected |
 | 09 | Shared demo changes persist | 2J | High | Public accounts share editable fixtures | Pending | — | — | — |
 | 10 | Previously disclosed credentials | 2A | High | Prior disclosure and unverified rotation | Awaiting owner action | ai/workspace-config, security/aiGateway, test_workspace | Key separation, ignore checks and local configuration failures verified | Owner must revoke and rotate credentials and check hosted privileges |
@@ -61,13 +69,13 @@ Statuses are Pending, In progress, Implemented, Verified, Already resolved, Bloc
 | 13 | Losses counted as sales | 2D | High | Every out increments sold | Verified | database/tenancy | 10 sales, 5 damage and 3 expiry yield 10 sold and 18 removed. Return preserves last sale | Historical totals need evidence |
 | 14 | Transfer in reduces stock and zero adjustment fails | 2D | High | Type-only sign and positive minimum | Verified | security/stockRules, database/tenancy, browser/scenarios | 50 to 60 or 40 and 10 to zero verified | One side of a transfer only |
 | 15 | Incompatible product validation | 2D | High | Model, forms and tool constraints differ | Verified | security/stockRules, database/tenancy, test_inventory.py | Boundaries, partial edits, conflicting thresholds, malformed list rows | Incomplete aggregates withheld |
-| 16 | Fabricated dashboard trends | 2E | High | Literal display values | Pending | — | — | — |
-| 17 | GMROI and turnover inaccurate | 2E | High | Unsold margins and lifetime counters | Pending | — | — | — |
-| 18 | Different low-stock totals | 2E | Medium | Zero excluded inconsistently | Pending | — | — | — |
-| 19 | Activities CSV misalignment and formula risk | 2E | High | Unescaped cells | Pending | — | — | — |
-| 20 | Incomplete snapshots | 2F | High | Only first 1,000 rows fetched | Pending | — | — | — |
-| 21 | Other users' changes remain stale | 2F | High | No periodic healthy refresh | Pending | — | — | — |
-| 22 | Transient sync failure persists | 2F | High | Retry conditions exclude cached idle users | Pending | — | — | — |
+| 16 | Fabricated dashboard trends | 2E | High | Literal display values | Verified | security/reporting, database/tenancy | Removed fabricated trends and sales proxies. Checked stock value | Loaded snapshot only |
+| 17 | GMROI and turnover inaccurate | 2E | High | Unsold margins and lifetime counters | Verified | security/reporting, database/tenancy, security/authorization | Gross sales, snapshot cost, period multiples, currency and archive checks | Unproven historical metrics unavailable |
+| 18 | Different low-stock totals | 2E | Medium | Zero excluded inconsistently | Verified | security/reporting, test_inventory.py | 0, 7 and 8 at threshold 7 yield two low including one zero | Requires matching snapshots |
+| 19 | Activities CSV misalignment and formula risk | 2E | High | Unescaped cells | Verified | security/reporting, security/authorization | Ten-column CSV round trip, no costs, guarded formulas and export permission | Online grant check. Spreadsheet UI pending |
+| 20 | Incomplete snapshots | 2F | High | Only first 1,000 rows fetched | Verified | database/tenancy, browser/scenarios, security/stabilization | 1,500 products and 1,500 movements under a concurrent update. Interrupted stream preserves cache | 20,000 per list and 32 MiB combined |
+| 21 | Other users' changes remain stale | 2F | High | No periodic healthy refresh | Verified | browser/sync-hook, security/stabilization | Deadlines, foreground, manual and reconnect refresh | Visible online polling, no real-time updates |
+| 22 | Transient sync failure persists | 2F | High | Retry conditions exclude cached idle users | Verified | browser/sync-hook, browser/scenarios, security/stabilization | 503 recovery without reload, separate windows, FIFO, logout and lease recovery | Storage and identity failures need intervention |
 | 23 | Invalid offline edits block FIFO | 2D | Medium | Validation happens too late | Verified | browser/scenarios, security/stockRules, database/tenancy | Invalid edits leave queue unchanged. Archive refusal blocks the head until review | Older incompatible operations require manual review |
 | 24 | Inconsistent offline chat grace | 2I | Medium | Attachment threads cleared immediately | Pending | — | — | — |
 | 25 | Contradictory SKU results | 2G | High | Overlapping identifier matches | Pending | — | — | — |

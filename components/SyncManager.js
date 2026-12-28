@@ -5,13 +5,25 @@ import { useInventoryContext } from '@/context/InventoryContext';
 import { CloudIcon, CloudArrowUpIcon, ExclamationCircleIcon, NoSymbolIcon } from '@heroicons/react/24/outline';
 import toast from 'react-hot-toast';
 
+export function InventoryNotice() {
+  const { stale, syncedAt, complete, offline, problem, storageError } = useInventoryContext();
+  if (!syncedAt || (complete && !stale && !offline && !storageError)) return null;
+  return <div role="status" className="mb-3 rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-950">
+    {storageError ? 'Device storage unavailable. Keep site data intact.' :
+      offline ? 'Offline.' : problem === 'capacity' ? 'Inventory exceeds the device sync limit.' :
+        problem === 'temporary' ? 'Refresh failed. Retrying automatically.' : 'Refresh pending.'}
+    {' '}{complete ? 'Showing the last saved inventory.' : 'Older snapshot may omit products or movements.'}
+    {' '}Last refresh {new Date(syncedAt).toLocaleString()}.
+  </div>;
+}
+
 export default function SyncManager() {
-  const { pending = 0, syncing, offline, syncedAt, issue, failed, refetch, archive, tabOnly, storageError } = useInventoryContext();
+  const { pending = 0, stale, complete, problem, syncing, offline, syncedAt, issue, failed, refetch, archive, tabOnly, storageError } = useInventoryContext();
   const [show, setShow] = useState(false);
   const Icon = issue || failed ? ExclamationCircleIcon : offline ? NoSymbolIcon : pending || syncing ? CloudArrowUpIcon : CloudIcon;
   const status = issue ? 'Review required' : failed ? 'Unavailable' : offline ? 'Offline' :
-    syncing ? 'Syncing' : pending ? 'Saved locally' : syncedAt ? 'Synced' : 'Loading';
-  const color = issue || failed ? 'bg-rose-700' : offline || pending ? 'bg-amber-800' : 'bg-indigo-700';
+    syncing ? 'Syncing' : stale || (syncedAt && !complete) ? 'Stale' : pending ? 'Saved locally' : syncedAt ? 'Synced' : 'Loading';
+  const color = issue || failed ? 'bg-rose-700' : offline || stale || pending ? 'bg-amber-800' : 'bg-indigo-700';
 
   async function acknowledge() {
     if (!window.confirm('Archive this rejected update without applying it? Review current stock before submitting a replacement.')) return;
@@ -25,6 +37,8 @@ export default function SyncManager() {
         <section className="max-h-[65vh] w-80 max-w-[90vw] space-y-3 overflow-auto rounded-2xl border border-slate-200 bg-white p-4 text-slate-800 shadow-xl">
           <h2 className="font-semibold">Inventory sync</h2>
           <p>Last refresh: {syncedAt ? new Date(syncedAt).toLocaleString() : 'Not yet available'}</p>
+          {problem === 'capacity' && <p role="alert">Snapshot exceeds 20,000 records per list or 32 MiB. Refresh stopped without truncation.</p>}
+          {problem === 'temporary' && <p>Service unavailable. Automatic retry is enabled.</p>}
           {pending > 0 && <p>Local changes are estimates until confirmed. Return to this account and organization to sync.</p>}
           {storageError && <p role="alert">Cannot open or decrypt local inventory. Check device storage and browser permissions. Keep site data intact to protect unsent edits.</p>}
           {tabOnly && <p>Tab storage unavailable. Keep this page open while offline.</p>}

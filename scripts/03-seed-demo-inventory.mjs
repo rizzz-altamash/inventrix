@@ -52,7 +52,7 @@ function buildRows(index, org, team) {
         price, costPrice, currentStock, minimumStock, maximumStock: Math.max(100, currentStock * 3),
         reorderPoint: minimumStock, reorderQuantity: minimumStock * 2, supplier: { name: vendor ?? supplier },
         brand: vendor ?? supplier, location, createdBy: team[0], updatedBy: team[2],
-        createdAt: new Date(now - 60 * day), tags: [name.toLowerCase(), 'demo'] });
+        createdAt: new Date(now - 60 * day), valuationSince: new Date(now - 60 * day), tags: [name.toLowerCase(), 'demo'] });
       // A purchase, nine sales and one replenishment reconcile to the displayed balance.
       const sales = Array.from({ length: 9 }, (_, i) => 1 + (i * 3 + n) % (price > 1500 ? 3 : 8));
       const sold = sales.reduce((a, b) => a + b, 0);
@@ -67,7 +67,7 @@ function buildRows(index, org, team) {
           type: incoming ? 'in' : 'out', reason: incoming ? 'purchase' : 'sale', quantity: Math.abs(delta),
           previousStock: stock, newStock: stock + delta, timestamp, location,
           reference: (incoming ? 'PO-' : 'SO-') + sku + '-' + (i + 1),
-          cost: { currency: 'INR', unitCost: costPrice, totalCost: costPrice * Math.abs(delta) } });
+          cost: { currency: 'INR', ...(!incoming && { unitPrice: price }), unitCost: costPrice, totalCost: costPrice * Math.abs(delta) } });
         stock += delta;
         product[incoming ? 'lastRestocked' : 'lastSold'] = timestamp;
       }
@@ -87,6 +87,7 @@ export async function seedInventory(db, apply) {
       const workspace = await demoTeam(def, session);
       if (!workspace) throw new DemoError('Run the account script first.');
       const { org, team } = workspace;
+      if (org.currency !== 'INR' || org.$isDefault('currency')) throw new DemoError('Confirm the stored demo currency is INR.');
       const target = { _id: org._id, publicDemo: true };
       const collection = db.collection('organizations');
       if (await collection.findOne({ ...target, demoInventoryVersion: 1 }, { session })) {

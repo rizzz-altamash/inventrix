@@ -16,7 +16,7 @@ test('form and model accept zero counts, normalize SKU and reject invalid quanti
   assert.equal(valid.currentStock, 0);
   await new Product({ ...valid, organizationId }).validate();
   for (const values of [{ currentStock: -1 }, { minimumStock: 0.3 }, { maximumStock: 10 },
-    { minimumStock: Number.MAX_SAFE_INTEGER + 1 }, { price: Infinity }, { price: -1 },
+    { minimumStock: Number.MAX_SAFE_INTEGER + 1 }, { price: 1.005 }, { costPrice: 0.004 }, { price: Infinity }, { price: -1 },
     { costPrice: NaN }, { sku: 'A'.repeat(65) }, { sku: 'A/B' }, { name: 'X'.repeat(101) }]) {
     assert.equal(productCreate.safeParse({ ...base, ...values }).success, false);
     await assert.rejects(new Product({ ...base, ...values, organizationId }).validate());

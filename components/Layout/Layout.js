@@ -27,6 +27,7 @@ import toast from 'react-hot-toast';
 import Button from '../ui/Button';
 import dynamic from 'next/dynamic';
 
+import { InventoryNotice } from '../SyncManager';
 const SyncManager = dynamic(() => import('../SyncManager'), { ssr: false });
 const Assistant = dynamic(() => import('../assistant/Assistant'), { ssr: false });
 
@@ -113,7 +114,7 @@ const SearchResultItem = ({ result, onSelect }) => {
 
 const SearchDropdown = () => {
   const { 
-    searchResults, 
+    searchResults, searchFailed,
     isSearching, 
     showResults, 
     selectResult,
@@ -155,7 +156,7 @@ const SearchDropdown = () => {
           <>
             <div className="p-3 border-b border-gray-100">
               <p className="text-sm text-gray-600">
-                Found {searchResults.length} results
+                Showing {searchResults.length} matches · online search shows up to 10
               </p>
             </div>
             
@@ -181,7 +182,7 @@ const SearchDropdown = () => {
         ) : (
           <div className="p-8 text-center">
             <MagnifyingGlassIcon className="h-12 w-12 text-gray-300 mx-auto mb-3" />
-            <p className="text-gray-500 mb-2">No results found</p>
+            <p className="text-gray-500 mb-2">{searchFailed ? 'Online search unavailable' : 'No results found'}</p>
             <p className="text-sm text-gray-400">
               Try searching for products, categories, or SKUs
             </p>
@@ -564,6 +565,7 @@ export default function Layout({ children }) {
               transition={{ duration: 0.3 }}
               className="p-3 lg:p-6"
             >
+              <InventoryNotice />
               {children}
             </motion.div>
           </main>

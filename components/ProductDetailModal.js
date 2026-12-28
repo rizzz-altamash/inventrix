@@ -17,7 +17,7 @@ import {
   ClockIcon,
   PencilIcon
 } from '@heroicons/react/24/outline';
-import { formatDisplayCurrency, formatDate } from '../lib/utils';
+import { formatStockMoney, formatDate } from '../lib/utils';
 import Button from './ui/Button';
 
 const ProductDetailModal = ({ product, isOpen, onClose, onEdit }) => {
@@ -134,7 +134,7 @@ const ProductDetailModal = ({ product, isOpen, onClose, onEdit }) => {
                       <div>
                         <p className="text-sm text-blue-600 font-medium">Selling Price</p>
                         <p className="text-2xl font-bold text-blue-900">
-                          {formatDisplayCurrency(product.price)}
+                          {formatStockMoney(product.price, session?.user?.currency)}
                         </p>
                       </div>
                       <TagIcon className="h-8 w-8 text-blue-500" />
@@ -156,9 +156,9 @@ const ProductDetailModal = ({ product, isOpen, onClose, onEdit }) => {
                   <div className="bg-purple-50 rounded-xl p-4">
                     <div className="flex items-center justify-between">
                       <div>
-                        <p className="text-sm text-purple-600 font-medium">Total Value</p>
+                        <p className="text-sm text-purple-600 font-medium">Stock at selling price</p>
                         <p className="text-2xl font-bold text-purple-900">
-                          {formatDisplayCurrency(product.currentStock * product.price)}
+                          {formatStockMoney(product.currentStock * product.price, session?.user?.currency)}
                         </p>
                       </div>
                       <ChartBarIcon className="h-8 w-8 text-purple-500" />
@@ -169,10 +169,10 @@ const ProductDetailModal = ({ product, isOpen, onClose, onEdit }) => {
                     <div className="bg-orange-50 rounded-xl p-4">
                       <div className="flex items-center justify-between">
                         <div>
-                          <p className="text-sm text-orange-600 font-medium">Profit Margin</p>
+                          <p className="text-sm text-orange-600 font-medium">Potential gross margin</p>
                           <p className="text-2xl font-bold text-orange-900">
-                            {product.price && product.costPrice
-                              ? `${(((product.price - product.costPrice) / product.costPrice) * 100).toFixed(1)}%`
+                            {product.price > 0
+                              ? `${(((product.price - product.costPrice) / product.price) * 100).toFixed(1)}%`
                               : 'N/A'
                             }
                           </p>
@@ -200,7 +200,7 @@ const ProductDetailModal = ({ product, isOpen, onClose, onEdit }) => {
                         <div className="flex justify-between">
                           <span className="text-gray-600">Cost Price:</span>
                           <span className="font-medium text-gray-900">
-                            {formatDisplayCurrency(product.costPrice)}
+                            {formatStockMoney(product.costPrice, session?.user?.currency)}
                           </span>
                         </div>
                       )}

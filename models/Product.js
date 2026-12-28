@@ -1,4 +1,4 @@
-import { count } from '../lib/stockRules.js';
+import { count, validPrice } from '../lib/stockRules.js';
 import mongoose from 'mongoose';
 
 const ProductSchema = new mongoose.Schema({
@@ -31,12 +31,12 @@ const ProductSchema = new mongoose.Schema({
   subCategory: { type: String, maxlength: 100 },
   brand: { type: String, maxlength: 200 },
   price: {
-    type: Number, validate: Number.isFinite,
+    type: Number, validate: validPrice,
     required: [true, 'Price is required'],
     min: [0, 'Price cannot be negative']
   },
   costPrice: {
-    type: Number, validate: Number.isFinite,
+    type: Number, validate: validPrice,
     required: [true, 'Cost price is required'],
     min: [0, 'Cost price cannot be negative']
   },
@@ -88,6 +88,13 @@ const ProductSchema = new mongoose.Schema({
   expiryDate: Date,
   batchNumber: String,
   serialNumbers: [String],
+  valuationSince: Date,
+  stockAlert: {
+    type: new mongoose.Schema({
+      state: String, due: Date, lease: String, sent: [mongoose.Schema.Types.ObjectId], deferred: [mongoose.Schema.Types.ObjectId],
+      attempts: { type: Number, default: 0 }
+    }), select: false
+  },
   lastRestocked: Date,
   lastSold: Date,
   totalSold: { type: Number, default: 0, validate: count },
@@ -97,6 +104,10 @@ const ProductSchema = new mongoose.Schema({
   createdAt: { type: Date, default: Date.now },
   updatedAt: { type: Date, default: Date.now }
 }, { autoIndex: false });
+
+ProductSchema.index({ organizationId: 1, 'stockAlert.due': 1 }, {
+  partialFilterExpression: { 'stockAlert.due': { $exists: true } }
+});
 
 // Compound indexes for efficient queries
 ProductSchema.index({ organizationId: 1, sku: 1 }, { unique: true });

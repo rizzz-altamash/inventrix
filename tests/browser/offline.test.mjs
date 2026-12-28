@@ -4,7 +4,8 @@ import { createServer } from 'node:http';
 import { spawn } from 'node:child_process';
 import { existsSync, mkdtempDisposableSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import webpack from 'webpack';
+import { join, resolve } from 'node:path';
 import { once } from 'node:events';
 
 test('real Chromium IndexedDB offline workflow', { timeout: 80000 }, async () => {
@@ -19,6 +20,16 @@ test('real Chromium IndexedDB offline workflow', { timeout: 80000 }, async () =>
     '/' + file, readFileSync(new URL('../../' + file, import.meta.url))
   ]));
   const profile = mkdtempDisposableSync(join(tmpdir(), 'inventrix-chrome-'));
+  const bundle = mkdtempDisposableSync(join(tmpdir(), 'inventrix-sync-'));
+  try {
+    await new Promise((done, fail) => webpack({
+      mode: 'development', devtool: false, entry: resolve('tests/browser/sync-hook.js'),
+      output: { path: bundle.path, filename: 'sync.js' },
+      plugins: [new webpack.DefinePlugin({ 'process.env.NEXT_PUBLIC_INVENTORY_REFRESH_SECONDS': '300' })],
+      resolve: { alias: { 'next-auth/react$': resolve('tests/browser/sync-session.js'), '@': resolve('.') } }
+    }, (error, stats) => error || stats.hasErrors() ? fail(error || Error(stats.toString('errors-only'))) : done()));
+    files.set('/sync.js', readFileSync(join(bundle.path, 'sync.js')));
+  } finally { bundle.remove(); }
   let gate, result;
   const server = createServer((req, res) => {
     if (req.url === '/') {
@@ -27,6 +38,26 @@ test('real Chromium IndexedDB offline workflow', { timeout: 80000 }, async () =>
         <img src="/gate"><script type="module">
         try { await import('/tests/browser/scenarios.mjs'); await fetch('/result',{method:'POST',body:'passed'}); }
         catch(e) { await fetch('/result',{method:'POST',body:e.message+' '+e.stack}); }
+        </script>`);
+    } else if (req.url === '/peer') {
+      res.setHeader('Content-Type', 'text/html');
+      res.end(`<script type="importmap">{"imports":{"dexie":"/node_modules/dexie/dist/dexie.mjs"}}</script>
+        <script type="module">
+          import { openInventory } from '/lib/db.js';
+          import { readTab, rememberTab } from '/lib/offlineSession.js';
+          const { session, keys } = opener.peerFixture;
+          if (!sessionStorage.getItem('opened')) {
+            sessionStorage.setItem('opened', '1');
+            rememberTab(session, keys);
+          }
+          Object.defineProperty(navigator, 'onLine', { value: false });
+          const tab = readTab();
+          const store = await openInventory(tab.user, tab.keys);
+          window.peerStore = store;
+          window.addEventListener('storage', event => {
+            if (event.key === 'inventrix.epoch' && !readTab()) opener.peerEvent('locked');
+          });
+          opener.peerEvent((await store.read()).pending);
         </script>`);
     } else if (files.has(req.url)) {
       res.setHeader('Content-Type', 'text/javascript');
@@ -43,7 +74,7 @@ test('real Chromium IndexedDB offline workflow', { timeout: 80000 }, async () =>
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
   const child = spawn(browser, ['--headless=new', '--no-first-run', '--no-default-browser-check',
-    '--disable-background-networking', '--disable-sync', '--disable-extensions', '--disable-gpu',
+    '--disable-popup-blocking', '--disable-background-timer-throttling', '--disable-background-networking', '--disable-sync', '--disable-extensions', '--disable-gpu',
     '--user-data-dir=' + profile.path, '--dump-dom', 'http://127.0.0.1:' + server.address().port],
   { windowsHide: true, stdio: 'ignore' });
   const timeout = setTimeout(() => child.kill(), 60000);

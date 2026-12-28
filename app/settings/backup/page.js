@@ -9,7 +9,7 @@ import toast from 'react-hot-toast';
 
 export default function BackupSettingsPage() {
   const { data } = useSession();
-  const { exportData, backupAt, syncedAt, pending, loading } = useInventoryContext();
+  const { exportData, complete, backupAt, syncedAt, pending, loading } = useInventoryContext();
   const [busy, setBusy] = useState(false);
   const user = data?.user;
   const allowed = user?.role === 'admin' || user?.permissions?.includes('export_data');
@@ -20,6 +20,7 @@ export default function BackupSettingsPage() {
     try {
       const snapshot = await exportData(daily);
       if (!snapshot) throw new Error('Snapshot unavailable');
+      if (!snapshot.complete && !window.confirm('This older backup may be incomplete. Download anyway?')) return;
       const blob = new Blob([JSON.stringify({ ...snapshot, exportedAt: new Date().toISOString() }, null, 2)],
         { type: 'application/json' });
       const link = document.createElement('a');
@@ -44,7 +45,9 @@ export default function BackupSettingsPage() {
         <section className="space-y-3 rounded-2xl border bg-white p-6">
           <h2 className="text-lg font-semibold">Current device inventory</h2>
           <p>Includes the last local snapshot, plus separate pending and archived edits. Pending: {pending ?? 0}.</p>
-          <p>Local snapshot limits: 1,000 active products and 1,000 recent movements.</p>
+          <p>{complete ? 'Includes all active products and movement history at the last successful refresh.' :
+            'Coverage unverified. Earlier snapshots may include only 1,000 products and 1,000 movements.'}</p>
+          <p>Refresh stops above 20,000 records per list or 32 MiB. The prior copy is retained.</p>
           <Button disabled={!allowed || !syncedAt || loading || busy} onClick={() => download(false)}>Export current snapshot</Button>
         </section>
         <section className="space-y-3 rounded-2xl border bg-white p-6">

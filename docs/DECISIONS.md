@@ -1,5 +1,17 @@
 # Architecture decisions
 
+## Phase 2E.1 and 2F
+
+- D71. Validate catalog precision in the API and model. Use integer minor units and suppress unproven amounts. Export adjustment targets separately. Store failed reader IDs separately from successful deliveries until a notification round finishes.
+- D72. Use a single read snapshot with bounded keyset pages and an explicit completion frame. A new complete response replaces the encrypted cache atomically. Avoid joining independent HTTP reads across different database versions.
+- D73. Refresh visible connected workspaces on demand and on a configurable schedule. Back off temporary failures. Keep authorization, storage failure and conflict handling distinct. Retain the existing queue, encryption, receipts, locks and workspace boundary.
+
+## Phase 2E | Notifications and reporting
+
+- D68. Use an atomic product job, an expiring claim and awaited Next.js after work. Suppress obsolete states and public demos. Retry on active inventory traffic. Accept the SMTP acknowledgement gap documented in [architecture](ARCHITECTURE.md#phase-2e-alerts-and-financial-reporting).
+- D69. Record selling price, cost and organization currency with future sales. Use a rolling 30-day gross sales period with no imputed refunds or historical values. Keep financial metrics private to administrators.
+- D70. Count zero once within low stock. Hide trends without evidence and distinguish local loaded balances from server exports. Revalidate online before downloading CSV and omit cost fields.
+
 ## Phase 2D | Inventory integrity
 
 - D64. Product creation writes an absolute opening count from zero and the product in one transaction, including zero openings. Later counts require a movement with the previously observed stock. Reject stock and derived fields on metadata edits. Preserve existing tenant and actor receipt identities.

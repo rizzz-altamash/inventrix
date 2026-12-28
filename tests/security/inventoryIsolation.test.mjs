@@ -71,7 +71,7 @@ beforeEach(t => {
   const active = { isActive: true, organizationAccount: true, emailVerified: true };
   const member = { status: 'approved', role: 'admin', permissions: [] };
   tables = {
-    Organization: [{ _id: a, status: 'active' }, { _id: b, status: 'active' }],
+    Organization: [{ _id: a, currency: 'INR', status: 'active' }, { _id: b, status: 'active' }],
     Membership: [
       { ...member, _id: membershipId, userId: user, organizationId: a },
       { ...member, _id: id(), userId: other, organizationId: b }

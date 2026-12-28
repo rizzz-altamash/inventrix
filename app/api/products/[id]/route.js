@@ -2,6 +2,8 @@ import { validFields, validId } from '@/lib/inventoryScope';
 import { NextResponse } from 'next/server';
 import { authorize } from '@/lib/authorization';
 import Product from '../../../../models/Product';
+import scheduleStockAlert, { alertChange } from '@/lib/stockAlerter';
+import { stockState } from '@/lib/stockRules';
 import { productPatch } from '@/lib/productRules';
 
 // GET single product
@@ -65,13 +67,19 @@ export async function PUT(request, { params }) {
     // Keep a concurrent threshold change from invalidating this merged state.
     filter.minimumStock = current.minimumStock;
     filter.maximumStock = current.maximumStock;
+    const before = stockState(current.currentStock, current.minimumStock);
+    const costChanged = 'costPrice' in parsed.data && parsed.data.costPrice !== current.costPrice;
+    if ('minimumStock' in parsed.data) filter.currentStock = current.currentStock;
     current.set(parsed.data);
     await current.validate();
+    const transition = alertChange(before, current.currentStock, current.minimumStock, scope.publicDemo);
     const product = await Product.findOneAndUpdate(filter, {
+      ...transition, ...(costChanged && { valuationSince: new Date() }),
       ...parsed.data, updatedBy: user.id, updatedAt: new Date()
     }, { new: true, runValidators: true }).select(admin ? '' : '-costPrice')
       .populate(scope.reference('category', 'name color'));
     if (!product) return NextResponse.json({ message: 'Product changed. Refresh and retry.' }, { status: 409 });
+    if (transition.stockAlert) scheduleStockAlert(scope, id);
     return NextResponse.json(product);
   } catch (error) {
     const message = error.code === 11000 ? 'SKU already reserved.' : 'Check product fields and stock thresholds.';
@@ -98,7 +106,10 @@ async function changeArchive(request, context, restore) {
       await product.validate();
     }
     const status = restore ? 'active' : 'archived';
-    const changed = await Product.updateOne(filter, { $set: { status, updatedBy: user.id, updatedAt: new Date() } });
+    const changed = await Product.updateOne(filter, {
+      $set: { status, updatedBy: user.id, updatedAt: new Date(), valuationSince: new Date() },
+      $unset: { stockAlert: 1 }
+    });
     if (!changed.modifiedCount) return NextResponse.json({ message: 'Product changed.' }, { status: 409 });
     return NextResponse.json({ status });
   } catch (error) {

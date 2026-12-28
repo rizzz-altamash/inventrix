@@ -6,7 +6,7 @@ import '../../../models/Category';
 import mongoose from 'mongoose';
 import InventoryMovement from '../../../models/InventoryMovement';
 import { productCreate } from '@/lib/productRules';
-import checkStockLevels from '@/lib/stockAlerter';
+import scheduleStockAlert, { alertChange } from '@/lib/stockAlerter';
 
 export async function GET(request) {
   try {
@@ -48,6 +48,7 @@ export async function GET(request) {
 
     const total = await Product.countDocuments(query);
 
+    if (status === 'active' && page === 1) scheduleStockAlert(scope);
     return NextResponse.json({
       products,
       pagination: {
@@ -91,8 +92,9 @@ export async function POST(request) {
       );
     }
 
+    const transition = alertChange('healthy', parsed.data.currentStock, parsed.data.minimumStock, scope.publicDemo);
     const product = await mongoose.connection.transaction(async session => {
-      const item = scope.create(Product, { ...parsed.data, createdBy: user.id, updatedBy: user.id });
+      const item = scope.create(Product, { ...parsed.data, ...transition, valuationSince: new Date(), createdBy: user.id, updatedBy: user.id });
       await item.save({ session });
       await scope.create(InventoryMovement, {
         productId: item._id, type: 'adjustment', reason: 'count_adjustment',
@@ -104,10 +106,9 @@ export async function POST(request) {
     product.$session(null);
     try { await product.populate(scope.reference('category', 'name color')); }
     catch { console.error('Opening balance category unavailable'); }
-    try { await checkStockLevels(scope); }
-    catch { console.error('Opening balance alert failed'); }
-
+    if (transition.stockAlert) scheduleStockAlert(scope, product._id);
     const result = product.toObject();
+    delete result.stockAlert;
     if (!admin) delete result.costPrice;
     return NextResponse.json(result, { status: 201 });
   } catch {

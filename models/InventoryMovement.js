@@ -82,7 +82,8 @@ const InventoryMovementSchema = new mongoose.Schema({
   cost: {
     unitCost: Number,
     totalCost: Number,
-    currency: { type: String, default: 'USD' }
+    currency: String,
+    unitPrice: Number
   },
   metadata: {
     ipAddress: String,
