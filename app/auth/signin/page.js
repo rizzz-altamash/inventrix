@@ -39,6 +39,7 @@ export default function SignIn() {
       <form method="post" onSubmit={submit} className="space-y-4">
         <Field name="email" type="email" label="Email" autoComplete="username" onChange={() => setUnverified('')} />
         <Field name="password" type="password" label="Password" autoComplete="current-password" />
+        <div className="text-right"><Link className={link} href="/auth/forgot-password">Forgot password?</Link></div>
         <Notice>{error}</Notice>
         <button className={primary} disabled={busy}>{busy ? 'Signing in...' : 'Sign in'}</button>
       </form>

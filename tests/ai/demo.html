@@ -68,6 +68,17 @@
       select('button[aria-label="Open inventory assistant"]'));
     assistant.click();
     await until('Workspace chat', () => select('dialog[open]')?.textContent.includes('Your workspace'));
+    frame.src = '/auth/forgot-password';
+    const email = await until('Recovery email', () => select('input[name=email]'));
+    email.value = 'unknown@example.invalid';
+    select('form').requestSubmit();
+    await until('Generic recovery response', () => select('main')?.textContent.includes('If your account is eligible'));
+    frame.src = '/auth/reset-password#token=' + 'b'.repeat(64);
+    await until('Clear reset fragment', () => select('input[name=confirm]') && !page().location.hash);
+    select('input[name=password]').value = 'Test password 3456';
+    select('input[name=confirm]').value = 'Test password 3456';
+    select('form').requestSubmit();
+    await until('Update password', () => select('main')?.textContent.includes('Password updated'));
     output.textContent = 'passed';
   } finally { await fetch('/demo-done'); }
 </script>

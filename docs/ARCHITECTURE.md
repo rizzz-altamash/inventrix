@@ -1,5 +1,15 @@
 # Inventrix architecture
 
+## Phase 2B login lifetime and recovery
+
+The credentials provider checks the password once, then [records the outcome](../lib/loginAttempts.js) conditionally. A change to the hash or an active lock prevents the pending login from committing. Failed attempts are serialized and the fifth locks the account for 15 minutes. A correct password still requires a valid membership before a workspace can be opened.
+
+The [recovery handler](../lib/passwordRecovery.js) accepts same-origin JSON POSTs. Both operations use MongoDB fixed hourly buckets. Forgot-password limits are 100 globally and five per normalized address. Reset limits are 300 globally and ten per token. Requests return a generic 202 for eligible, unknown, unverified and public accounts within the limit. SMTP runs inline, so response times can differ. Delivery failure logs a generic error. Request another link if delivery fails. Only the latest digest is retained. Disable provider link tracking for authentication email. Set NEXTAUTH_URL to the trusted HTTPS origin, or loopback for local testing.
+
+The recovery form clears the URL fragment and holds the token in memory until submission. A new password and version, token removal and lock clearing take effect in one conditional update. Existing selectors without a version are treated as version zero. A reset invalidates earlier selectors on the next server check, including those for other organizations. No membership or offline queue data changes.
+
+New JWTs, the session response, the offline tab unlock and signed AI operations are bounded by the original 24-hour selection. Cookie retention is independent of access. Unsupported old tab unlocks require an online refresh after upgrade. A local reset invalidates tab state via the existing epoch. Previously disconnected devices can still display their cached inventory until expiry or reconnect. A returning user must authenticate again to recover encrypted edits. A browser clock or storage controlled by its owner is not a trusted server authorization source.
+
 ## Phase 2A access boundary
 
 The current [stabilization register](PHASE_2_STABILIZATION.md) supersedes historical compatibility notes. NextAuth accepts organization accounts only. A valid login selection, approved membership and active organization are required for inventory. Unselected users can use the existing organization selector. Pending, suspended and rejected memberships grant no inventory access. Registration, verification and membership state transitions still operate independently of inventory ownership.

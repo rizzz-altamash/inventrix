@@ -33,7 +33,11 @@ function Lifetime({ children }) {
         if (data.offline) window.location.reload();
         // NextAuth handles visibility in the background. Explicit update()
         // sets status to loading and would unmount the entire workspace.
-        else if (event.type === 'online') void update();
+        else if (event.type === 'online') {
+          void update().then(session => {
+            if (!session?.user || session.user.selectionId !== data.user.selectionId) expire();
+          }).catch(expire);
+        }
       }
     };
     window.addEventListener('online', refresh);

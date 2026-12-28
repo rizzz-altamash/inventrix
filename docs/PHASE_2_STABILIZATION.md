@@ -4,11 +4,15 @@ Baseline main at 35e0a7f on 2026-12-28. The prior audit's 456 passing tests are 
 
 ## Execution and handover
 
-Only 2A is authorized. Obtain explicit approval for each later phase. Start with AGENTS.md, current status and revision, architecture, decisions, roadmap, evaluation and source. Recheck each reported cause before editing. Preserve local changes. Use disposable fixtures and no paid dependencies. Keep real environment files, credentials, cloud services, live data, Git history and deployment untouched. No real mail, live Gemini calls or extended evaluation. Request separate approval before deleting a file. Finish each phase with regressions, lint, isolated build, evidence, limitations, owner steps and a stop for review. Keep the owner report in Hinglish and repository documentation in English.
+Authorization extends through 2B only. See [local evidence](EVALUATION.md#phase-2b-local-verification). Obtain explicit approval for each later phase. Start with AGENTS.md, current status and revision, architecture, decisions, roadmap, evaluation and source. Recheck each reported cause before editing. Preserve local changes. Use disposable fixtures and no paid dependencies. Keep real environment files, credentials, cloud services, live data, Git history and deployment untouched. No real mail, live Gemini calls or extended evaluation. Request separate approval before deleting a file. Finish each phase with regressions, lint, isolated build, evidence, limitations, owner steps and a stop for review. Keep the owner report in Hinglish and repository documentation in English.
 
-## Phase 2A handover
+## Phase 2B handover
 
-Local work covers authentication and membership, inventory models and scope, offline identity and receipts, search, preferences, notification recipients, worker configuration and assistant disclosures. No dependencies or database migrations. Verified 08 and 33 locally. Issue 10 remains open for the [owner checklist](WORKSPACE_CHAT.md#phase-2a-owner-checklist). Review [test evidence](EVALUATION.md#phase-2a-local-verification) and decisions D55–D57. No cloud actions, secrets, data deletion, commits or deployment. Next proposed phase is 2B, pending explicit approval. Do not infer authorization from this document.
+The clean starting revision was 171da14. See decisions D58–D60. Login accounting uses conditional single-document updates. The two new recovery pages and POST endpoints use the existing mailer and MongoDB rate buckets. Old selectors default to credential version zero. Tab unlocks now require the v2 session record, leaving inventory databases and queue keys intact. Reconnect online after upgrading. Owner-only checks remain for real SMTP and separately authorized deployment. No new variables or dependencies. Stop before 2C.
+
+## Phase 2A handover (historical)
+
+Local work covers authentication and membership, inventory models and scope, offline identity and receipts, search, preferences, notification recipients, worker configuration and assistant disclosures. No dependencies or database migrations. Verified 08 and 33 locally. Issue 10 remains open for the [owner checklist](WORKSPACE_CHAT.md#phase-2a-owner-checklist). Review [test evidence](EVALUATION.md#phase-2a-local-verification) and decisions D55–D57. No cloud actions, secrets, data deletion, commits or deployment. Phase 2B was subsequently authorized. Do not infer authorization from this document.
 
 Regression references below are relative to tests or ai-backend/tests. Key files include [auth](../tests/security/authorization.test.mjs), [isolation](../tests/security/inventoryIsolation.test.mjs), [replica](../tests/database/tenancy.test.mjs), [offline](../tests/browser/scenarios.mjs), [chat](../tests/browser/chat.jsx), [gateway](../tests/security/aiGateway.test.mjs), [startup](../tests/ai/workspace-config.test.mjs) and [worker](../ai-backend/tests/test_workspace.py).
 
@@ -34,10 +38,10 @@ Statuses are Pending, In progress, Implemented, Verified, Already resolved, Bloc
 
 | Issue | Original observation | Phase | Priority | Root cause | Status | Regression tests | Verification evidence | Remaining limitations |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 01 | Account lockout cycle | 2B | High | Non-atomic counters survive expiry | Pending | — | — | — |
-| 02 | Forgot password | 2B | High | No reset flow | Pending | — | — | — |
+| 01 | Account lockout cycle | 2B | High | Non-atomic counters survive expiry | Verified | database/recovery, security/authorization | Ten concurrent attempts, five counted, new cycle and successful reset | Shared logins retain one shared lock |
+| 02 | Forgot password | 2B | High | No reset flow | Verified | database/recovery, ai/chat-next | Local email capture, browser form, expiry, single use, demo restrictions and session revocation | Hosted delivery and link tracking unverified |
 | 03 | Rejected staff cannot retry | 2C | High | Rejected state has no recovery transition | Pending | — | — | — |
-| 04 | Session expiry mismatch | 2B | Medium | Rolling session versus fixed selection | Pending | — | — | — |
+| 04 | Session expiry mismatch | 2B | Medium | Rolling session versus fixed selection | Verified | security/authorization, membershipAuth, aiGateway, browser/offline | Fixed deadline across refresh and switches, capped AI grant and offline queue recovery | Remote changes require connectivity or expiry |
 | 05 | Rotated joining code blocks verification | 2C | High | Stored invitation digest becomes invalid | Pending | — | — | — |
 | 06 | Resend failure invalidates usable links | 2C | High | Token replaced before SMTP success | Pending | — | — | — |
 | 07 | Repeated low-stock messages | 2E | High | Full alert scan per movement | Pending | — | — | — |

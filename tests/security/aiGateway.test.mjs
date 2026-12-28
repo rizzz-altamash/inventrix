@@ -98,6 +98,17 @@ test('rejects invalid browser context and configuration before forwarding', asyn
   assert.equal(calls.length, 0);
 });
 
+test('AI grants cannot outlive the authenticated workspace', async () => {
+  const expires = new Date(Date.now() + 12000).toISOString();
+  config.session = async () => ({ user: { ...user, expires } });
+  assert.equal((await handleAccess(request(), config)).status, 204);
+  const token = calls[0][1].headers.Authorization.split('.')[1];
+  assert.equal(JSON.parse(Buffer.from(token, 'base64url')).exp, Math.floor(Date.parse(expires) / 1000));
+  config.session = async () => ({ user, expires: new Date(0).toISOString() });
+  assert.equal((await handleAccess(request(), config)).status, 401);
+  assert.equal(calls.length, 1);
+});
+
 test('unsupported organization identity never reaches AI, even with an old selection', async () => {
   const session = async () => ({ user: { ...user, organizationAccount: false } });
   const input = request({}, JSON.stringify({ question: 'Stock for SKU A' }));

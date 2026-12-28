@@ -25,7 +25,7 @@ await unowned.queue.add({ preserved: true });
 for (const change of [{ organizationAccount: false }, { organizationId: null }, { organizationId: 'legacy' },
   { role: 'staff', permissions: [] }]) {
   const unsupported = { ...user, ...change };
-  sessionStorage.setItem('inventrix.tab.v1', JSON.stringify({
+  sessionStorage.setItem('inventrix.tab.v2', JSON.stringify({
     ...session, user: unsupported, epoch: localStorage.getItem('inventrix.epoch'), keys
   }));
   check(!readTab(), 'unsupported offline session rejected');
@@ -79,7 +79,15 @@ let rejected = false;
 try { await a.enqueue({ ...body, quantity: 8 }); } catch { rejected = true; }
 check(rejected, 'offline overdraft');
 a.close();
-a = await openInventory(user, keys);
+const priorLogin = rememberTab(session, keys);
+invalidateTabs();
+check(!priorLogin() && !readTab(user), 'reset invalidates tab with pending movements');
+sessionStorage.setItem('inventrix.tab.v1', JSON.stringify({
+  ...session, keys, epoch: localStorage.getItem('inventrix.epoch')
+}));
+check(!readTab(user), 'old rolling tab cannot restore');
+rememberTab(session, keys);
+a = await openInventory(user, readTab(user).keys);
 check((await a.read()).pending === 2, 'persisted offline writes');
 for (const change of [{ organizationId: 'b'.repeat(24) }, { id: '2'.repeat(24) }]) {
   const other = await openInventory({ ...user, ...change }, keys);

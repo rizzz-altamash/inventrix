@@ -76,6 +76,8 @@ test('multiple memberships require selection and switching is isolated per login
   assert.equal(await switchOrganization(session, id()), false);
   assert.equal(await switchOrganization(session, b), true);
   assert.equal((await membershipSession(user, first)).role, 'admin');
+  assert.equal((await membershipSession(user, first)).expires, session.expires);
+  assert.ok(Math.abs(Date.parse(session.expires) - Date.now() - 86400000) < 5000);
   assert.equal((await membershipSession(user, second)).role, null);
   assert.equal(await switchOrganization(session, a), true);
   assert.equal((await membershipSession(user, first)).role, 'staff');

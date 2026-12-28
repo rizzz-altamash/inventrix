@@ -1,5 +1,11 @@
 # Architecture decisions
 
+## Phase 2B | Authentication and account recovery
+
+- D58. Serialize password outcomes with a conditional MongoDB update against the checked hash and unlocked account. The fifth consecutive failure starts a 15-minute lock. A failure after expiry starts a new cycle at one. Successful authentication clears the counter. Public demo accounts have the same policy.
+- D59. Send an opaque 30-minute reset secret in the URL fragment. Keep only its digest on an active verified organization user. Require a matching password pair with a letter and a number, at least 12 characters and at most 72 UTF-8 bytes for bcrypt. Only the latest link works. Consume it and increment the credential version atomically. Exclude public demo accounts by reserved address and organization binding.
+- D60. The login selector owns a fixed 24-hour deadline and credential version. JWT refresh and organization switches cannot extend it. Pass the deadline on the verified member because NextAuth v4 removes top-level expiry in server contexts. Cap AI grants at this deadline. Invalidate tab unlocks without changing the encrypted inventory or queue keys. Offline devices cannot learn of a remote reset until reconnection.
+
 ## Phase 2A | Organization-only inventory and AI privacy, 2026-12-28
 
 - D55. Retire the shared inventory namespace, including old sessions and offline unlocks. The owner reports clearing historical Atlas records. This provides no evidence about existing browsers. Preserve both historical stores without opening, converting or replaying their contents. Keep the replay rejection marker. Membership grants remain authoritative even when historical account fields exist.

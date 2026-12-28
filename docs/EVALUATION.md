@@ -1,5 +1,16 @@
 # Evaluation protocol
 
+## Phase 2B local verification
+
+Base 171da14 with local changes. Node reported 94 security results, 19 existing database and AI integration results, five [recovery results](../tests/database/recovery.test.mjs) including the parent, and two Chromium workflows. Total 120 passed, zero failed, zero runner skips. Counts include parent tests and overlapping functionality. The recovery file was run separately from the initial database glob. Reruns of the expanded browser and NextAuth cases count once.
+
+- Ten simultaneous failed outcomes stopped at five. An active lock rejected success. An expired lock restarted at one. Correct credentials cleared the counter.
+- A loopback replica tested rate limits, generic responses, demo and unverified account restrictions, digest storage, expiration, replacement, password policy, one winner under concurrent consumption, replay rejection and invalidation of two selectors. A fresh selector worked and the queue key survived. SMTP was intercepted locally.
+- The [browser walkthrough](../tests/ai/demo.html) exercised the demo chooser, dashboard, forgotten password form with an unknown address and a synthetic reset fragment with a preseeded digest. The fragment disappeared before password submission. Session tests covered stale grants, switching, refresh and expiry. Chromium restored two pending movements after local tab invalidation and rejected old rolling unlocks.
+- The signed gateway used local FastAPI and simulated providers. No live SMTP, hosted data, Gemini requests, extended evaluation or standalone Python suite. ESLint and the isolated Next.js production build passed with 44 static pages. Temporary workspace root and stale Browserslist warnings were nonblocking.
+
+For a focused rerun from Git Bash, configure the disposable MongoDB and Chrome executable paths described below and run `node --test tests/database/recovery.test.mjs`, `npm run test:security` and `npm run test:offline`. The database glob now includes recovery. Use synthetic accounts only.
+
 ## Phase 2A local verification
 
 2026-12-28, baseline 35e0a7f plus local Phase 2A edits. The counts below replace no historical results.

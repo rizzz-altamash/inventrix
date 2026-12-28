@@ -44,7 +44,8 @@ const UserSchema = new mongoose.Schema({
   lastLogin: Date,
   loginAttempts: { type: Number, default: 0 },
   lockUntil: Date,
-  passwordResetToken: String,
+  credentialVersion: { type: Number, default: 0 },
+  passwordResetToken: { type: String, select: false },
   passwordResetExpires: Date,
   emailVerified: { type: Boolean, default: false },
   // Missing for the original test accounts. Never infer organization rights from global roles.

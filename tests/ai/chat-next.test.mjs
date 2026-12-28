@@ -54,6 +54,12 @@ for (const workspace of [false, true]) test('NextAuth through the chat route, wo
     assert.match(replica, /^inventrix_[a-f0-9]{32}$/);
     const uri = `mongodb://127.0.0.1:${port}/${name}?directConnection=true&replicaSet=${replica}`;
     if (workspace) {
+      const { tokenDigest } = await import('../../lib/emailVerification.js');
+      await db.collection('users').insertOne({
+        email: 'recovery@example.invalid', password: await bcrypt.hash(randomUUID(), 4),
+        organizationAccount: true, isActive: true, emailVerified: true,
+        passwordResetToken: tokenDigest('b'.repeat(64)), passwordResetExpires: new Date(Date.now() + 600000)
+      });
       await createAccounts(db, true);
       await seedInventory(db, true);
     }

@@ -2,6 +2,10 @@
 
 The dashboard has one workspace assistant. Next.js authenticates each turn. FastAPI uses Gemini 3.5 Flash-Lite to choose an operation and compose verified facts. MongoDB supplies stock and totals. Gemini Embedding 2 and Qdrant supply real workspace agreement matches after a separate publication. Six public demonstration accounts use the normal signed-in dashboard. The optional supplier picker uses a separate fixed synthetic dataset. The old loopback launchers are development fixtures.
 
+## Phase 2B session checks
+
+The gateway caps short-lived AI grants at the original login deadline. Password reset invalidates older login selections on their next server check. Reauthenticate after reset or expiry. Old temporary PDF IDs belong to the previous login. Inventory encryption keys and queued movements remain recoverable by the same authorized user and organization.
+
 ## Phase 2A owner checklist
 
 Keep credentials out of chat, terminal output, screenshots and version control. Perform these steps privately with separate authorization for deployment changes. Local tests cannot confirm rotation or hosted grants.

@@ -1,5 +1,11 @@
 # Implementation status
 
+## Phase 2B | Authentication and recovery
+
+Starting revision 171da14, clean. Issues 01, 02 and 04 are locally implemented. See [tracking](PHASE_2_STABILIZATION.md), decisions D58–D60, [architecture](ARCHITECTURE.md#phase-2b-login-lifetime-and-recovery) and [tests](EVALUATION.md#phase-2b-local-verification). The earlier 2A approval boundary is historical. Stop for approval before 2C.
+
+No new service, dependency, environment variable or data migration. Keep existing onboarding, NEXTAUTH_URL, SMTP and authentication settings. Refresh online once after upgrade for the new offline unlock record. Encrypted databases and pending edits remain untouched. Actual inbox delivery and provider tracking settings require separate owner verification. Earlier credential rotation remains outstanding. Avoid rolling back to a version that ignores credential versions while pre-reset sessions exist.
+
 ## 2026-12-28 | Phase 2A organization access, credentials and AI privacy
 
 Phase 2A is implemented locally from the clean 35e0a7f baseline. [The register](PHASE_2_STABILIZATION.md) assigns all 35 issues to gates 2A–2K. Earlier entries are historical. The owner reports clearing old MongoDB records. No live verification or device cleanup was performed.

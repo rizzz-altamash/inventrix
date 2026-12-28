@@ -24,6 +24,7 @@ async function readSession(options) {
 }
 
 const User = {
+  async updateOne(filter) { return { matchedCount: Number(filter.password === account.password) }; },
   async exists(query) {
     assert.equal(query.organizationAccount, true);
     return account?.organizationAccount && account.emailVerified && account.isActive;
@@ -119,7 +120,7 @@ const mocks = {
   'lib/membershipSession': {
     startSelection: async () => 'selected',
     membershipSession: async (profile, selectionId) => selectionId === 'selected' ? {
-      id, selectionId, organizationId: id, membershipId: productId, organizationAccount: true,
+      id, selectionId, expires: new Date(Date.now() + 60000).toISOString(), organizationId: id, membershipId: productId, organizationAccount: true,
       role: profile.role, permissions: profile.permissions
     } : null,
     approvedOrganizations: async () => [],
@@ -214,7 +215,11 @@ test('credentials sign-in and update cannot inject identity, roles or permission
   const update = await authOptions.callbacks.jwt({
     token, trigger: 'update', session: { sub: 'other', role: 'admin', permissions: ['manage_users'] }
   });
-  assert.deepEqual(update, { sub: id, selectionId: 'selected' });
+  assert.deepEqual(update, { sub: id, selectionId: 'selected', deadline: user.deadline });
+  assert.ok(user.deadline > Date.now() + 86390000);
+  const refreshed = await authOptions.callbacks.jwt({ token, trigger: 'update', session: { deadline: user.deadline + 9999999 } });
+  const jwt = await authOptions.jwt.encode({ secret, token: refreshed });
+  assert.equal((await authOptions.jwt.decode({ secret, token: jwt })).exp, Math.floor(user.deadline / 1000));
   const session = await readSession(authOptions);
   assert.equal(session.user.role, 'staff');
   assert.equal(session.user.password, undefined);
