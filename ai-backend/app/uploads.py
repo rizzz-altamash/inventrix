@@ -18,6 +18,7 @@ from pydantic import Field
 from qdrant_client import models
 
 from .agents.guards import normalize, safe_content
+from .document_items import extract
 from .document_answers import describe, summarize, compare, intent
 from .ingestion.extraction import IngestionError, read_pages
 from .providers.contracts import ProviderFailure
@@ -55,7 +56,7 @@ def chunks(pages):
         heading = ""
         current = ""
         for raw in page.splitlines():
-            line = " ".join(raw.split())
+            line = " | ".join(" ".join(cell.split()) for cell in raw.strip().split("\t"))
             if not line:
                 continue
             title = len(line) <= 100 and (line.isupper() or line.endswith(":") or re.match(
@@ -278,8 +279,9 @@ class Uploads:
         if action:
             files = await cloud_call(read_files, self.client, *scope(claims, item.login), item.documents)
             if action == "compare":
-                result = await read_stock(item)
-                response = await asyncio.to_thread(compare, question, files, result)
+                refs = await asyncio.to_thread(extract, files)
+                result = await read_stock(item, refs)
+                response = await asyncio.to_thread(compare, question, refs, result)
             elif action == "summary":
                 response = summarize(question, files)
             else:

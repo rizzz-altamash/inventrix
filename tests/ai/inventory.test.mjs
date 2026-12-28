@@ -103,13 +103,48 @@ test(agent ? 'agent joins signed reads and PDF evidence (' + mode + ')' :
   });
   let count = 0;
   for await (const line of createInterface({ input: child.stdout })) {
-    const grant = await issueToolGrant(request, config, JSON.parse(line));
+    const call = JSON.parse(line);
+    if (call.tool === 'match_document_stock') {
+      const tenant = id(), membership = id();
+      await Organization.collection.insertOne({ _id: tenant, status: 'active' });
+      await Membership.collection.insertOne({ _id: membership, organizationId: tenant, userId,
+        status: 'approved', role: 'staff', permissions: ['view_inventory'] });
+      const local = { ...base, organizationId: tenant };
+      await Product.collection.insertMany([
+        ...Array.from({ length: 1500 }, (_, i) => ({ ...local, sku: 'AA-' + i, name: 'Other ' + i, currentStock: 1 })),
+        { ...local, sku: 'BAD-1', name: 'Invalid', currentStock: -1 },
+        { ...local, sku: 'SKU-100', name: 'Blue Pen', currentStock: 7 },
+        { ...local, sku: 'EMPTY-2', name: 'Black Pen', currentStock: 0 },
+        { ...local, sku: 'OLD-1', name: 'Archived Pen', currentStock: 15, status: 'archived' },
+        { ...base, organizationId: other, sku: 'SKU-100', name: 'Blue Pen', currentStock: 999 },
+        { ...base, organizationId: other, sku: 'ONLY-7', name: 'Foreign Only', currentStock: 60 },
+        { ...local, organizationId: [tenant, other], sku: 'MIX-1', name: 'Mixed', currentStock: 57 }
+      ]);
+      const staff = { ...user, organizationId: String(tenant), membershipId: String(membership),
+        role: 'staff', permissions: ['view_inventory'] };
+      let token;
+      await handleChat(new Request(origin + '/api/ai/chat', {
+        method: 'POST', headers: { origin, 'Content-Type': 'application/json',
+          'X-Inventrix-Workspace': workspaceKey(staff) },
+        body: JSON.stringify({ documents: ['1'.repeat(32)], question: 'Are PDF items in stock?' })
+      }), { ...config, enabled: true, mode: 'workspace', service: 'http://127.0.0.1:8000',
+        session: async () => ({ user: staff }), send: async (url, options) => {
+          assert.equal(url.pathname, '/v1/documents');
+          token = JSON.parse(options.body).grant;
+          return new Response(null, { status: 503 });
+        } });
+      assert.ok(token);
+      send(token);
+      count++;
+      continue;
+    }
+    const grant = await issueToolGrant(request, config, call);
     assert.ok(grant.token, 'Expected authorized fixture');
     send(grant.token);
     count++;
   }
   assert.equal(await closed, 0);
-  assert.equal(count, agent ? 2 : 10);
+  assert.equal(count, agent ? 2 : 11);
   if (!agent) {
     const { port, name, client } = mongoose.connection;
     const replica = client.options.replicaSet;

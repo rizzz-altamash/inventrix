@@ -7,7 +7,9 @@ import re
 from pymongo import AsyncMongoClient, monitoring
 
 from app.security.access import AccessVerifier
-from app.tools.inventory import execute_inventory
+from app.document_answers import compare
+from app.document_items import extract
+from app.tools.inventory import document_stock, execute_inventory
 
 
 class Reads(monitoring.CommandListener):
@@ -64,6 +66,18 @@ async def main():
             "type", "quantity", "previousStock", "newStock", "timestamp",
         }
         assert listener.operations == ["find"] * 11
+
+        refs = extract([[{"document": "1" * 32, "page": 2,
+                          "quote": "SKU-100, ONLY-7, OLD-1, MIX-1\nBlack Pen\nForeign Only"}]])
+        print(json.dumps({"tool": "match_document_stock"}), flush=True)
+        grant = verifier.verify_document_stock(json.loads(input()))
+        result = await document_stock(grant, client.inventrix_fixture, refs)
+        assert result.status == "ok"
+        assert [(row.sku, row.currentStock) for row in result.rows] == [("SKU-100", 7), ("EMPTY-2", 0)]
+        answer = compare("Are PDF items in stock?", refs, result)
+        assert answer["status"] == "partial" and len(answer["products"]) == 2
+        assert "7 units" in answer["text"] and "out of stock, 0 units" in answer["text"]
+        assert listener.operations[11:] == ["find", "find"]
 
 
 if __name__ == "__main__":

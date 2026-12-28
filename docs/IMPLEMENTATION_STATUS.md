@@ -1,5 +1,9 @@
 # Implementation status
 
+## Phase 2G | PDF inventory matching
+
+Starting revision 996a3ba. Issues 25, 26 and 31 cover single-pass identifiers, exact descriptions and bounded active stock queries. See [register](PHASE_2_STABILIZATION.md), D74–D75 and [local evidence](EVALUATION.md#phase-2g-local-verification). No migration, new dependency or environment change. Hosted query performance remains unverified. Issue 10 still requires owner confirmation. Stop before 2H.
+
 ## Phase 2E.1 and Phase 2F | Local verification
 
 Started from 541cfdc with the uncommitted 2E work preserved. Three hardening changes cover monetary precision, alert batch fairness and signed CSV deltas. Issues 20–22 cover paginated snapshot delivery, inventory freshness and temporary recovery. Review [architecture](ARCHITECTURE.md#phase-2f-inventory-synchronization), decisions D71–D73, [evidence](EVALUATION.md#phase-2f-local-verification), [rollout](DATABASE_VERIFICATION.md#phase-2f-rollout) and the [register](PHASE_2_STABILIZATION.md). No new dependency, migration or required environment setting. Production streaming, email delivery, index and credential checks remain external. Stop before 2G.

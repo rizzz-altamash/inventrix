@@ -69,7 +69,7 @@ async def test_signed_pdf_lifecycle(key):
     setup(db)
     login = "a" * 64
     payload = dict(login=login, filename="Vendor terms.pdf",
-                   pdf=pdf("Payment within 14 days.", "Delivery takes 12 calendar days."))
+                   pdf=pdf("Payment within 14 days. SKU: SKU-100.", "Delivery takes 12 calendar days."))
     upload, ask = "/v1/upload", "/v1/documents"
 
     async def post(path, item, status=200, **claims):
@@ -131,6 +131,25 @@ async def test_signed_pdf_lifecycle(key):
                 await post(ask, dict(login=login, documents=selected if args else selected[::-1],
                                      question=compare_question, grant=grant["Authorization"][7:]), 403)
             state.planner.request.assert_not_awaited()
+            state.inventory = Mock()
+            grant = bearer(key, typ="inventrix-tool+jwt", role="staff", scope="inventory:read",
+                           omit="action", exp=int(time.time()) + 5,
+                           call={"tool": "match_document_stock", "digest": digest})
+            comparison = dict(login=login, documents=selected, question=compare_question,
+                              grant=grant["Authorization"][7:])
+            async def targeted(collection, query, projection, order, limit, **options):
+                if "sku" not in query:
+                    return []
+                assert query["sku"] == {"$in": ["SKU-100"]}
+                return [dict(name="Blue Pen", sku="SKU-100", currentStock=7, minimumStock=1)]
+            with patch("app.tools.inventory._find", side_effect=targeted) as lookup:
+                matched = await post(ask, comparison)
+                assert len(matched["products"]) == 1 and "7 units" in matched["text"]
+                assert matched["sources"][0]["document"] == file["document"]
+                assert matched["sources"][0]["page"] == 1 and "SKU-100" in matched["sources"][0]["quote"]
+                calls = lookup.await_count
+                await post(ask, comparison, 401)
+                assert lookup.await_count == calls
             point = db.scroll(COLLECTION, limit=1)[0][0]
             original = point.payload["sealed"]
             db.set_payload(COLLECTION, payload={"sealed": "tampered"}, points=[point.id])

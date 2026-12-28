@@ -225,7 +225,7 @@ async def dispatch(request: Request):
                     if request.url.path == "/v1/upload":
                         return await state.uploads.publish(claims, body)
 
-                    async def read_stock(item):
+                    async def read_stock(item, refs):
                         grant = state.access_verifier.verify_document_stock(item.grant)
                         binding = ":".join([item.login, ",".join(item.documents), item.question])
                         if (grant.call.digest != sha256(binding.encode()).hexdigest() or
@@ -233,7 +233,7 @@ async def dispatch(request: Request):
                                 (claims.org, claims.role, claims.sub, claims.membership)):
                             raise HTTPException(403)
                         await consume(state.security, grant)
-                        return await document_stock(grant, state.inventory)
+                        return await document_stock(grant, state.inventory, refs)
 
                     return await state.uploads.ask(claims, body, state.planner, read_stock)
                 if request.url.path == "/v1/recruiter":

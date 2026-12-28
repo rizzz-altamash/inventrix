@@ -1,5 +1,10 @@
 # Architecture decisions
 
+## Phase 2G
+
+- D74. Parse labeled and standalone identifiers together. Keep hyphens inside codes. Resolve a name alone only when the entire candidate matches one active product. A conflicting description prevents a positive stock claim. Group repeated products and preserve their cited pages.
+- D75. Derive literal lookup values from authorized attachments on the server. Keep the signed comparison capability and fixed read projection. Use bounded equality batches and withhold stock if candidate validation or overflow prevents a reliable choice. Leave ordinary summary limits unchanged.
+
 ## Phase 2E.1 and 2F
 
 - D71. Validate catalog precision in the API and model. Use integer minor units and suppress unproven amounts. Export adjustment targets separately. Store failed reader IDs separately from successful deliveries until a notification round finishes.

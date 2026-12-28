@@ -4,7 +4,11 @@ Baseline main at 35e0a7f on 2026-12-28. The prior audit's 456 passing tests are 
 
 ## Execution and handover
 
-Authorization extends through 2F only. See [local evidence](EVALUATION.md#phase-2f-local-verification). Obtain explicit approval for each later phase. Start with AGENTS.md, current status and revision, architecture, decisions, roadmap, evaluation and source. Recheck each reported cause before editing. Preserve local changes. Use disposable fixtures and no paid dependencies. Keep real environment files, credentials, cloud services, live data, Git history and deployment untouched. No real mail, live Gemini calls or extended evaluation. Request separate approval before deleting a file. Finish each phase with regressions, lint, isolated build, evidence, limitations, owner steps and a stop for review. Keep the owner report in Hinglish and repository documentation in English.
+Authorization extends through 2G only. See [local evidence](EVALUATION.md#phase-2g-local-verification). Obtain explicit approval for each later phase. Start with AGENTS.md, current status and revision, architecture, decisions, roadmap, evaluation and source. Recheck each reported cause before editing. Preserve local changes. Use disposable fixtures and no paid dependencies. Keep real environment files, credentials, cloud services, live data, Git history and deployment untouched. No real mail, live Gemini calls or extended evaluation. Request separate approval before deleting a file. Finish each phase with regressions, lint, isolated build, evidence, limitations, owner steps and a stop for review. Keep the owner report in Hinglish and repository documentation in English.
+
+## Phase 2G handover
+
+Clean base 996a3ba. Review D74–D75, the [extractor](../ai-backend/app/document_items.py), [comparison](../ai-backend/app/document_answers.py), [read tool](../ai-backend/app/tools/inventory.py) and [fixtures](../ai-backend/tests/test_document_items.py). Authorized upload evidence supplies the keys. The existing signed grant controls the stock read. No dependency, migration or environment change. 25 verified locally, issue 10 awaiting owner action and nine pending. Stop before 2H.
 
 ## Phase 2E.1 and 2F handover
 
@@ -78,13 +82,13 @@ Statuses are Pending, In progress, Implemented, Verified, Already resolved, Bloc
 | 22 | Transient sync failure persists | 2F | High | Retry conditions exclude cached idle users | Verified | browser/sync-hook, browser/scenarios, security/stabilization | 503 recovery without reload, separate windows, FIFO, logout and lease recovery | Storage and identity failures need intervention |
 | 23 | Invalid offline edits block FIFO | 2D | Medium | Validation happens too late | Verified | browser/scenarios, security/stockRules, database/tenancy | Invalid edits leave queue unchanged. Archive refusal blocks the head until review | Older incompatible operations require manual review |
 | 24 | Inconsistent offline chat grace | 2I | Medium | Attachment threads cleared immediately | Pending | — | — | — |
-| 25 | Contradictory SKU results | 2G | High | Overlapping identifier matches | Pending | — | — | — |
-| 26 | Wrong variant matched | 2G | High | Name fallback ignores conflicting identifiers | Pending | — | — | — |
+| 25 | Contradictory SKU results | 2G | High | Overlapping identifier matches | Verified | test_document_items, test_uploads | One SKU-100 result with seven units and a page citation | Requires extractable text |
+| 26 | Wrong variant matched | 2G | High | Name fallback ignores conflicting identifiers | Verified | test_document_items, ai/inventory | Variants, conflicts and duplicate names withhold uncertain stock | Exact names only |
 | 27 | Hinglish delivery treated as file count | 2H | High | Broad count classifier | Pending | — | — | — |
 | 28 | Generic PDF highlights | 2H | High | Sentence selection ignores question topic | Pending | — | — | — |
 | 29 | PDF mode misroutes inventory questions | 2H | High | Limited routing and reference resolution | Pending | — | — | — |
 | 30 | Partial hybrid coverage | 2I | Medium | Six-search bound | Pending | — | — | — |
-| 31 | PDF comparison caps inventory at 1,000 | 2G | Medium | Full catalog scan | Pending | — | — | — |
+| 31 | PDF comparison caps inventory at 1,000 | 2G | Medium | Full catalog scan | Verified | test_document_items, inventory_replica, ai/inventory | Two targeted reads with 1,500 filler rows and isolated tenants | 64 references and ten results. Check hosted query plans |
 | 32 | Recruiter stock differs from dashboard | 2I | High | Independent fixed dataset | Pending | — | — | — |
 | 33 | External Gemini processing privacy | 2A | High | Incomplete disclosure across submission surfaces | Verified | browser/chat and test_uploads | Chromium checked workspace, recruiter, attached files and upload notices | Only fictional data approved for portfolio use |
 | 34 | Physical deletion lags expiry | 2J | Medium | Periodic cleanup depends on runtime | Pending | — | — | — |

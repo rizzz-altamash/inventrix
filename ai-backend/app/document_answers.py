@@ -4,6 +4,7 @@ import re
 from collections import defaultdict
 
 from .agents.guards import safe_content
+from .document_items import MAX_RESULTS, References, extract, normalize_name
 from .providers.generation import answer_language
 
 FILES = re.compile(r"\b(?:pdfs?|files?|documents?|attachments?|uploaded|attached)\b", re.I)
@@ -11,8 +12,6 @@ COUNT = re.compile(r"\b(?:how many|number of|count|kitn[aei]|list|which|names?|k
 SUMMARY = re.compile(r"\b(?:summari[sz]\w*|summary|summaries|overview|main points?|highlights?|"
                      r"key (?:points?|details|takeaways)|saar|short mein|brief|gist|what (?:is|are) .*about)\b", re.I)
 STOCK = re.compile(r"\b(?:inventory|stocks?|warehouse|available|availability|uplabdh|bacha|bache)\b", re.I)
-SKU = re.compile(r"\bsku(?:\s*[:#-]\s*|\s+)([a-z0-9-]{1,64})\b", re.I)
-WORD = re.compile(r"[\w-]+")
 
 
 def intent(question, has_grant):
@@ -83,69 +82,55 @@ def summarize(question, files):
     return response("\n".join(lines), sources)
 
 
-def mentions(files, products):
-    """Resolve labeled SKUs, standalone codes and exact names. Never infer similar names."""
-    codes = defaultdict(list)
-    names = defaultdict(list)
-    for product in products:
-        codes[product.sku].append(product)
-        name = " ".join(product.name.casefold().split())
-        if len(name) >= 3 and WORD.search(name):
-            names[name].append(product)
-    longest = max(map(len, names), default=0)
-    for group in files:
-        for row in group:
-            text = " ".join(row["quote"].casefold().split())
-            for match in SKU.finditer(text):
-                code = match[1].upper()
-                if code not in {"IS", "AND", "FOR", "NUMBER", "CODE"}:
-                    yield code, codes.get(code, []), row
-            for token in WORD.finditer(text):
-                code = token[0].upper()
-                if code in codes and len(code) >= 3 and re.search(r"[A-Z]", code) and re.search(r"\d", code):
-                    yield code, codes[code], row
-            # The longest exact name at a position wins, e.g. "Blue pen XL" over "Blue pen".
-            end = 0
-            tokens = list(WORD.finditer(text))
-            for i, token in enumerate(tokens):
-                if token.start() < end:
-                    continue
-                name = None
-                for j in range(i, len(tokens)):
-                    if tokens[j].end() - token.start() > longest:
-                        break
-                    candidate = text[token.start():tokens[j].end()]
-                    if candidate in names:
-                        name = candidate
-                        end = tokens[j].end()
-                if name:
-                    yield name, names[name], row
-
-
 def compare(question, files, result):
     hindi = answer_language(question) == "hinglish"
     if result.status != "ok":
-        return response("I could not verify the full inventory. Ask about a specific SKU.",
-                        status="partial")
-    sources, lines, products = [], [], []
-    seen = set()
-    partial = False
-    for label, matches, row in mentions(files, result.rows):
-        product = matches[0] if len(matches) == 1 else None
-        key = product.sku if product else label
-        if key in seen:
+        return response("I could not verify all candidate rows. Ask about a specific SKU.", status="partial")
+    refs = files if isinstance(files, References) else extract(files)
+    codes, names = defaultdict(list), defaultdict(list)
+    for product in result.rows:
+        codes[product.sku].append(product)
+        names[normalize_name(product.name)].append(product)
+
+    # Group repeated references by resolved identity, retaining distinct page evidence.
+    groups = {}
+    unresolved = False
+    for item in refs.items:
+        matches = codes[item.sku] if item.sku else names[item.name]
+        if not item.sku and not matches:
+            unresolved = True
             continue
-        if len(lines) >= 10:
-            partial = True
-            lines.append("Showing the first 10 matches.")
+        product = matches[0] if len(matches) == 1 else None
+        key = item.sku or (product.sku if product else item.name)
+        reason = None
+        if item.ambiguous:
+            reason = "ambiguous SKU references"
+        elif not matches:
+            reason = "active SKU nahi mila" if hindi else "no active SKU match"
+        elif not product:
+            reason = "ek se zyada matches mile" if hindi else "ambiguous product name or code"
+        elif item.sku and item.name and normalize_name(product.name) != item.name:
+            reason = "SKU aur naam alag hain" if hindi else "SKU and description disagree"
+        entry = groups.setdefault(key, {"product": product, "reason": reason, "pages": []})
+        if reason:
+            entry["reason"] = reason
+        if item.source not in entry["pages"]:
+            entry["pages"].append(item.source)
+
+    sources, lines, products = [], [], []
+    limited = refs.truncated
+    partial = unresolved
+    for key, entry in groups.items():
+        if not safe_content(key):
+            raise PermissionError
+        if len(lines) == MAX_RESULTS:
+            limited = True
             break
-        seen.add(key)
-        if product is None:
+        row = entry["pages"][0]
+        product = entry["product"]
+        if entry["reason"]:
             partial = True
-            reason = "ambiguous product name or code" if matches else "no active SKU match"
-            if hindi:
-                reason = "ek se zyada matches mile" if matches else "active SKU nahi mila"
-            lines.append(f"{label} — {reason}" + cite(sources, row))
+            lines.append(f"{key} — {entry['reason']}. Confirm the SKU." + cite(sources, row))
             continue
         if not safe_content(product.name) or not safe_content(product.sku):
             raise PermissionError
@@ -157,8 +142,20 @@ def compare(question, files, result):
         lines.append(f"{product.name} (SKU {product.sku}) — {status}, {product.currentStock} units"
                      + cite(sources, row))
     if not lines:
+        if limited:
+            return response("Too many possible references. Please specify a SKU.", status="partial")
         return response("I couldn't verify any exact SKU or product name in the attached PDFs. "
                         "Please provide a SKU to check stock.", status="insufficient")
-    title = "Synced inventory se exact matches" if hindi else "Synced inventory · exact SKU or name matches"
-    return response("\n".join([title, *lines]), sources, "partial" if partial else "ok", products,
+    for i, entry in enumerate(groups.values()):
+        if i >= len(lines):
+            break
+        for row in entry["pages"][1:]:
+            if row not in sources and len(sources) == MAX_RESULTS:
+                limited = True
+                break
+            lines[i] += cite(sources, row)
+    if limited or unresolved:
+        lines.append("Coverage is incomplete. Check individual SKUs for omitted items.")
+    title = "Synced inventory se tulna" if hindi else "Synced inventory · PDF comparison"
+    return response("\n".join([title, *lines]), sources, "partial" if partial or limited else "ok", products,
                     result.retrieved_at.isoformat().replace("+00:00", "Z"))

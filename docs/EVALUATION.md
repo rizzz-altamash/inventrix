@@ -1,5 +1,13 @@
 # Evaluation protocol
 
+## Phase 2G local verification
+
+Base 996a3ba. Final targeted runs passed 249 tests with zero failures and zero runner skips. Repetitions count once. ESLint passed. The isolated production build generated 45/45 pages with a nested workspace-root warning. Node reported module-type detection on the gateway.
+
+- From ai-backend, run `.venv/Scripts/python.exe -m pytest -q -W error tests/{test_inventory,test_chat,test_agent,test_application_chat,test_workspace,test_uploads,test_document_items,test_access}.py` in Git Bash. 137 passed. Synthetic cases cover single and repeated identifiers, case, punctuation, pipe and tab tables, multiple suppliers and pages, zero stock, duplicate names, conflicting variants, invalid candidates, overflow and batch bounds. A generated PDF went through signed FastAPI upload and comparison with local Qdrant and mocked providers and inventory reads. SKU-100 returned once at seven units with page one evidence. Replay failed before another lookup.
+- From the repository root, `node --test tests/security/*.test.mjs` passed 111. With INVENTRIX_MONGOD pointing to the disposable fixture binary, `node --test --test-concurrency=1 tests/ai/inventory.test.mjs` passed one signed gateway and Python integration. The local MongoDB replica recorded two comparison finds, one per key type, with 1,500 filler products and an unrelated malformed record. Only the owned active seven-unit and zero-unit products returned. Archived, foreign and malformed ownership rows stayed excluded. An initial fixture placed extra products in the summary tenant. The corrected fixture separates those tenants and preserves the original summary assertions.
+- These are separate integration paths. No live Atlas, Gemini, Qdrant Cloud, SMTP, browser workflow or extended evaluation ran for 2G. Review [query plans](DATABASE_VERIFICATION.md#phase-2g-rollout) before extrapolating to hosted workloads.
+
 ## Phase 2F local verification
 
 Phase 2E.1 and 2F used the local working tree based on 541cfdc. The final targeted Node suites reported 111 security results, 28 disposable database and signed integration results and two Chromium workflows, 141 results including parent tests. No unresolved failures or runner skips. Repeated runs count once. ESLint and the isolated Next.js production build passed with 45/45 generated pages and the dynamic snapshot route. The nested temporary build reported a workspace-root warning. The 35-row tracker, changed documentation links and whitespace checks passed. The previous Python suite is not included in this count. No live SMTP, Atlas, Gemini, Qdrant, production browser or extended evaluation.

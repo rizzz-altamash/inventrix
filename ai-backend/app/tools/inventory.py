@@ -3,6 +3,7 @@
 import asyncio
 import time
 from datetime import UTC, datetime, timedelta
+from itertools import batched
 
 from bson import ObjectId
 from fastapi import HTTPException
@@ -10,6 +11,7 @@ from pydantic import ValidationError
 from pymongo.asynchronous.database import AsyncDatabase
 from pymongo.errors import PyMongoError
 
+from ..document_items import MAX_ITEMS, References
 from ..security.access import AccessVerifier, DocumentStockClaims, ToolClaims
 from .contracts import (
     Counts, Details, DetailsCall, LowStockCall, Movement, MovementsCall,
@@ -28,8 +30,8 @@ def _validate(schema, document):
     return schema.model_validate(fields)
 
 
-async def _find(collection, query, projection, order, limit):
-    cursor = collection.find(query, projection, max_time_ms=1200).sort(order).limit(limit)
+async def _find(collection, query, projection, order, limit, **options):
+    cursor = collection.find(query, projection, max_time_ms=1200, **options).sort(order).limit(limit)
     async with cursor:
         return await cursor.to_list(length=limit)
 
@@ -54,16 +56,17 @@ async def execute_inventory(token: str, verifier: AccessVerifier, db: AsyncDatab
         raise HTTPException(503) from None
 
 
-async def document_stock(grant: DocumentStockClaims, db: AsyncDatabase) -> Result:
+async def document_stock(grant: DocumentStockClaims, db: AsyncDatabase, refs: References) -> Result:
     """Called only after verifying a dedicated, document-bound stock grant."""
     try:
         async with asyncio.timeout(2):
-            return await _read(grant, db)
+            return await _read(grant, db, refs)
     except (PyMongoError, TimeoutError, ValidationError, ValueError, KeyError):
         raise HTTPException(503) from None
 
 
-async def _read(grant: ToolClaims | DocumentStockClaims, db: AsyncDatabase) -> Result:
+async def _read(grant: ToolClaims | DocumentStockClaims, db: AsyncDatabase,
+                refs: References | None = None) -> Result:
     call = grant.call
     org = ObjectId(grant.org)
     # Require scalar ownership even for malformed records with array-valued keys.
@@ -78,14 +81,32 @@ async def _read(grant: ToolClaims | DocumentStockClaims, db: AsyncDatabase) -> R
                       rows=tuple(rows), **window)
 
     if isinstance(grant, DocumentStockClaims):
-        docs = await _find(db.products, active, stock, order, SUMMARY_LIMIT + 1)
-        if len(docs) > SUMMARY_LIMIT:
-            return result([], "partial")
-        try:
-            return result([_validate(Stock, doc) for doc in docs])
-        except ValidationError:
-            # A missing row could change name ambiguity. Withhold comparisons.
-            return result([], "partial")
+        if refs is None or len(refs.items) > MAX_ITEMS:
+            raise ValueError("Missing document evidence")
+        keys = {
+            "sku": list(dict.fromkeys(item.sku for item in refs.items if item.sku)),
+            "name": list(dict.fromkeys(item.name for item in refs.items if not item.sku)),
+        }
+        found = {}
+        for field, values in keys.items():
+            for batch in batched(values, 16):
+                if time.time() >= grant.exp:
+                    raise HTTPException(401)
+                query = {**active, field: {"$in": list(batch)}}
+                # Use the binary SKU index. Name equality is case-insensitive, never fuzzy.
+                options = {"collation": {"locale": "en", "strength": 2}} if field == "name" else {}
+                docs = await _find(db.products, query, stock, order, 33, **options)
+                if len(docs) > 32:
+                    return result([], "partial")
+                for doc in docs:
+                    try:
+                        row = _validate(Stock, doc)
+                    except ValidationError:
+                        return result([], "partial")
+                    if row.sku in found and (field == "sku" or found[row.sku] != row):
+                        return result([], "partial")
+                    found[row.sku] = row
+        return result(found.values())
 
     if isinstance(call, SummaryCall):
         projection = {"_id": 0, "currentStock": 1, "minimumStock": 1}

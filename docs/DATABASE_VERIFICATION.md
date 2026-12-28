@@ -1,5 +1,9 @@
 # Tenant database verification and index transition
 
+## Phase 2G rollout
+
+Review query plans on representative synthetic data before scaling. Check organization, active status and SKU equality, then name equality with English collation at strength 2. Bounded returned rows do not guarantee bounded documents examined. A missing compatible index can increase latency. No hosted index changes were made.
+
 ## Phase 2F rollout
 
 Confirm replica-set transaction support and test streaming through the target host before enabling production traffic. Use synthetic workspaces to verify proxy buffering, duration and response size. Pages are 250 rows. Limits are 20,000 active products, 20,000 movements and 32 MiB combined. Do not interpret a size failure as a complete subset. Check refresh latency and database reads for the expected organization size. No database migration is required. No live settings were changed.
