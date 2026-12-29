@@ -4,7 +4,7 @@ import asyncio
 import os
 import socket
 from pymongo import AsyncMongoClient
-from app.providers.quota import reserve, RateLimited
+from app.providers.quota import reserve, RateLimited, quota_scope
 from scripts.publish_recruiter import seed
 from scripts.setup_uploads import setup
 from contextlib import nullcontext
@@ -37,6 +37,22 @@ async def check_storage(corpus):
         for _ in range(4):
             await reserve(store, "generation", False, 12, 450)
         await reserve(store, "embedding", True, 80, 1)
+        hints = {}
+        with quota_scope(store, True, hints):
+            try:
+                await reserve(store, "generation", True, 12, 450)
+            except RateLimited:
+                assert 1 <= int(hints["Retry-After"]) <= 60
+            else:
+                raise AssertionError("Full window admitted")
+        assert len((await store.find_one({"_id": "provider/generation"}))["events"]) == 12
+        shared = client.get_default_database().embedding_fixture
+        batch = await asyncio.gather(*(reserve(shared, "embedding", True, 80, 900, 16)
+                                       for _ in range(48)), return_exceptions=True)
+        assert batch.count(None) == 45 and sum(isinstance(r, RateLimited) for r in batch) == 3
+        await reserve(shared, "embedding", False, 80, 900, 1)
+        ledger = await shared.find_one({"_id": "provider/embedding"})
+        assert sum(row["inputs"] for row in ledger["events"]) == 721
     async with AsyncMongoClient(uri) as client:
         store = client.get_default_database().quota_fixture
         for kind, daily in (("generation", 450), ("embedding", 1)):

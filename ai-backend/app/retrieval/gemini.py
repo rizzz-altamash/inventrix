@@ -9,6 +9,7 @@ from google.genai import errors, types
 
 from ..agents.guards import normalize, safe_content
 from ..providers.quota import embedding
+from ..providers.contracts import RateLimited
 from ..providers.gemini import failure_code
 from .search import RetrievalError
 
@@ -46,7 +47,7 @@ class GeminiEncoder:
                 raise RetrievalError("Unsafe embedding input") from None
         # One Content per input prevents multimodal aggregation into a single vector.
         contents = [types.Content(parts=[types.Part(text=prefix + t)]) for t in texts]
-        embedding()
+        embedding(len(contents))
         self.requests += 1
         self.inputs += len(contents)
         try:
@@ -67,6 +68,8 @@ class GeminiEncoder:
                 raise ValueError
             return (vectors / norms).astype(np.float32)
         except errors.APIError as error:
+            if error.code == 429:
+                raise RateLimited("rate_limited") from None
             raise RetrievalError(failure_code(error)) from None
         except Exception:
             raise RetrievalError("Invalid or unavailable embedding response") from None

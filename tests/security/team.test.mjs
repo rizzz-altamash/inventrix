@@ -201,6 +201,7 @@ test('signed-in staff requesting another business notify only that business afte
   globalThis.teamFixture.user = { ...actor, role: 'staff', id: String(staff) };
   t.mock.method(mongoose.models.AuthBucket.collection, 'findOneAndUpdate', async () => null);
   t.mock.method(Organization.collection, 'findOne', async filter => {
+    assert.deepEqual(filter.publicDemo, { $ne: true });
     assert.equal(filter.joinCodeHash, hashJoinCode(joinCode));
     return { _id: other, name: 'Other Store', settings: { notifyAdminOnJoinRequest: true } };
   });

@@ -11,6 +11,17 @@ from app.retrieval.cloud import COLLECTION, FILTER_FIELDS, CloudIndex, cloud_cli
 from app.retrieval.gemini import GeminiEncoder, gemini_encoder
 from app.retrieval.search import Query, RetrievalError
 from evaluation.corpus import ADMIN, AS_OF, FILES, load_registry
+
+
+def test_embedding_provider_limit_is_not_a_retrieval_miss():
+    from app.providers.contracts import RateLimited
+    from google.genai.errors import APIError
+    api = Mock()
+    api.embed_content.side_effect = APIError(429, {"error": {"message": "private"}})
+    encoder = GeminiEncoder(api)
+    with pytest.raises(RateLimited, match="^rate_limited$"):
+        encoder.encode_documents(["A", "B"])
+    assert encoder.requests == 1 and encoder.inputs == 2
 from evaluation.gemini_retrieval import evaluate, main
 
 

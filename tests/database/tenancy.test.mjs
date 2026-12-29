@@ -634,4 +634,55 @@ test('isolated MongoDB replica set', { timeout: 150000 }, async t => {
     as(a.account, selectA);
     assert.ok(!(await snapshot()).products.some(p => p.sku === 'BIG-0'));
   });
+
+  await t.test('demo restoration rotates inventory IDs and rejects an old queued movement', async () => {
+    const { restoreDemo } = await import('../../scripts/04-restore-demo.mjs');
+    const { createAccounts } = await import('../../scripts/02-create-demo-accounts.mjs');
+    const { seedInventory } = await import('../../scripts/03-seed-demo-inventory.mjs');
+    const { workspaceKey } = await import('../../lib/workspace.js');
+    await createAccounts(db, true);
+    await seedInventory(db, true);
+    const slug = 'demo-juniper-retail';
+    const run = randomUUID();
+    const org = await Organization.findOne({ slug });
+    const account = await User.findById(org.ownerId);
+    const query = { organizationId: org._id, sku: 'SCN-10' };
+    const previous = await Product.findOne(query);
+    const other = { organizationId: { $ne: org._id } };
+    const otherIds = await Product.distinct('_id', other);
+    const membershipIds = await Membership.distinct('_id');
+    const users = await User.distinct('_id');
+    await Product.updateOne(query, { $set: { currentStock: 19 } });
+    const selection = await startSelection(account);
+    assert.equal((await restoreDemo(db, false, slug, run)).sessions, 1);
+    await assert.rejects(restoreDemo(db, true, slug, run), /Unexpired/);
+    await assert.rejects(restoreDemo(db, true, 'normal-workspace', run), /demo slug/);
+    await db.collection('organizationselections').updateOne({ _id: selection }, { $set: { expiresAt: new Date(0) } });
+    assert.equal((await restoreDemo(db, false, slug, run)).status, 'preview');
+    assert.equal((await Product.findOne(query)).currentStock, 19);
+    const failure = t.mock.method(Movement, 'insertMany', async () => { throw Error('fixture rollback'); });
+    try {
+      await assert.rejects(restoreDemo(db, true, slug, run), /fixture rollback/);
+    } finally {
+      failure.mock.restore();
+    }
+    assert.equal((await Product.findById(previous._id)).currentStock, 19);
+    assert.equal((await restoreDemo(db, true, slug, run)).status, 'restored');
+    const fresh = await Product.findOne(query);
+    assert.ok(!fresh._id.equals(previous._id));
+    assert.equal(fresh.currentStock, 4);
+    assert.equal((await restoreDemo(db, true, slug, run)).status, 'already restored');
+    assert.deepEqual(await Product.distinct('_id', other), otherIds);
+    assert.deepEqual(await Membership.distinct('_id'), membershipIds);
+    assert.deepEqual(await User.distinct('_id'), users);
+    as(account, await startSelection(account));
+    const req = request({ productId: String(previous._id), type: 'in', quantity: 5, reason: 'purchase' });
+    req.headers.set('X-Inventrix-Workspace', workspaceKey((await globalThis.readFixtureSession()).user));
+    req.headers.set('Idempotency-Key', randomUUID());
+    assert.equal((await routes['inventory/movement'].POST(req)).status, 404);
+    assert.equal((await Product.findById(fresh._id)).currentStock, 4);
+    assert.equal(await Movement.countDocuments({ organizationId: org._id }), 264);
+    assert.equal(await Product.countDocuments({ organizationId: org._id }), 24);
+    assert.equal(await Category.countDocuments({ organizationId: org._id }), 6);
+  });
 });

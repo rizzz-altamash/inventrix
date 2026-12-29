@@ -36,14 +36,17 @@ class Budget:
         self.times = deque()
         self.pause_until = 0.0
 
-    def admit(self):
+    def check(self):
         now = monotonic()
         while self.times and self.times[0] <= now - 86400:
             self.times.popleft()
         if (now < self.pause_until or len(self.times) >= self.day or
                 (len(self.times) >= self.minute and self.times[-self.minute] > now - 60)):
             raise RateLimited("rate_limited")
-        self.times.append(now)
+        return now
+
+    def admit(self):
+        self.times.append(self.check())
 
     def pause(self):
         self.pause_until = monotonic() + 60

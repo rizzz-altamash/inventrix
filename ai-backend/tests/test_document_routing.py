@@ -117,7 +117,8 @@ async def test_answer(monkeypatch, question, text, status, phrase, reads):
         return Result(tool="match_document_stock", retrieved_at=datetime.now(UTC), status="ok", rows=rows)
     reader = AsyncMock(side_effect=lookup)
     item = json.dumps(dict(login="a"*64, documents=["a"*32], question=question, grant="fixture"))
-    result = await Uploads(None, None).ask(SimpleNamespace(org="o", sub="s", membership="m", role="staff"),
+    storage = SimpleNamespace(count=lambda *args, **kwargs: SimpleNamespace(count=1))
+    result = await Uploads(storage, None).ask(SimpleNamespace(org="o", sub="s", membership="m", role="staff"),
                                           item, None, reader)
     assert result["status"] == status and phrase in result["text"] and reader.await_count == reads
     if status == "ok":

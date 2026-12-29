@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useChatHistory } from './ChatHistory';
 import { ArrowUp, ArrowUpRight, FileUp, LoaderCircle, Plus, Sparkles, X } from 'lucide-react';
+import { rateLimitMessage } from './rateLimit';
 import Response from './Response';
 import PdfUpload from './PdfUpload';
 import RecruiterDemo from './RecruiterDemo';
@@ -183,7 +184,7 @@ export default function Conversation({ request, admin, offline: disconnected, pe
       }
       if (!response.ok) {
         setDraft(question);
-        setError(response.status === 429 ? 'Request limit reached. Try again later.' :
+        setError(response.status === 429 ? rateLimitMessage(response) :
           'Assistant unavailable. Try again shortly.');
         return;
       }
@@ -271,7 +272,11 @@ export default function Conversation({ request, admin, offline: disconnected, pe
           </button>}
         </header>
         {workspace && pickerOpen === 'upload' && !blocked && <PdfUpload request={request}
-          attached={files} onReady={selected => {
+          attached={files} onRevoked={(documentId, message) => {
+            const remaining = files?.filter(file => file.document !== documentId);
+            switchThread(remaining?.length ? { files: remaining } : null);
+            setError(message);
+          }} onReady={selected => {
             if (files) {
               setThread(current => current && ({ ...current, files: selected,
                 turns: current.turns.filter(turn => turn.answer.sources.every(source =>

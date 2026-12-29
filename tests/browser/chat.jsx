@@ -33,6 +33,7 @@ async function scenario() {
     if (payload?.pdf) uploads.push(payload.filename);
     if (payload?.pdf && options.headers['X-Inventrix-Upload'] === 'pdf')
       return Promise.resolve(Response.json({ document: payload.filename, filename: payload.filename, expires: Math.floor(Date.now() / 1000) + expireAfter }));
+    if (payload?.revoke === 'two.pdf') return Promise.resolve(Response.json({ revoked: true, deleted: false }));
     if (payload?.verify) {
       checks++;
       return Promise.resolve(Response.json({ verified: true }));
@@ -183,11 +184,21 @@ async function scenario() {
     if (checks !== before + 1) throw Error('missing attachment verification');
     click('Manage attached PDFs');
     await until(() => select('[aria-label="Remove two.pdf"]'), 'existing files');
-    click('Remove two.pdf');
-    await until(() => !suggestion('Apply selection').disabled, 'removal enabled');
-    suggestion('Apply selection').click();
+    click('Delete two.pdf');
+    await until(() => suggestion('Confirm deletion'), 'explicit deletion confirmation');
+    if (admin) {
+      suggestion('Confirm deletion').click();
+      await until(() => text().includes('Storage cleanup is pending'), 'revocation disclosure');
+      if (text().includes('Selected PDF answer')) throw Error('revoked chat retained');
+    } else {
+      suggestion('Cancel').click();
+      await until(() => !select('[aria-label="Remove two.pdf"]').disabled, 'detach after cancellation');
+      click('Remove two.pdf');
+      await until(() => !suggestion('Apply selection').disabled, 'removal enabled');
+      suggestion('Apply selection').click();
+    }
     await until(() => !select('input[type=file]') && text().includes('1 of 3 PDFs'), 'removed existing PDF');
-    if (uploads.length !== 2 || !text().includes('Selected PDF answer')) throw Error('lost thread or reindexed');
+    if (uploads.length !== 2 || (!admin && !text().includes('Selected PDF answer'))) throw Error('lost thread or reindexed');
     if (admin) {
       const now = Date.now;
       flushSync(() => window.dispatchEvent(new Event('offline')));

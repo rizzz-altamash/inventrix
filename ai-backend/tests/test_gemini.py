@@ -46,6 +46,28 @@ def network(monkeypatch):
 
 
 @pytest.mark.anyio
+async def test_shared_attempts_include_retries_and_skip_local_cooldown(network, monkeypatch):
+    from app.providers.quota import quota_scope
+    from app.providers.usage import Usage
+
+    replies, requests = network
+    replies.extend([503, payload(), 429])
+    admit = AsyncMock()
+    monkeypatch.setattr("app.providers.quota.reserve", admit)
+    store = Mock()
+    async with planner(settings()) as model:
+        with quota_scope(store, True):
+            assert await model("Stock for SKU A?") == Action.STOCK
+            generation = Usage()
+            with pytest.raises(RateLimited):
+                await model.request("Verified facts", model.config, generation)
+            with pytest.raises(RateLimited):
+                await model("Stock for SKU A?")
+            assert generation.attempts == 1 and model.usage.retries == 1
+            assert admit.await_count == len(requests) == 3
+
+
+@pytest.mark.anyio
 async def test_sdk_contract(network):
     replies, requests = network
     replies.append(payload())

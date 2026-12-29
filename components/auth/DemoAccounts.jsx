@@ -52,6 +52,10 @@ export default function DemoAccounts({ page, close }) {
       <button type="button" aria-label="Close demo accounts" onClick={close} className="rounded-xl p-2 hover:bg-slate-100"><X size={18} /></button>
     </header>
     <p className="mt-2 leading-relaxed">Reviewing Inventrix? Copy an email and password to sign in. Try a stock update offline, reconnect to sync, then ask the AI assistant about inventory and supplier agreements.</p>
+    <p className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-xs leading-5 text-amber-950">
+      Shared demo workspaces use synthetic data. Other visitors on your team can see your edits.
+      Use fictional information only. The operator may restore the sample inventory.
+    </p>
     {page === 'signup' && <Link href="/auth/signin#demo" className="mt-2 inline-flex items-center gap-1 font-semibold text-indigo-700">
       Sign in with a demo account <ArrowRight size={15} /></Link>}
     {demoOrganizations.map(({ slug, name, accounts }, index) => {

@@ -84,7 +84,11 @@ Recruiter hybrid planning deduplicates eligible SKU and supplier pairs. A single
 
 The operator publishes Gemini Embedding 2 vectors with 768 dimensions and cosine distance. Historical evaluations use `inventrix_synthetic_ge2_768_v1`, recruiter data uses `inventrix_recruiter_demo_v1` and reviewed organizations share `inventrix_workspace_documents_v1`. The latter two store organization, supplier, SKU list, document, page, version, chunk citation, PDF digest, model and access metadata. Point IDs bind the organization, document, version, content and section. Searches intersect selected documents with current SKU eligibility, supplier, organization, model, access and point IDs, then verify returned payloads. Original PDF sections supply quotes. A cold worker parses the bundled agreements and checks hosted metadata without rebuilding vectors. Missing or inconsistent indexes fail closed. Only test and evaluation fixtures use the local Qdrant engine.
 
-Provider admission reserves attempts atomically in the shared security database using MongoDB server time. A bounded rolling log per operation counts retries and protects a share of capacity for ordinary workspace requests. The [release guide](WORKSPACE_CHAT.md) covers operator permissions and quotas.
+The [demo operator](../scripts/04-restore-demo.mjs) works outside web requests. It verifies an allowlisted organization and team, refuses unexpired logins and replaces only the selected inventory in a transaction. Login and membership identities survive. Old movement requests cannot resolve a replacement product by SKU.
+
+Temporary PDF deletion uses the signed documents route. Next.js supplies login scope. FastAPI checks the owner and document ID in the temporary collection, sets expiry to zero and requests point deletion. The expiry sweep never targets permanent collections. A successful point deletion acknowledges the database operation without certifying disk or backup erasure.
+
+Provider admission reserves attempts atomically in the shared security database using MongoDB server time. A bounded rolling log per operation counts retries and protects a share of capacity for ordinary workspace requests. Embedding events also record input counts. A rejected reservation returns the calculated rolling wait without adding a new event. The [release guide](WORKSPACE_CHAT.md) covers operator permissions and quotas.
 
 ## Phase 1K workspace boundary
 

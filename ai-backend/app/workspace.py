@@ -215,10 +215,11 @@ async def execute(state, claims, item):
 
 async def dispatch(request: Request):
     state = request.app.state
+    hints = {}
     try:
         async with asyncio.timeout(32):
             claims, body = await authenticate(request)
-            with quota_scope(state.security, claims.publicDemo or request.url.path == "/v1/recruiter"):
+            with quota_scope(state.security, claims.publicDemo or request.url.path == "/v1/recruiter", hints):
                 if request.url.path in ("/v1/upload", "/v1/documents"):
                     if not state.uploads:
                         raise HTTPException(424)
@@ -253,14 +254,16 @@ async def dispatch(request: Request):
                 except ValidationError:
                     item = Source.model_validate_json(body)
                 return await execute(state, claims, item)
-    except HTTPException:
+    except HTTPException as error:
+        if error.status_code == 429 and hints:
+            error.headers = hints
         raise
     except ValidationError:
         raise HTTPException(400) from None
     except PermissionError:
         raise HTTPException(403) from None
     except RateLimited:
-        raise HTTPException(429) from None
+        raise HTTPException(429, headers=hints) from None
     except (TimeoutError, ProviderFailure, PyMongoError, RetrievalError, ValueError):
         raise HTTPException(503) from None
 

@@ -2,6 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, Check, FileText, LoaderCircle, X } from 'lucide-react';
+import { rateLimitMessage } from './rateLimit';
 import catalog from '../../ai-backend/app/recruiter_assets/catalog.json';
 
 const all = catalog.map(item => item.sku);
@@ -37,7 +38,7 @@ export default function RecruiterDemo({ request, selectedSkus, onReady, onAccess
       if (active.current !== controller) return;
       if ([401, 403, 409].includes(result.status)) return onAccessLost();
       if (!result.ok) {
-        setError(result.status === 429 ? 'Request limit reached. Please try again later.' :
+        setError(result.status === 429 ? rateLimitMessage(result) :
           result.status === 424 ? 'The sample agreements or inventory are unavailable. Ask the site owner to verify demo setup and read access.' :
           result.status === 404 ? 'Demo documents are unavailable. Check document access.' :
           'The demo could not complete this request. Try again shortly.');

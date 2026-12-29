@@ -1,5 +1,9 @@
 # Implementation status
 
+## Phase 2J | Shared demo operations, temporary uploads and quotas
+
+Base c8effdd. Issues 09, 34 and 35 are verified locally. See the [register](PHASE_2_STABILIZATION.md), D82–D84, [evidence](EVALUATION.md#phase-2j-local-verification) and [restore procedure](WORKSPACE_CHAT.md#phase-2j-operator-restoration). No runtime configuration changes, new dependencies, live restoration or link publication. Existing Juniper links still require separate verification. Issue 10 awaits the owner. Final regression requires approval for 2K.
+
 ## Phase 2I | Chat privacy and recruiter coverage
 
 Starting revision 4bf6577. Issues 24, 30 and 32 cover memory-only reconnect, scoped hybrid batches and published demo product identities. See [register](PHASE_2_STABILIZATION.md), D79–D81, [local evidence](EVALUATION.md#phase-2i-local-verification) and [operator steps](WORKSPACE_CHAT.md#phase-2i-demo-inventory-links). No new dependency, environment setting or Qdrant publication. Existing databases have no verified link list until the operator publishes it. Issue 10 still needs owner confirmation. Stop before 2J.

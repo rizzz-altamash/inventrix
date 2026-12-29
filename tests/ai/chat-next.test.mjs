@@ -266,6 +266,9 @@ for (const workspace of [false, true]) test('NextAuth through the chat route, wo
       assert.match(compared.text, /BIN-24.*no active SKU match/);
       assert.ok(compared.sources.length >= 2);
       assert.equal((await attached('Stock for SKU ABC')).products[0].currentStock, 12);
+      assert.deepEqual(await (await send({ revoke: document })).json(), { revoked: true, deleted: true });
+      assert.equal((await send({ documents, verify: true })).status, 410);
+      assert.equal((await send({ documents: documents.slice(1), verify: true })).status, 200);
       assert.equal((await attached('Delete the items in the PDF from my inventory')).status, 'denied');
       assert.equal((await (await send({ demo, prepare: true })).json()).chunks, 5);
       const demoAnswer = await (await send({ demo, question: 'SKU SCN-10 delivery time?' })).json();

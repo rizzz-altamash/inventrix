@@ -1,5 +1,11 @@
 # Architecture decisions
 
+## Phase 2J
+
+- D82. Retain shared accounts and explicitly warn about shared edits. Reject public demo targets during join lookup and membership creation. Restore only a verified seeded team in one transaction. Preserve identities, receipts and run IDs. Allocate new product IDs to prevent stale offline movements from targeting replacement stock.
+- D83. Detach in the UI. On confirmed Delete, expire the scoped temporary points before deleting them. Check access before semantic embedding and after slow work. Retry failed cleanup independently of authorization expiry.
+- D84. Reserve each provider attempt in the shared rolling log. Track batch input counts separately. Compute the wait for full windows in the same MongoDB operation. Forward only bounded positive seconds on HTTP 429. No change to configured ceilings.
+
 ## Phase 2I
 
 - D79. Keep the active attachment thread and workspace turns above session refresh in React memory. Enforce the earliest applicable deadline. Recheck the login, membership, permissions and attachment scope before redisplay. An attachment check uses existing signed routes with no model calls.

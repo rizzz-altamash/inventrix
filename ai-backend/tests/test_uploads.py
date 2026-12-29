@@ -1,3 +1,4 @@
+import asyncio
 import base64
 import json
 import time
@@ -183,13 +184,38 @@ async def test_signed_pdf_lifecycle(key):
             await post(ask, query, 503)
             purge(db)
             assert db.count(COLLECTION).count == 3
+            removal = dict(login=login, revoke=other["document"])
+            await post(ask, {**removal, "login": "c"*64}, 410)
+            await post(ask, removal, 410, org="7"*24)
+            assert db.count(COLLECTION).count == 3
+            with patch.object(db, "delete", side_effect=RuntimeError("unavailable")):
+                assert await post(ask, removal) == {"revoked": True, "deleted": False}
+            await post(ask, verify, 410)
+            assert await post(ask, {**verify, "documents": [file["document"]]}) == {"verified": True}
+            assert db.count(COLLECTION).count == 3
+            purge(db)
+            assert db.count(COLLECTION).count == 2
+            calls = encoder.encode.call_count
             with patch("app.uploads.time") as clock:
                 clock.time.return_value = file["expires"] + LIFETIME
                 await post(ask, query, 410)
+                assert encoder.encode.call_count == calls
                 purge(db)
             assert db.count(COLLECTION).count == 0
     finally:
         db.close()
+
+@pytest.mark.anyio
+async def test_cleanup_starts_immediately_and_retries_temporary_collection_only():
+    from qdrant_client import models
+    client = Mock()
+    client.delete.side_effect = [RuntimeError("busy"), Mock(status=models.UpdateStatus.COMPLETED)]
+    sleep = AsyncMock(side_effect=[None, asyncio.CancelledError()])
+    with patch("app.uploads.asyncio.sleep", sleep), pytest.raises(asyncio.CancelledError):
+        await Uploads(client, None).cleanup()
+    assert [call.args[0] for call in sleep.await_args_list] == [300, 3600]
+    assert [call.args[0] for call in client.delete.call_args_list] == [COLLECTION, COLLECTION]
+
 
 def test_pdf_matches_use_stock_counts_and_reject_ambiguous_names():
     def stock(sku, name, units):

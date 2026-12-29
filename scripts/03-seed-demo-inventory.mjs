@@ -33,7 +33,7 @@ const catalogs = [
 const colors = ['#4F46E5', '#0D9488', '#D97706', '#9333EA', '#0284C7', '#E11D48'];
 const day = 86400000;
 
-function buildRows(index, org, team) {
+export function buildRows(index, org, team) {
   const categories = [], products = [], movements = [];
   const organizationId = org._id;
   const now = Date.now();

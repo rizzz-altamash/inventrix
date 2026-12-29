@@ -42,6 +42,11 @@ class Upload(StrictModel):
     pdf: str = Field(max_length=2796204)
 
 
+class Revoke(StrictModel):
+    login: Login
+    revoke: Document
+
+
 class Verify(StrictModel):
     login: Login
     documents: list[Document] = Field(min_length=1, max_length=3)
@@ -279,7 +284,12 @@ class Uploads:
             return await cloud_call(store, self.client, *scope(claims, item.login), item.filename, rows, vectors)
 
     async def ask(self, claims, body, planner, read_stock):
-        if isinstance(payload := json.loads(body), dict) and payload.get("verify") is True:
+        payload = json.loads(body)
+        if isinstance(payload, dict) and "revoke" in payload:
+            removal = Revoke.model_validate_json(body)
+            owner, _ = scope(claims, removal.login)
+            return await cloud_call(revoke, self.client, owner, removal.revoke)
+        if isinstance(payload, dict) and payload.get("verify") is True:
             selection = Verify.model_validate_json(body)
             if len(set(selection.documents)) != len(selection.documents):
                 raise HTTPException(400)
@@ -332,21 +342,31 @@ class Uploads:
                 response = describe(question, files)
             if any(row["expires"] <= time.time() for file in files for row in file):
                 raise HTTPException(410)
+            await self.confirm(claims, item)
             return response
         return await self.semantic(planner, question, claims, item)
 
+    async def confirm(self, claims, item):
+        owner, _ = scope(claims, item.login)
+        await cloud_call(check_visible, self.client, owner, item.documents)
+
     async def semantic(self, planner, question, claims, item):
+        await self.confirm(claims, item)
         vector, = await asyncio.to_thread(self.encoder.encode, [question])
         evidence = await cloud_call(search, self.client, *scope(claims, item.login), item.documents, vector)
-        return await compose(planner, question, evidence)
+        response = await compose(planner, question, evidence)
+        await self.confirm(claims, item)
+        return response
 
     async def cleanup(self):
         while True:
             try:
                 await cloud_call(purge, self.client)
             except RetrievalError:
-                logging.getLogger(__name__).warning("Upload cleanup unavailable. Retrying in one hour.")
-            await asyncio.sleep(3600)
+                logging.getLogger(__name__).warning("Temporary upload cleanup failed. Retrying in five minutes.")
+                await asyncio.sleep(300)
+            else:
+                await asyncio.sleep(3600)
 
 
 async def cloud_call(function, *args):
@@ -358,7 +378,36 @@ async def cloud_call(function, *args):
         raise RetrievalError("PDF storage unavailable") from None
 
 
+def check_visible(client, owner, documents):
+    # Reject stale selections before embedding and recheck after slow provider calls.
+    for document in documents:
+        if not client.count(COLLECTION, count_filter=document_filter(owner, [document]), exact=True).count:
+            raise HTTPException(410)
+
+
+def revoke(client, owner, document):
+    visible = document_filter(owner, [document])
+    check_visible(client, owner, [document])
+    # Revoke searchable access first. Failed physical deletion is retried by the expiry sweep.
+    result = client.set_payload(COLLECTION, payload={"expires": 0}, points=visible, wait=True)
+    if result.status != models.UpdateStatus.COMPLETED:
+        raise RetrievalError("Unable to confirm revocation")
+    scoped = models.Filter(must=[
+        models.FieldCondition(key="owner", match=models.MatchValue(value=owner)),
+        models.FieldCondition(key="document", match=models.MatchValue(value=document)),
+        models.FieldCondition(key="expires", range=models.Range(lte=0)),
+    ])
+    try:
+        result = client.delete(COLLECTION, points_selector=models.FilterSelector(filter=scoped), wait=True)
+        deleted = result.status == models.UpdateStatus.COMPLETED
+    except Exception:
+        deleted = False
+    return {"revoked": True, "deleted": deleted}
+
+
 def purge(client):
     expired = models.FieldCondition(key="expires", range=models.Range(lte=int(time.time())))
-    client.delete(COLLECTION, points_selector=models.FilterSelector(
+    result = client.delete(COLLECTION, points_selector=models.FilterSelector(
         filter=models.Filter(must=[expired])), wait=True)
+    if result.status != models.UpdateStatus.COMPLETED:
+        raise RetrievalError("Incomplete expiry sweep")

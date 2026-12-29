@@ -4,7 +4,11 @@ Baseline main at 35e0a7f on 2026-12-28. The prior audit's 456 passing tests are 
 
 ## Execution and handover
 
-Authorization extends through 2I only. See [local evidence](EVALUATION.md#phase-2i-local-verification). Obtain explicit approval for each later phase. Start with AGENTS.md, current status and revision, architecture, decisions, roadmap, evaluation and source. Recheck each reported cause before editing. Preserve local changes. Use disposable fixtures and no paid dependencies. Keep real environment files, credentials, cloud services, live data, Git history and deployment untouched. No real mail, live Gemini calls or extended evaluation. Request separate approval before deleting a file. Finish each phase with regressions, lint, isolated build, evidence, limitations, owner steps and a stop for review. Keep the owner report in Hinglish and repository documentation in English.
+Authorization extends through 2J only. See [local evidence](EVALUATION.md#phase-2j-local-verification). Obtain explicit approval for each later phase. Start with AGENTS.md, current status and revision, architecture, decisions, roadmap, evaluation and source. Recheck each reported cause before editing. Preserve local changes. Use disposable fixtures and no paid dependencies. Keep real environment files, credentials, cloud services, live data, Git history and deployment untouched. No real mail, live Gemini calls or extended evaluation. Request separate approval before deleting a file. Finish each phase with regressions, lint, isolated build, evidence, limitations, owner steps and a stop for review. Keep the owner report in Hinglish and repository documentation in English.
+
+## Phase 2J handover
+
+Clean base c8effdd. Review D82–D84, [operator procedure](WORKSPACE_CHAT.md#phase-2j-operator-restoration), [restore](../scripts/04-restore-demo.mjs), [temporary files](../ai-backend/app/uploads.py) and [provider reservations](../ai-backend/app/providers/quota.py). 34 locally verified. Issue 10 awaits owner action. No live restoration or quota increase. Stop before 2K.
 
 ## Phase 2I handover
 
@@ -74,7 +78,7 @@ Statuses are Pending, In progress, Implemented, Verified, Already resolved, Bloc
 | 06 | Resend failure invalidates usable links | 2C | High | Token replaced before SMTP success | Verified | database/tenancy, security/registration | Failure, timeout, expiry, cooldown, successful rotation and concurrent verification | SMTP acceptance cannot guarantee inbox delivery |
 | 07 | Repeated low-stock messages | 2E | High | Full alert scan per movement | Verified | database/tenancy, security/authorization, security/notificationIsolation, security/reporting | Concurrent claim, replay, recovery, permissions and failed delivery retry | Traffic required for retries. SMTP acceptance gap |
 | 08 | Shared legacy inventory access | 2A | High | Account roles and missing ownership fallback | Verified | security/authorization, inventoryIsolation, organization, aiGateway, database/tenancy, browser/offline | Old sessions denied, scoped switching and both historical queues verified locally | Devices and Atlas were not inspected |
-| 09 | Shared demo changes persist | 2J | High | Public accounts share editable fixtures | Pending | — | — | — |
+| 09 | Shared demo changes persist | 2J | High | Public accounts share editable fixtures | Verified | database/tenancy, security/team | Scoped preview, active session refusal, fresh inventory IDs and repeat protection | Operator maintenance window required |
 | 10 | Previously disclosed credentials | 2A | High | Prior disclosure and unverified rotation | Awaiting owner action | ai/workspace-config, security/aiGateway, test_workspace | Key separation, ignore checks and local configuration failures verified | Owner must revoke and rotate credentials and check hosted privileges |
 | 11 | Product edits bypass history | 2D | High | Separate direct quantity update | Verified | database/tenancy, security/inventoryIsolation | Opening transaction, 100 to 60, stale count and rollback | Prior unaudited edits remain unknown |
 | 12 | Product deletion erases movements | 2D | High | Destructive cascade | Verified | database/tenancy, ai/inventory, browser/scenarios | History retained, SKU reserved, queued request refused, restore and active AI filter | Historical labels use current product reference |
@@ -99,5 +103,5 @@ Statuses are Pending, In progress, Implemented, Verified, Already resolved, Bloc
 | 31 | PDF comparison caps inventory at 1,000 | 2G | Medium | Full catalog scan | Verified | test_document_items, inventory_replica, ai/inventory | Two targeted reads with 1,500 filler rows and isolated tenants | 64 references and ten results. Check hosted query plans |
 | 32 | Recruiter stock differs from dashboard | 2I | High | Independent fixed dataset | Verified | database/demo, test_recruiter, aiGateway | Verified Juniper links use synced balances. Other workspaces show a fixed sample | Owner publication required for existing seeds |
 | 33 | External Gemini processing privacy | 2A | High | Incomplete disclosure across submission surfaces | Verified | browser/chat and test_uploads | Chromium checked workspace, recruiter, attached files and upload notices | Only fictional data approved for portfolio use |
-| 34 | Physical deletion lags expiry | 2J | Medium | Periodic cleanup depends on runtime | Pending | — | — | — |
-| 35 | Provider quota uncertainty | 2J | Medium | Attempts, batches and token quotas differ | Pending | — | — | — |
+| 34 | Physical deletion lags expiry | 2J | Medium | Periodic cleanup depends on runtime | Verified | test_uploads, browser/chat | Scoped revocation and retry after failure | Sleeping workers delay storage cleanup |
+| 35 | Provider quota uncertainty | 2J | Medium | Attempts, batches and token quotas differ | Verified | workspace_server, test_gemini, aiGateway | Concurrent admissions and numeric wait hints | Project token limits remain external |

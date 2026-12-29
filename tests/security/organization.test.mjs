@@ -65,7 +65,8 @@ function fixtures(t) {
     { organizationId: b, userId: other, status: 'approved', role: 'admin', permissions: [] }
   ];
   const match = (rows, query) => rows.find(row => Object.entries(query).every(([key, value]) =>
-    value instanceof mongoose.Types.ObjectId ? value.equals(row[key]) : row[key] === value)) ?? null;
+    value?.$ne !== undefined ? row[key] !== value.$ne :
+      value instanceof mongoose.Types.ObjectId ? value.equals(row[key]) : row[key] === value)) ?? null;
   t.mock.method(User, 'exists', async query => match([account], query));
   t.mock.method(Organization, 'exists', async query => match(organizations, query));
   t.mock.method(Organization, 'findOne', query => ({
@@ -145,6 +146,9 @@ test('join codes only identify open, active organizations and cannot grant acces
   org['settings.allowJoinRequests'] = false;
   assert.equal(await findJoinableOrganization(code), null);
   org['settings.allowJoinRequests'] = true;
+  org.publicDemo = true;
+  assert.equal(await findJoinableOrganization(code), null);
+  org.publicDemo = false;
   org.status = 'archived';
   assert.equal(await findJoinableOrganization(code), null);
 });

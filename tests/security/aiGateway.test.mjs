@@ -363,6 +363,29 @@ test('only published Juniper mappings reach the signed service and eight selecte
   assert.equal(forwarded.linkedIds, undefined);
 });
 
+test('temporary removal binds one document to the signed login and forwards only safe retry hints', async () => {
+  config.mode = 'workspace';
+  config.enabled = true;
+  const revoke = 'a'.repeat(32);
+  const send = body => handleChat(chatRequest(body), config);
+  for (const bad of [{ revoke, login: 'other' }, { revoke, demo: ['SKU'] }, { revoke, question: 'test' },
+    { revoke: [revoke] }, { revoke: 'other' }]) assert.equal((await send(bad)).status, 400);
+  config.send = async (url, options) => {
+    assert.equal(url.pathname, '/v1/documents');
+    const data = JSON.parse(options.body);
+    assert.equal(data.revoke, revoke);
+    assert.match(data.login, /^[a-f0-9]{64}$/);
+    return Response.json({ revoked: true, deleted: false });
+  };
+  assert.deepEqual(await (await send({ revoke })).json(), { revoked: true, deleted: false });
+  for (const [value, expected] of [['12', '12'], ['0', null], ['86401', null], ['private', null]]) {
+    config.send = async () => new Response(null, { status: 429, headers: { 'Retry-After': value } });
+    const result = await send({ revoke });
+    assert.equal(result.status, 429);
+    assert.equal(result.headers.get('Retry-After'), expected);
+  }
+});
+
 test('PDF requests bind the current login and reject forged scopes and unselected evidence', async () => {
   config.mode = 'workspace';
   config.enabled = true;

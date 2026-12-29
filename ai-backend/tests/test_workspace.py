@@ -227,6 +227,6 @@ async def test_provider_admission_survives_thread_handoff():
                                             planner.budget.minute, planner.budget.day)
             with pytest.raises(RateLimited):
                 await asyncio.to_thread(encoder.encode, ["SKU SCN-10 delivery time?"])
-            reserve.assert_awaited_with(store, "embedding", True, 80, 900)
+            reserve.assert_awaited_with(store, "embedding", True, 80, 900, 1)
     api.generate_content.assert_not_called()
     api.embed_content.assert_not_called()

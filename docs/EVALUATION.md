@@ -1,5 +1,17 @@
 # Evaluation protocol
 
+## Phase 2J local verification
+
+Base c8effdd. Scope covers issues 09, 34 and 35. Final selected runs passed 484 tests with zero failures and zero runner skips. Python 339, security 113, replica and inventory 29, NextAuth workspace 1 and Chromium 2. Reruns count once. ESLint and the isolated Next.js production build passed with 45/45 pages. The nested workspace root and Node module-type warnings remain. Earlier failures involved seven stock-routing fixtures without a visibility client, one organization mock missing the exclusion operator and one browser detach check. The browser now waits for cancellation to re-enable detachment.
+
+- Python selection in ai-backend with warnings as errors, Git Bash `.venv/Scripts/python.exe -m pytest -q -W error tests/{test_inventory,test_chat,test_agent,test_application_chat,test_workspace,test_uploads,test_document_items,test_access,test_document_routing,test_guardrails,test_gemini_guardrails,test_recruiter,test_retrieval,test_gemini_retrieval,test_gemini,test_gemini_answers}.py`. Synthetic PDFs, local Qdrant, simulated deletion and cleanup failures, mocked provider retries and 429s. The document routing unit fixture now supplies the visibility count used after a stock read.
+- `node --test tests/security/*.test.mjs` covers gateway scope, bounded retry hints and membership restrictions. The organization fixture now handles the public demo exclusion predicate.
+- With the disposable MongoDB binary configured, run `node --test --test-concurrency=1 tests/ai/inventory.test.mjs tests/database/{demo,tenancy,recovery}.test.mjs`. Preview preserves stock 19. Unexpired logins block apply. A simulated movement insertion failure rolls back to 19. Successful restoration returns stock 4 with new product IDs. A pending movement against the old ID returns 404. The test checks account, membership and other organization product IDs.
+- `node --test --test-concurrency=1 --test-name-pattern="workspace=true" tests/ai/chat-next.test.mjs` exercises NextAuth, all six shared accounts, the signed gateway, FastAPI, disposable MongoDB and local Qdrant. The workspace fixture admits 8 of 12 concurrent demo generation attempts and four ordinary attempts. A denied request leaves 12 events. It admits 45 of 48 demo embedding batches. With one additional ordinary input, 46 accepted calls account for 721 inputs. Reopening the MongoDB client preserves budget state. Gemini is simulated.
+- `node --test --test-concurrency=1 tests/browser/{chat,offline}.test.mjs` uses Chromium and real IndexedDB. Attachment operations in the UI fixture use synthetic responses. The signed workspace test separately exercises actual point deletion. The optional browser path inside the NextAuth suite was not enabled.
+
+No live restoration, cloud calls to application services, real email, physical disk erasure checks, hosted cold-start test or extended evaluation. Provider project limits and usage outside the application remain unverified.
+
 ## Phase 2I local verification
 
 Base 4bf6577. Final selected suites passed 386 tests with zero final failures and zero runner skips. Reruns count once. ESLint and the isolated Next.js production build passed with 45/45 pages. The nested build root and Node module-type warnings remain. An initial Chromium bundle caught a missing JSX brace. Both final workflows passed after correction.
