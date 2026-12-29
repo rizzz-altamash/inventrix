@@ -4,6 +4,7 @@ import { generateKeyPairSync, verify } from 'node:crypto';
 import { spawn } from 'node:child_process';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
+import mongoose from 'mongoose';
 import User from '../../models/User.js';
 import Membership from '../../models/Membership.js';
 import Organization from '../../models/Organization.js';
@@ -330,6 +331,36 @@ test('recruiter requests are signed only for the demo and subject to current wor
   assert.equal((await send(payload)).status, 403);
   config.session = async () => null;
   assert.equal((await send(payload)).status, 401);
+});
+
+test('only published Juniper mappings reach the signed service and eight selected citations fit', async () => {
+  config.mode = 'workspace';
+  config.enabled = true;
+  const demo = Array.from({ length: 8 }, (_, i) => 'SKU-' + i);
+  const ids = demo.map(() => new mongoose.Types.ObjectId());
+  const payload = { demo, question: 'Which products are low?' };
+  const send = body => handleChat(chatRequest(body), config);
+  assert.equal((await send({ ...payload, linkedIds: ids })).status, 400);
+  let slug = 'demo-juniper-retail';
+  Organization.collection.findOne.mock.mockImplementation(async () => ({
+    publicDemo: true, slug, demoInventoryVersion: 1, demoAgreementIds: ids
+  }));
+  let forwarded;
+  config.send = async (_, options) => {
+    forwarded = JSON.parse(options.body);
+    return Response.json({ ...sample, route: 'HYBRID', sources: demo.map(sku => ({
+      sku, supplier: 'Example', chunk: 'a'.repeat(64), quote: 'Delivery clause', version: 1, page: 2, comparison: 'over'
+    })) });
+  };
+  const linked = await (await send(payload)).json();
+  assert.deepEqual(forwarded.linkedIds, ids.map(String));
+  assert.equal(linked.inventorySource, 'linked');
+  assert.equal(linked.linkedIds, undefined);
+  assert.equal(linked.sources.length, 8);
+  assert.equal((await send({ ...payload, demo: demo.slice(1) })).status, 503);
+  slug = 'demo-harborline-supply';
+  assert.equal((await (await send(payload)).json()).inventorySource, 'fixed');
+  assert.equal(forwarded.linkedIds, undefined);
 });
 
 test('PDF requests bind the current login and reject forged scopes and unselected evidence', async () => {

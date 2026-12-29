@@ -87,7 +87,7 @@ export default function RecruiterDemo({ request, selectedSkus, onReady, onAccess
       </> : <>
         <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
           <p className="leading-6 text-slate-600">Preview the eight pre-indexed agreements. Activate individual PDFs or add all eight to compare delivery times with low stock.</p>
-          <p className="mt-2 text-xs text-slate-500">Fictional suppliers and inventory. Your workspace stays separate.</p>
+          <p className="mt-2 text-xs text-slate-500">Verified Juniper products use synced stock. Other workspaces use fixed sample inventory.</p>
           {selectedSkus.length > 0 && <p className="mt-2 text-xs text-indigo-800">Changing the selection starts a new demo chat.</p>}
           <div className="mt-4 grid gap-3 sm:grid-cols-2">
             {catalog.map(row => {
@@ -99,7 +99,7 @@ export default function RecruiterDemo({ request, selectedSkus, onReady, onAccess
                   <span className="text-slate-500">PDF · 5 pages · v{row.version}</span>
                 </div>
                 <h3 className="mt-3 font-bold">{row.supplier}</h3>
-                <p className="mt-1 text-xs text-slate-600">{row.name} · {row.currentStock} in stock</p>
+                <p className="mt-1 text-xs text-slate-600">{row.name} · {row.sku}</p>
                 <div className="mt-3 flex justify-between">
                   <button className={button} disabled={!!busy} aria-label={'Preview ' + row.sku} onClick={() => preview(row.sku)}>Preview</button>
                   <button className={button + ' flex items-center gap-1 bg-indigo-50 text-indigo-800'}

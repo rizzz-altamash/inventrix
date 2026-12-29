@@ -4,7 +4,11 @@ Baseline main at 35e0a7f on 2026-12-28. The prior audit's 456 passing tests are 
 
 ## Execution and handover
 
-Authorization extends through 2H only. See [local evidence](EVALUATION.md#phase-2h-local-verification). Obtain explicit approval for each later phase. Start with AGENTS.md, current status and revision, architecture, decisions, roadmap, evaluation and source. Recheck each reported cause before editing. Preserve local changes. Use disposable fixtures and no paid dependencies. Keep real environment files, credentials, cloud services, live data, Git history and deployment untouched. No real mail, live Gemini calls or extended evaluation. Request separate approval before deleting a file. Finish each phase with regressions, lint, isolated build, evidence, limitations, owner steps and a stop for review. Keep the owner report in Hinglish and repository documentation in English.
+Authorization extends through 2I only. See [local evidence](EVALUATION.md#phase-2i-local-verification). Obtain explicit approval for each later phase. Start with AGENTS.md, current status and revision, architecture, decisions, roadmap, evaluation and source. Recheck each reported cause before editing. Preserve local changes. Use disposable fixtures and no paid dependencies. Keep real environment files, credentials, cloud services, live data, Git history and deployment untouched. No real mail, live Gemini calls or extended evaluation. Request separate approval before deleting a file. Finish each phase with regressions, lint, isolated build, evidence, limitations, owner steps and a stop for review. Keep the owner report in Hinglish and repository documentation in English.
+
+## Phase 2I handover
+
+Clean base 4bf6577. D79–D81 cover the [history provider](../components/assistant/ChatHistory.jsx), [hybrid planner](../ai-backend/app/agents/workflow.py), [recruiter reads](../ai-backend/app/recruiter.py) and [demo seed](../scripts/03-seed-demo-inventory.mjs). See [operator checks](WORKSPACE_CHAT.md#phase-2i-demo-inventory-links). No new dependency or secret. Existing Juniper data uses the fixed sample until the owner authorizes and publishes links. 31 verified locally, issue 10 awaiting owner action and three pending. Stop before 2J.
 
 ## Phase 2H handover
 
@@ -85,15 +89,15 @@ Statuses are Pending, In progress, Implemented, Verified, Already resolved, Bloc
 | 21 | Other users' changes remain stale | 2F | High | No periodic healthy refresh | Verified | browser/sync-hook, security/stabilization | Deadlines, foreground, manual and reconnect refresh | Visible online polling, no real-time updates |
 | 22 | Transient sync failure persists | 2F | High | Retry conditions exclude cached idle users | Verified | browser/sync-hook, browser/scenarios, security/stabilization | 503 recovery without reload, separate windows, FIFO, logout and lease recovery | Storage and identity failures need intervention |
 | 23 | Invalid offline edits block FIFO | 2D | Medium | Validation happens too late | Verified | browser/scenarios, security/stockRules, database/tenancy | Invalid edits leave queue unchanged. Archive refusal blocks the head until review | Older incompatible operations require manual review |
-| 24 | Inconsistent offline chat grace | 2I | Medium | Attachment threads cleared immediately | Pending | — | — | — |
+| 24 | Inconsistent offline chat grace | 2I | Medium | Attachment threads cleared immediately | Verified | browser/chat, test_uploads | Three contexts retain completed turns until the original deadline or earlier expiry | Sleeping tabs enforce deadlines on resume |
 | 25 | Contradictory SKU results | 2G | High | Overlapping identifier matches | Verified | test_document_items, test_uploads | One SKU-100 result with seven units and a page citation | Requires extractable text |
 | 26 | Wrong variant matched | 2G | High | Name fallback ignores conflicting identifiers | Verified | test_document_items, ai/inventory | Variants, conflicts and duplicate names withhold uncertain stock | Exact names only |
 | 27 | Hinglish delivery treated as file count | 2H | High | Broad count classifier | Verified | test_document_routing, test_uploads | Hinglish delivery uses semantic search. File counts use authorized attachments | Vocabulary and provider relevance limits |
 | 28 | Generic PDF highlights | 2H | High | Sentence selection ignores question topic | Verified | test_document_routing, test_uploads | Per-file clauses with original text, missing evidence and page citations | Extractive summaries and ten source limit |
 | 29 | PDF mode misroutes inventory questions | 2H | High | Limited routing and reference resolution | Verified | aiGateway, test_document_routing, test_uploads | Workspace totals, references, low stock, order quantities and ambiguous evidence | One explicit order, no conversation history |
-| 30 | Partial hybrid coverage | 2I | Medium | Six-search bound | Pending | — | — | — |
+| 30 | Partial hybrid coverage | 2I | Medium | Six-search bound | Verified | test_recruiter, aiGateway | Eight selected agreements in a shared query batch with per-SKU validation | One refinement and bounded evidence |
 | 31 | PDF comparison caps inventory at 1,000 | 2G | Medium | Full catalog scan | Verified | test_document_items, inventory_replica, ai/inventory | Two targeted reads with 1,500 filler rows and isolated tenants | 64 references and ten results. Check hosted query plans |
-| 32 | Recruiter stock differs from dashboard | 2I | High | Independent fixed dataset | Pending | — | — | — |
+| 32 | Recruiter stock differs from dashboard | 2I | High | Independent fixed dataset | Verified | database/demo, test_recruiter, aiGateway | Verified Juniper links use synced balances. Other workspaces show a fixed sample | Owner publication required for existing seeds |
 | 33 | External Gemini processing privacy | 2A | High | Incomplete disclosure across submission surfaces | Verified | browser/chat and test_uploads | Chromium checked workspace, recruiter, attached files and upload notices | Only fictional data approved for portfolio use |
 | 34 | Physical deletion lags expiry | 2J | Medium | Periodic cleanup depends on runtime | Pending | — | — | — |
 | 35 | Provider quota uncertainty | 2J | Medium | Attempts, batches and token quotas differ | Pending | — | — | — |

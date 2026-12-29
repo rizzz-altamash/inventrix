@@ -160,8 +160,13 @@ async def ask_grounded(agent: Agent, generator: GeminiGenerator, question: str) 
                 text = (f"Total stock mein {row.totalUnits} units hain." if language == "hinglish" else
                         f"Total stock is {row.totalUnits} units.")
             return Reply(answer, text, language)
-        async with asyncio.timeout(30):
-            language, text = await generator.compose(question, lines)
+        if answer.route == "HYBRID" and len(lines) > 8:
+            # Keep the generation budget fixed for a full recruiter batch.
+            language = answer_language(question)
+            text = "\n".join((line.english if language == "en" else line.hinglish) + line.source for line in lines)
+        else:
+            async with asyncio.timeout(30):
+                language, text = await generator.compose(question, lines)
         if _facts(agent, scope, answer) != lines:
             raise PermissionError
         _verify_display(question, lines, language, text)

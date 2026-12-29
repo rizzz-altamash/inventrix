@@ -1,4 +1,5 @@
 import json
+from bson import ObjectId
 from base64 import b64decode
 from hashlib import sha256
 from unittest.mock import AsyncMock, Mock, patch
@@ -57,9 +58,9 @@ async def test_signed_demo_uses_only_selected_synthetic_evidence(key, tmp_path):
     state.generator = GeminiGenerator(GeminiPlanner(None, GeminiSettings(api_key="dummy")))
     skus = list(state.recruiter.rows)
 
-    async def post(selection, expected=200, path="/v1/recruiter", **fields):
+    async def post(selection, expected=200, path="/v1/recruiter", public=False, role="staff", **fields):
         body = json.dumps(dict(demo=selection, **fields)).encode()
-        headers = bearer(key, typ="inventrix-workspace+jwt", role="staff", action="POST " + path,
+        headers = bearer(key, typ="inventrix-workspace+jwt", role=role, publicDemo=public, action="POST " + path,
                          scope="workspace:chat", digest=sha256(body).hexdigest())
         headers["Content-Type"] = "application/json"
         response = await client.post("/v1/recruiter", content=body, headers=headers)
@@ -135,6 +136,53 @@ async def test_signed_demo_uses_only_selected_synthetic_evidence(key, tmp_path):
                 assert result["route"] == "HYBRID" and result["status"] == "partial"
                 assert {row["sku"]: row["comparison"] for row in result["sources"]} == {
                     "SCN-10": "over", "ROL-80": "within", "PRT-42": "uncertain", "BIN-24": "within"}
+                assert "Evaluated 4 of 4" in result["text"] and "Uncertain delivery range" in result["text"]
+                ids = [f"{i:024x}" for i in range(1, 9)]
+                linked = [dict(row.model_dump(), _id=ObjectId(key), supplier={"name": state.recruiter.vendors[sku]},
+                               currentStock=1) for (sku, row), key in zip(state.recruiter.rows.items(), ids, strict=True)]
+                def current(query, fields, max_time_ms):
+                    assert query["organizationId"] == ObjectId("2"*24) and query["status"] == "active"
+                    assert query["_id"]["$in"] == [ObjectId(k) for k in ids]
+                    return Mock(to_list=AsyncMock(return_value=linked))
+                state.inventory = Mock()
+                state.inventory.products.find.side_effect = current
+                await post(skus, 403, prepare=True, linkedIds=ids)
+                await post(skus, prepare=True, public=True, linkedIds=ids)
+                encoder.encode = Mock(wraps=encoder.encode)
+                cloud.query_batch_points = Mock(wraps=cloud.query_batch_points)
+                all_rows = await post(skus, question=question, public=True, linkedIds=ids)
+                assert len(all_rows["sources"]) == 8 and "Evaluated 8 of 8" in all_rows["text"]
+                assert encoder.encode.call_count == cloud.query_batch_points.call_count == 1
+                # Suppress one result twice. Only that pair should be refined.
+                original_search = state.recruiter.index.search_many
+                sizes = []
+                def incomplete(scope, queries, **options):
+                    sizes.append(len(queries))
+                    hits = original_search(scope, queries, **options)
+                    hits[-1] = ()
+                    return hits
+                with patch.object(state.recruiter.index, "search_many", incomplete):
+                    incomplete_reply = await post(skus, question=question, public=True, linkedIds=ids)
+                assert sizes == [8, 1] and incomplete_reply["status"] == "partial"
+                assert len(incomplete_reply["sources"]) == 7
+                assert "Further evidence needed" in incomplete_reply["text"]
+                assert "Retrieval limit reached" in incomplete_reply["text"]
+                subset = await post(skus[:1], question=question, public=True, linkedIds=ids)
+                assert len(subset["sources"]) == 1 and "Agreement not selected" in subset["text"]
+                assert subset["status"] == "partial"
+                state.planner.return_value = Action.SUMMARY
+                assert (await post(skus, public=True, linkedIds=ids, question="Show inventory summary"))["status"] == "denied"
+                assert "8 active products" in (await post(skus, public=True, role="admin", linkedIds=ids,
+                                                          question="Show inventory summary"))["text"]
+                state.planner.return_value = Action.STOCK
+                for qty in (0, 17):
+                    linked[0]["currentStock"] = qty
+                    live = await post(skus, public=True, linkedIds=ids, question="Stock for SKU SCN-10")
+                    assert live["products"][0]["currentStock"] == qty
+                linked[0]["supplier"]["name"] = "Unrelated"
+                await post(skus, 424, public=True, linkedIds=ids, prepare=True)
+                linked.pop()
+                await post(skus, 424, public=True, linkedIds=ids, prepare=True)
                 state.planner.side_effect = ProviderFailure("unavailable")
                 await post(skus, 503, question="Stock for SKU SCN-10")
                 assert encoder.encode_documents.call_count == 3

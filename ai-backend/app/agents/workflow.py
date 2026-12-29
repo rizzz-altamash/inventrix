@@ -24,6 +24,7 @@ from .guards import LOW, OVER_WEEK, Window, consistent, inventory_total, normali
 from .planner import Action
 
 MAX_SEARCHES = 6
+RECRUITER_BATCH = 8
 HELP = "An active product is low on stock when current stock is at or below minimum stock."
 ROUTES = {
     Action.STOCK: "STRUCTURED", Action.LOW: "STRUCTURED", Action.SUMMARY: "STRUCTURED",
@@ -45,7 +46,7 @@ class Answer:
     citations: tuple[Citation, ...] = ()
 
     def __post_init__(self):
-        if len(self.text) > 12000 or len(self.citations) > MAX_SEARCHES:
+        if len(self.text) > 12000 or len(self.citations) > (RECRUITER_BATCH if self.route == "HYBRID" else MAX_SEARCHES):
             raise ValueError("Output limit exceeded")
         if self.route in ("REFUSAL", "CLARIFICATION", "APPLICATION_HELP") and (
                 self.inventory or self.citations):
@@ -142,6 +143,7 @@ class Agent:
     as_of: date
     window: Window = field(default_factory=Window, repr=False, compare=False)
     retrieval_threshold: float = 0.45
+    batch_hybrid: bool = False
 
     async def ask(self, question: str) -> Answer:
         trace = []
@@ -216,9 +218,27 @@ class Agent:
                          question, re.I):
                 return {"issues": ("unsupported",), "retry": False}
             resolver = SupplierResolver(self.catalog, scope)
-            for sku in skus:
+            links_by_sku = {sku: resolver.resolve(sku, as_of=self.as_of) for sku in skus}
+            batched = hybrid and self.batch_hybrid
+            budget = 2 * RECRUITER_BATCH if batched else MAX_SEARCHES
+            preloaded = {}
+            if batched:
+                verified = {(c.sku, c.supplier_id) for c in citations}
+                keys = list(dict.fromkeys((sku, match.supplier_id) for sku, links in links_by_sku.items()
+                                         for match in links.matches if match.agreement
+                                         and (sku, match.supplier_id) not in verified))
+                if len(keys) > RECRUITER_BATCH or len(keys) + searches > budget:
+                    return {"citations": tuple(citations), "issues": ("limit",), "retry": False}
+                if keys:
+                    queries = [Query(text=question if retry else TOPICS[topic][1], sku=sku,
+                                     supplier_id=supplier, as_of=self.as_of) for sku, supplier in keys]
+                    check()
+                    batches = await asyncio.to_thread(self.index.search_many, scope, queries,
+                                                      threshold=self.retrieval_threshold)
+                    check()
+                    preloaded = dict(zip(keys, batches, strict=True))
+            for sku, links in links_by_sku.items():
                 check()
-                links = resolver.resolve(sku, as_of=self.as_of)
                 if links.status != "linked" or links.pending_links or links.preference_conflict:
                     issues.append("incomplete_links")
                 for match in links.matches:
@@ -228,7 +248,7 @@ class Agent:
                         continue
                     if any(c.sku == sku and c.supplier_id == match.supplier_id for c in citations):
                         continue
-                    if searches >= MAX_SEARCHES:
+                    if searches >= budget:
                         issues.append("limit")
                         return {"citations": tuple(citations), "issues": tuple(issues), "retry": False}
                     # Inventory filtering is complete. Search for the agreement clause alone first.
@@ -240,8 +260,11 @@ class Agent:
                     check()
                     searches += 1
                     trace.append("refine" if retry else "search")
-                    hits = await asyncio.to_thread(self.index.search, scope, query,
-                                                   threshold=self.retrieval_threshold)
+                    if batched:
+                        hits = preloaded[sku, match.supplier_id]
+                    else:
+                        hits = await asyncio.to_thread(self.index.search, scope, query,
+                                                       threshold=self.retrieval_threshold)
                     check()
                     allowed = self.registry.eligible(scope, sku=sku, as_of=self.as_of)
                     clauses = []
@@ -262,7 +285,7 @@ class Agent:
                         missing = True
                         issues.append("missing")
             return {"citations": tuple(citations), "issues": tuple(issues),
-                    "retry": missing and not retry and searches < MAX_SEARCHES}
+                    "retry": missing and not retry and searches < budget}
 
         def finish(state: State):
             check()

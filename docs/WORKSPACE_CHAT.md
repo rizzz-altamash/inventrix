@@ -138,7 +138,7 @@ Keep operator credentials out of runtime. No frontend environment changes or Mon
 - Attach two non-sensitive PDFs. Ask `How many PDFs are uploaded?` and `Summarize the PDF info.`. Expect the active file names and up to three cited highlights per file. Neither operation consumes additional Gemini requests.
 - Ask `Are the items mentioned in the PDF available in my inventory?`. Check returned counts against synced active products. A labeled SKU with no match differs from zero stock. The comparison checks up to 64 references against active inventory, even in larger catalogs. It reports up to ten results and ten cited sources with a coverage warning on truncation. In an isolated fixture with Blue Pen at seven units, try separate PDFs containing `SKU: SKU-100`, `Blue Pen XL` and `SKU OTHER-2 Blue Pen refill`. Only the first should return seven units. Check each citation against the original page. It does not infer aliases, substitute products or unrecorded items. Unrecognized names may be omitted. Ask `Stock for SKU ABC` with an actual test SKU to check the normal signed inventory path while PDFs remain attached.
 - Open multiple sources at once. The verified excerpts arrive with the answer. Check the browser network panel for zero new requests on expansion. Send a question on a slow connection and confirm it leaves the input immediately with progress underneath. Cancelling or failing a request restores the draft when access remains valid.
-- Closing the assistant, switching context or disconnecting detaches temporary files. An open PDF thread expires at its earliest file deadline. Reopening a detached file requires another upload. The service rejects expired searches after 24 hours and runs cleanup at startup and hourly. Physical cleanup may occur later while the service sleeps. Cancelling does not undo an upload already processed by the server.
+- Closing the assistant or explicitly leaving the PDF context detaches temporary files. Offline transitions preserve them in memory within the shared two-minute window. An open PDF thread expires at its earliest file deadline. Reopening a detached file requires another upload. The service rejects expired searches after 24 hours and runs cleanup at startup and hourly. Physical cleanup may occur later while the service sleeps. Cancelling does not undo an upload already processed by the server.
 
 ## Public demo accounts
 
@@ -164,7 +164,7 @@ Without `--apply` each script previews its operation. The second script creates 
 | Juniper Retail | SCN-10 | Admin, warehouse staff, sales staff |
 | Harborline Supply | HAM-16 | Admin, warehouse staff, sales staff |
 
-Each team shares stock and writes. Changes by another visitor using the same account or team can appear in your session. Use fictional data only. Admins can inspect the team. Demo membership changes, join requests and invitations are blocked to keep the six public accounts available. Both staff can update stock. Warehouse staff can manage categories and sales staff can export subject to ordinary route permissions. The regular assistant reads the selected team's synced inventory. The separate **I'm a recruiter** picker always uses its fixed sample documents and sample stock. Demo seed scripts do not publish agreements or populate Qdrant.
+Each team shares stock and writes. Changes by another visitor using the same account or team can appear in your session. Use fictional data only. Admins can inspect the team. Demo membership changes, join requests and invitations are blocked to keep the six public accounts available. Both staff can update stock. Warehouse staff can manage categories and sales staff can export subject to ordinary route permissions. The regular assistant reads the selected team's synced inventory. The **I'm a recruiter** picker uses synthetic documents with verified Juniper stock when available and explicitly labeled fixed inventory elsewhere. Demo seed scripts do not publish agreements or populate Qdrant.
 
 For verification, sign in as the Juniper admin. Compare `Stock for SKU SCN-10` with Products, record a small offline stock movement and reconnect. Confirm the updated quantity after synchronization in a second Juniper staff login. Sign in to Harborline in a separate profile and check that SCN-10 is absent from Products and the workspace assistant. Use **I'm a recruiter** for the shared PDF walkthrough below.
 
@@ -204,14 +204,28 @@ The final read-only check must print `"ready": true`. To repeat only the check u
 
 Expect eight products and 40 verified points, with three document embedding calls on a fresh target. A repeat against identical content inserts zero records and embeds zero documents. The operator also ensures the empty workspace collection exists. Publication can partially finish across systems. Rerun after a transient failure, inspect any conflicting evidence and never clear a collection to retry. Revoke temporary write access afterwards. Runtime permissions must cover collection details, point counts, retrieval and filtered queries. No runtime process creates collections or embeds the PDFs.
 
+## Phase 2I demo inventory links
+
+Use the matched web and FastAPI versions. The existing script can publish eight verified Juniper product IDs without changing balances. New seeds publish the IDs in the inventory transaction. For an existing seed it checks original products, supplier data, creator and the first seeded purchase. A changed or incomplete seed requires owner review. Harborline and private workspaces use fixed stock. No Qdrant republish is needed.
+
+Preview against a disposable database in Git Bash with MONGODB_URI configured for that fixture.
+
+```bash
+node scripts/03-seed-demo-inventory.mjs
+```
+
+Only after checking both organization results and obtaining write approval, use `node scripts/03-seed-demo-inventory.mjs --apply` with the reviewed target. The same script can populate unseeded demo organizations. Do not run a reset. Confirm reruns report already seeded. Check both roles, the source label, an updated synced quantity, document subsets and all eight agreements. Compare the eight linked products only. The dashboard also contains unrelated inventory.
+
+For each context test a disconnect while a request is pending. Check disabled input, countdown, discarded late reply, an early reconnect, and a separate reconnect after 120 seconds. A failed check must not extend the window. Verify an earlier file deadline, switching account or organization, and permission changes.
+
 ## Signed-in recruiter demo
 
 Use an approved organization login with inventory access. The picker requires the published samples and enabled documents. Normal workspace stock queries do not require the samples. Existing workspace roles apply outside the picker.
 
 1. Open **Ask Inventrix** in the left panel, then select **I'm a recruiter** to open the centered PDF picker. Preview the SCN-10 PDF and select it. Choose **Activate**. After validation, the picker closes and the original chat input regains focus. Confirm five active sections and ask `How long does standard delivery take for SKU SCN-10?`. Compare the answer with page 2 and expand its citation. Ask about an unselected SKU's agreement to verify missing evidence.
-2. Select **Change** beside the PDF count and choose **Add all 8**. A changed selection starts a fresh demo conversation. Canceling the picker keeps the previous selection and answers. Expect 40 sections. All eight products remain available for stock questions regardless of document selection. Try `Stock for SKU SCN-10` and expect four units.
+2. Select **Change** beside the PDF count and choose **Add all 8**. A changed selection starts a fresh demo conversation. Canceling the picker keeps the previous selection and answers. Expect 40 sections. All eight products remain available for stock questions regardless of document selection. Try `Stock for SKU SCN-10`. Expect four units on the fixed sample. For linked Juniper check the current synchronized quantity.
 3. Ask `Which low-stock products have suppliers whose delivery time exceeds seven days?`. The evidence supports SCN-10 at 12 days. ROL-80 is exactly seven days and BIN-24 takes four. PRT-42 has a five-to-ten-day range, so coverage is uncertain. Check applicable citations. Try a return, warranty or payment question and the blocked delete example.
-4. Choose **Exit demo** to restore the previous workspace chat and unsent draft in the same panel. Closing or disconnecting discards the demo conversation. The workspace's two-minute offline policy is unchanged. Only fictional inputs should be submitted to Gemini.
+4. Choose **Exit demo** to restore the previous workspace chat and unsent draft in the same panel. Closing discards the demo conversation. A disconnect keeps completed messages for up to 120 seconds in all three contexts. Reconnect verifies the current session and attachments before restoring messages. Only fictional inputs should be submitted to Gemini.
 
 After publication, ask `SKU SCN-10 ki delivery kitne din mein hogi?`. Restart the worker with read-only credentials and repeat without publishing again. Verify the same 12-day clause and 40 points. Check that no document embedding calls occurred. A worker verifies the bundled PDFs against Qdrant on first use. Missing or conflicting evidence blocks activation. Only search queries need new embeddings.
 

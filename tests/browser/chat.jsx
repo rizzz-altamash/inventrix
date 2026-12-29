@@ -24,13 +24,19 @@ async function scenario() {
   let pendingQuestion;
   let sourceRequests = 0;
   let uploads = [];
+  let checks = 0;
+  let expireAfter = 86400;
   const request = (url, options) => {
     const payload = options.body && JSON.parse(options.body);
     if (payload?.question === 'List low stock products' && !payload.demo)
       return Promise.resolve(Response.json({ text: 'Workspace stock only', products: [], sources: [] }));
     if (payload?.pdf) uploads.push(payload.filename);
     if (payload?.pdf && options.headers['X-Inventrix-Upload'] === 'pdf')
-      return Promise.resolve(Response.json({ document: payload.filename, filename: payload.filename, expires: Math.floor(Date.now() / 1000) + 86400 }));
+      return Promise.resolve(Response.json({ document: payload.filename, filename: payload.filename, expires: Math.floor(Date.now() / 1000) + expireAfter }));
+    if (payload?.verify) {
+      checks++;
+      return Promise.resolve(Response.json({ verified: true }));
+    }
     if (payload?.documents?.join() === 'one.pdf,two.pdf' && !payload.demo)
       return Promise.resolve(Response.json({ text: 'Selected PDF answer', products: [],
         sources: [{ document: 'one.pdf', filename: 'one.pdf', page: 1, quote: 'Terms in PDF' }] }));
@@ -60,6 +66,13 @@ async function scenario() {
     }));
     return fetch(url, { ...options, headers: { ...options.headers, 'X-Inventrix-Workspace': window.fixture } });
   };
+  async function reconnect(expected) {
+    flushSync(() => window.dispatchEvent(new Event('offline')));
+    if (!text().includes(expected) || !select('input').disabled || !select('[role=timer]'))
+      throw Error('missing attachment grace');
+    flushSync(() => window.dispatchEvent(new Event('online')));
+    await until(() => !select('input').disabled && text().includes(expected), 'restore ' + expected);
+  }
   for (const admin of [true, false]) {
     flushSync(() => root.render(<StrictMode><ChatHistory key={String(admin)} user={fixtureUser()}>
       <Conversation mode="workspace" request={request} admin={admin} offline={false} pending={0} />
@@ -108,6 +121,8 @@ async function scenario() {
     privacy();
     suggestion('Stock for SKU SCN-10').click();
     await until(() => text().includes('Fictional scanner stock'), 'sample chat');
+    if (!text().includes('Fixed sample inventory')) throw Error('missing inventory label');
+    await reconnect('Fictional scanner stock');
     click('Change demo PDFs');
     await until(() => suggestion('Add all 8'), 'return to library');
     if (select('[aria-label="Select SCN-10"]').getAttribute('aria-pressed') !== 'true') throw Error('lost selection');
@@ -128,6 +143,7 @@ async function scenario() {
     await until(() => text().includes('Workspace stock only') && !text().includes('Sample delivery'), 'restore workspace');
     if (text().includes('Fictional scanner stock') || !select('dialog').open) throw Error('workspace isolation');
     if (text().includes('Gemini processes your questions') || text().includes('Last 12 questions')) throw Error('old notices');
+    expireAfter = admin ? 86400 : 45;
     click('Upload PDFs');
     await until(() => select('input[type=file]'), 'upload picker');
     if (!text().includes('Gemini processes document text') || !text().includes('private supplier agreements'))
@@ -162,6 +178,9 @@ async function scenario() {
     await until(() => text().includes('Selected PDF answer'), 'selected PDFs');
     select('[aria-expanded=false]').click();
     await until(() => text().includes('Terms in PDF'), 'PDF source');
+    const before = checks;
+    await reconnect('Selected PDF answer');
+    if (checks !== before + 1) throw Error('missing attachment verification');
     click('Manage attached PDFs');
     await until(() => select('[aria-label="Remove two.pdf"]'), 'existing files');
     click('Remove two.pdf');
@@ -169,7 +188,28 @@ async function scenario() {
     suggestion('Apply selection').click();
     await until(() => !select('input[type=file]') && text().includes('1 of 3 PDFs'), 'removed existing PDF');
     if (uploads.length !== 2 || !text().includes('Selected PDF answer')) throw Error('lost thread or reindexed');
-    suggestion('Exit PDFs').click();
+    if (admin) {
+      const now = Date.now;
+      flushSync(() => window.dispatchEvent(new Event('offline')));
+      Date.now = () => now() + 121000;
+      flushSync(() => document.dispatchEvent(new Event('visibilitychange')));
+      Date.now = now;
+      if (text().includes('Selected PDF answer') || text().includes('Workspace stock only') ||
+          select('[aria-label="Manage attached PDFs"]')) throw Error('PDF grace after sleep');
+      flushSync(() => window.dispatchEvent(new Event('online')));
+      await until(() => !select('input').disabled, 'PDF grace expired');
+      click('Close assistant');
+      continue;
+    }
+    const beforeSleep = Date.now;
+    flushSync(() => window.dispatchEvent(new Event('offline')));
+    Date.now = () => beforeSleep() + 46000;
+    flushSync(() => document.dispatchEvent(new Event('visibilitychange')));
+    Date.now = beforeSleep;
+    if (text().includes('Selected PDF answer') || !text().includes('Workspace stock only'))
+      throw Error('file must expire before grace');
+    flushSync(() => window.dispatchEvent(new Event('online')));
+    await until(() => !select('input').disabled, 'file expired reconnect');
     await until(() => text().includes('Workspace stock only') && !text().includes('Terms in PDF'), 'exit PDFs');
     click('Close assistant');
   }

@@ -239,7 +239,7 @@ async def dispatch(request: Request):
                 if request.url.path == "/v1/recruiter":
                     if not state.documents:
                         raise HTTPException(404)
-                    return await state.recruiter.respond(body, state.planner, state.generator, render)
+                    return await state.recruiter.respond(body, state.planner, state.generator, render, claims, state.inventory if claims.publicDemo else None)
                 if request.url.path == "/v1/plan":
                     item = Question.model_validate_json(body)
                     try:

@@ -7,7 +7,7 @@ import { createAccounts } from '../../scripts/02-create-demo-accounts.mjs';
 import { seedInventory } from '../../scripts/03-seed-demo-inventory.mjs';
 import { demoOrganizations } from '../../lib/demoAccounts.js';
 import { startSelection, membershipSession } from '../../lib/membershipSession.js';
-import { resolveOrganizationAccess } from '../../lib/organizationAccess.js';
+import { demoProductIds, resolveOrganizationAccess } from '../../lib/organizationAccess.js';
 
 test('preview, cancellation, scoped reset and repeatable public demo accounts', { timeout: 120000 }, async t => {
   const stop = await startReplica();
@@ -59,10 +59,25 @@ test('preview, cancellation, scoped reset and repeatable public demo accounts', 
       assert.equal(session.organizationName, demo.name);
       assert.equal(session.role, account.role);
       assert.equal(session.publicDemo, true);
+      const scope = await resolveOrganizationAccess(user._id, org._id);
+      const ids = demoProductIds(scope);
+      if (demo.slug === 'demo-juniper-retail') {
+        assert.equal(ids.length, 8);
+        assert.equal(products.find(p => String(p._id) === ids[0]).sku, 'SCN-10');
+        assert.ok(ids.every(id => products.some(p => String(p._id) === id)));
+      } else assert.equal(ids, undefined);
       const other = organizations.find(other => other.slug !== demo.slug);
       assert.equal(await resolveOrganizationAccess(user._id, other._id), null);
     }
   }
+  const juniper = organizations.find(org => org.slug === 'demo-juniper-retail');
+  const collection = db.collection('organizations');
+  await collection.updateOne({ _id: juniper._id }, { $unset: { demoAgreementIds: 1 } });
+  await seedInventory(db, false);
+  assert.equal((await collection.findOne({ _id: juniper._id })).demoAgreementIds, undefined);
+  await seedInventory(db, true);
+  await seedInventory(db, true);
+  assert.deepEqual((await collection.findOne({ _id: juniper._id })).demoAgreementIds, juniper.demoAgreementIds);
   await db.collection('organizations').updateOne({}, { $set: { publicDemo: false } });
   await assert.rejects(createAccounts(db, true), /Conflicting/);
 });

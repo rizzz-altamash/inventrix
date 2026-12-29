@@ -8,7 +8,7 @@ import os
 import re
 import time
 from hashlib import sha256
-from typing import Annotated
+from typing import Annotated, Literal
 from uuid import uuid4
 
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
@@ -40,6 +40,12 @@ class Upload(StrictModel):
     login: Login
     filename: str = Field(min_length=5, max_length=120)
     pdf: str = Field(max_length=2796204)
+
+
+class Verify(StrictModel):
+    login: Login
+    documents: list[Document] = Field(min_length=1, max_length=3)
+    verify: Literal[True]
 
 
 class Search(StrictModel):
@@ -273,6 +279,14 @@ class Uploads:
             return await cloud_call(store, self.client, *scope(claims, item.login), item.filename, rows, vectors)
 
     async def ask(self, claims, body, planner, read_stock):
+        if isinstance(payload := json.loads(body), dict) and payload.get("verify") is True:
+            selection = Verify.model_validate_json(body)
+            if len(set(selection.documents)) != len(selection.documents):
+                raise HTTPException(400)
+            files = await cloud_call(read_files, self.client, *scope(claims, selection.login), selection.documents)
+            if any(r["expires"] <= time.time() for group in files for r in group):
+                raise HTTPException(410)
+            return {"verified": True}
         item = Search.model_validate_json(body)
         if len(set(item.documents)) != len(item.documents):
             raise HTTPException(400)

@@ -1,5 +1,9 @@
 # Implementation status
 
+## Phase 2I | Chat privacy and recruiter coverage
+
+Starting revision 4bf6577. Issues 24, 30 and 32 cover memory-only reconnect, scoped hybrid batches and published demo product identities. See [register](PHASE_2_STABILIZATION.md), D79–D81, [local evidence](EVALUATION.md#phase-2i-local-verification) and [operator steps](WORKSPACE_CHAT.md#phase-2i-demo-inventory-links). No new dependency, environment setting or Qdrant publication. Existing databases have no verified link list until the operator publishes it. Issue 10 still needs owner confirmation. Stop before 2J.
+
 ## Phase 2H | Question routing and summaries
 
 Started from 7d0e749. Issues 27–29 cover attachment routing, cited topic summaries, scoped evidence and read-only order checks. See the [register](PHASE_2_STABILIZATION.md), D76–D78 and [local evidence](EVALUATION.md#phase-2h-local-verification). No dependency, migration or environment changes. Live provider accuracy and hosted performance remain unverified. Stop before 2I.

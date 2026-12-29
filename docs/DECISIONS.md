@@ -1,5 +1,11 @@
 # Architecture decisions
 
+## Phase 2I
+
+- D79. Keep the active attachment thread and workspace turns above session refresh in React memory. Enforce the earliest applicable deadline. Recheck the login, membership, permissions and attachment scope before redisplay. An attachment check uses existing signed routes with no model calls.
+- D80. Retain the ordinary six-search cap. The eight-agreement recruiter catalog supports one delivery vector per round and up to eight filtered searches, with one refinement for unresolved evidence. Reuse verified clauses. Render oversized fact sets deterministically under the same evidence checks.
+- D81. Publish an ordered list of eight original product IDs on the seeded Juniper organization. Sign only server-derived links. Revalidate the tenant, product, SKU, name and supplier before reporting current quantities. Keep other organizations on the clearly labeled fixed sample. Never mix the two sets of quantities.
+
 ## Phase 2H
 
 - D76. Route from the user question at the signed gateway. Keep ordinary inventory questions on the workspace graph. Determine simple aggregate requests under existing admin permissions. Count available products by subtracting out-of-stock rows from active products.

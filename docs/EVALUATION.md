@@ -1,5 +1,15 @@
 # Evaluation protocol
 
+## Phase 2I local verification
+
+Base 4bf6577. Final selected suites passed 386 tests with zero final failures and zero runner skips. Reruns count once. ESLint and the isolated Next.js production build passed with 45/45 pages. The nested build root and Node module-type warnings remain. An initial Chromium bundle caught a missing JSX brace. Both final workflows passed after correction.
+
+- In ai-backend run `.venv/Scripts/python.exe -m pytest -q -W error tests/{test_inventory,test_chat,test_agent,test_application_chat,test_workspace,test_uploads,test_document_items,test_access,test_document_routing,test_guardrails,test_gemini_guardrails,test_recruiter,test_retrieval,test_gemini_retrieval}.py` in Git Bash. 270 passed. Signed FastAPI fixtures used actual synthetic PDFs and local Qdrant with mocked providers and recruiter stock reads. All eight linked balances were set to one in the fixture. All eight applicable citations fit one query embedding and one filtered Qdrant batch. A separate single selection exposed one citation and identified missing agreements. A follow-up recruiter rerun suppressed one result, verified batch sizes eight then one, seven retained citations and an explicit incomplete result. Fixed sample comparisons covered over seven days, exactly seven, a crossing range and zero stock. Linked checks covered stock changes, denied staff summaries and inconsistent identities.
+- `node --test tests/security/*.test.mjs` passed 112. Gateway cases covered server-only link IDs, fixed Harborline selection, an eight-citation response and rejection of unselected evidence.
+- With INVENTRIX_MONGOD pointing to the local fixture binary, `node --test --test-concurrency=1 tests/ai/inventory.test.mjs tests/database/demo.test.mjs` passed two. A disposable MongoDB replica verified all six seeded memberships, foreign workspace denial, seed and backfill repeatability, plus signed inventory reads. These are separate tests from the mocked linked-stock requests.
+- `node --test --test-concurrency=1 tests/browser/chat.test.mjs tests/browser/offline.test.mjs` passed two Chromium workflows. The panel used a local signed FastAPI fixture and mocked attachment requests. Coverage included three chat contexts, cancellation and late results, 119-second recovery, failed verification, 120-second expiry, permission changes, earlier PDF expiry and simulated suspended time via clock and visibility events. IndexedDB and cross-window inventory behavior ran in a temporary browser profile. Physical laptop suspension and live cross-device revocation were not exercised.
+- No live MongoDB, Qdrant Cloud, Gemini, email, hosted deployment or extended evaluation. See [operator checks](WORKSPACE_CHAT.md#phase-2i-demo-inventory-links) for the separate Juniper publication decision.
+
 ## Phase 2H local verification
 
 Base 7d0e749. Final selected suites reported 339 passes, zero final failures and zero runner skips. Repeated runs count once. These are development fixtures with known expected outputs. They do not estimate production accuracy.

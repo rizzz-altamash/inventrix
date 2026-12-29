@@ -142,38 +142,60 @@ class DenseIndex:
                 if query.supplier_id is None or row.document.supplier_id == query.supplier_id}
 
     def search(self, scope: FixtureScope, query: Query, *, threshold: float) -> tuple[Hit, ...]:
-        if not isfinite(threshold) or not -1 <= threshold <= 1:
-            raise ValueError("Invalid cosine threshold")
+        return self.search_many(scope, [query], threshold=threshold)[0]
+
+    def search_many(self, scope, queries, *, threshold):
+        """Use one embedding for equivalent searches with distinct authorization filters."""
+        if (not isfinite(threshold) or not -1 <= threshold <= 1 or not 1 <= len(queries) <= 8
+                or len({q.text for q in queries}) != 1):
+            raise ValueError("Invalid search batch")
         with self._lock:
-            allowed = self._allowed(scope, query)
-            if not allowed:
-                return ()
-            if self._client is None or not self._ids.issuperset(allowed):
-                raise RetrievalError("Index unavailable or incomplete")
-            filters = models.Filter(must=[
-                _match("organization", scope.organization_id), _match("access", "admin"),
-                _match("model", self._model),
-                models.FieldCondition(key="supplier", match=models.MatchAny(
-                    any=sorted({row.document.supplier_id for row in allowed.values()}))),
-                *self.document_filters(allowed),
-                models.HasIdCondition(has_id=list(allowed)),
-            ])
+            planned = []
+            for i, query in enumerate(queries):
+                allowed = self._allowed(scope, query)
+                if not allowed:
+                    continue
+                if self._client is None or not self._ids.issuperset(allowed):
+                    raise RetrievalError("Index unavailable or incomplete")
+                filters = models.Filter(must=[
+                    _match("organization", scope.organization_id), _match("access", "admin"),
+                    _match("model", self._model),
+                    models.FieldCondition(key="supplier", match=models.MatchAny(
+                        any=sorted({row.document.supplier_id for row in allowed.values()}))),
+                    *self.document_filters(allowed),
+                    models.HasIdCondition(has_id=list(allowed)),
+                ])
+                planned.append((i, allowed, filters))
+            results = [()] * len(queries)
+            if not planned:
+                return results
             try:
-                points = self._client.query_points(
-                    self._collection, query=self._vectors([query.text])[0], query_filter=filters,
-                    limit=query.k, score_threshold=threshold, with_payload=True, with_vectors=False,
-                ).points
+                vector = self._vectors([queries[0].text])[0]
+                if len(planned) == 1:
+                    i, _, filters = planned[0]
+                    batches = [self._client.query_points(
+                        self._collection, query=vector, query_filter=filters,
+                        limit=queries[i].k, score_threshold=threshold, with_payload=True, with_vectors=False)]
+                else:
+                    batches = self._client.query_batch_points(self._collection, requests=[
+                        models.QueryRequest(query=vector, filter=filters, limit=queries[i].k,
+                                            score_threshold=threshold, with_payload=True, with_vector=False)
+                        for i, _, filters in planned])
             except (RetrievalError, RateLimited):
                 raise
             except Exception:
                 raise RetrievalError("Vector search failed") from None
-            current = self._allowed(scope, query)
-            hits = []
-            for point in points:
-                chunk = current.get(point.id)
-                if (chunk is None or chunk != allowed.get(point.id)
-                        or point.payload != self.payload(chunk)
-                        or not isfinite(point.score) or point.score < threshold):
-                    raise RetrievalError("Evidence changed or failed validation")
-                hits.append(Hit(score=float(point.score), evidence=chunk))
-            return tuple(hits)
+            if len(batches) != len(planned):
+                raise RetrievalError("Incomplete batch")
+            for (i, allowed, _), batch in zip(planned, batches, strict=True):
+                current = self._allowed(scope, queries[i])
+                hits = []
+                for point in batch.points:
+                    chunk = current.get(point.id)
+                    if (chunk is None or chunk != allowed.get(point.id)
+                            or point.payload != self.payload(chunk)
+                            or not isfinite(point.score) or point.score < threshold):
+                        raise RetrievalError("Evidence changed or failed validation")
+                    hits.append(Hit(score=float(point.score), evidence=chunk))
+                results[i] = tuple(hits)
+            return results

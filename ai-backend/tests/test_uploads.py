@@ -108,6 +108,12 @@ async def test_signed_pdf_lifecycle(key):
                 result = await post(ask, {**query, "question": question})
                 assert result["status"] == "denied"
             selected = [file["document"], other["document"]]
+            verify = dict(login=login, documents=selected, verify=True)
+            assert await post(ask, verify) == {"verified": True}
+            await post(ask, verify, 410, org="f"*24)
+            await post(ask, {**verify, "login": "e"*64}, 410)
+            await post(ask, {**verify, "question": "Stock?"}, 400)
+            state.planner.request.assert_not_awaited()
             for q in ("How many pdfs are uploaded?", "Kitne PDFs upload hue hain?"):
                 result = await post(ask, dict(login=login, documents=selected, question=q))
                 assert "2 PDF" in result["text"] and "Second.pdf" in result["text"]

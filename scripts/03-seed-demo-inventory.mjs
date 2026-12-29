@@ -90,7 +90,31 @@ export async function seedInventory(db, apply) {
       if (org.currency !== 'INR' || org.$isDefault('currency')) throw new DemoError('Confirm the stored demo currency is INR.');
       const target = { _id: org._id, publicDemo: true };
       const collection = db.collection('organizations');
-      if (await collection.findOne({ ...target, demoInventoryVersion: 1 }, { session })) {
+      const seeded = await collection.findOne({ ...target, demoInventoryVersion: 1 }, { session });
+      if (seeded && index === 0 && !Object.hasOwn(seeded, 'demoAgreementIds')) {
+        // Backfill only the original Juniper seed, using its recorded purchase history.
+        const ids = [];
+        for (const row of agreements) {
+          const product = await db.collection('products').findOne({
+            organizationId: org._id, sku: row.sku, name: row.name, status: 'active',
+            'supplier.name': row.supplier, createdBy: team[0], tags: 'demo'
+          }, { session });
+          const moves = product && await db.collection('inventorymovements').find({
+            organizationId: org._id, productId: product._id, reference: 'PO-' + row.sku + '-1',
+            type: 'in', reason: 'purchase', previousStock: 0, userId: team[1]
+          }, { session }).limit(2).toArray();
+          if (moves?.length !== 1) throw new DemoError('Cannot verify original Juniper seed. No relinking.');
+          ids.push(product._id);
+        }
+        if (apply) {
+          const saved = await collection.updateOne({ ...target, demoAgreementIds: { $exists: false } },
+            { $set: { demoAgreementIds: ids } }, { session });
+          if (!saved.modifiedCount) throw new DemoError('Demo links changed.');
+        }
+        results.push({ name: def.name, status: apply ? 'linked 8 agreements' : 'would link 8 agreements' });
+        continue;
+      }
+      if (seeded) {
         results.push({ name: def.name, status: 'already seeded' });
         continue;
       }
@@ -101,7 +125,7 @@ export async function seedInventory(db, apply) {
       const { categories, products, movements } = buildRows(index, org, team);
       if (apply) {
         const mark = await collection.updateOne({ ...target, demoInventoryVersion: { $exists: false } },
-          { $set: { demoInventoryVersion: 1 } }, { session });
+          { $set: { demoInventoryVersion: 1, ...(index === 0 && { demoAgreementIds: products.slice(0, 8).map(p => p._id) }) } }, { session });
         if (!mark.modifiedCount) throw new DemoError('Demo dataset changed.');
         await Category.insertMany(categories, { session });
         await Product.insertMany(products, { session });

@@ -39,13 +39,15 @@ function Question({ text }) {
 export default function Conversation({ request, admin, offline: disconnected, pending, syncedAt, mode }) {
   const inventory = mode === 'inventory';
   const workspace = mode === 'workspace';
-  const [thread, setThread] = useState(null);
+  const { turns: workspaceTurns, setTurns, open, countdown, expired, checking, denied, failed, retry,
+    blocked, thread, setThread } = useChatHistory(disconnected, request);
   const files = thread?.files;
   const demo = thread?.ready ? thread : null;
   const prompts = files ? [
     'What are the main points?', 'How many PDFs are uploaded?',
     'Are the items in these PDFs available in my inventory?', 'List low stock products'
-  ] : demo ? demoPrompts(demo.ready[0]) : workspace
+  ] : demo ? demoPrompts(demo.ready[0]).filter(prompt =>
+    admin || demo.inventorySource !== 'linked' || prompt !== 'Show inventory summary') : workspace
     ? ['List low stock products', suggestions[1], ...(admin ? ['Show inventory summary', suggestions[3]] : [])]
     : inventory
     ? ['List low stock products', ...(admin ? ['Show inventory summary'] : [])]
@@ -54,8 +56,6 @@ export default function Conversation({ request, admin, offline: disconnected, pe
   const log = useRef(null);
   const input = useRef(null);
   const active = useRef(null);
-  const { turns: workspaceTurns, setTurns, open, countdown, expired, checking, denied, failed, retry,
-    blocked } = useChatHistory(disconnected, request);
   const [pickerOpen, setPickerOpen] = useState(null);
   const [workspaceDraft, setWorkspaceDraft] = useState('');
   const [pendingQuestion, setPendingQuestion] = useState('');
@@ -80,27 +80,23 @@ export default function Conversation({ request, admin, offline: disconnected, pe
     setPickerOpen(null);
     setError('');
     setThread(selection ? { ...selection, turns: [], draft: '' } : null);
-  }, [cancel]);
+  }, [cancel, setThread]);
 
-  useEffect(() => {
+  // The history provider owns the wall-clock deadline even during a session refresh.
+  useLayoutEffect(() => {
     if (!files) return;
-    const deadline = Math.min(...files.map(file => file.expires)) * 1000;
-    function checkExpiry() {
-      if (Date.now() >= deadline) {
-        switchThread(null);
-        setError('PDF session expired. Please upload your files again.');
-      }
-    }
-    const timer = setTimeout(checkExpiry, Math.max(0, deadline - Date.now()));
-    document.addEventListener('visibilitychange', checkExpiry);
     return () => {
-      clearTimeout(timer);
-      document.removeEventListener('visibilitychange', checkExpiry);
+      active.current?.abort();
+      active.current = null;
     };
-  }, [files, switchThread]);
+  }, [files]);
+
+  useLayoutEffect(() => {
+    if (!thread) cancel();
+  }, [thread, cancel]);
 
   function prepared(selection) {
-    if (demo && demo.ready.length === selection.ready.length && demo.ready.every(sku => selection.ready.includes(sku))) setPickerOpen(null);
+    if (demo && demo.inventorySource === selection.inventorySource && demo.ready.length === selection.ready.length && demo.ready.every(sku => selection.ready.includes(sku))) setPickerOpen(null);
     else switchThread(selection);
   }
 
@@ -116,7 +112,7 @@ export default function Conversation({ request, admin, offline: disconnected, pe
     setWorkspaceDraft('');
     setTurns([]);
     setError('');
-  }, [cancel, setTurns]);
+  }, [cancel, setTurns, setThread]);
 
   useLayoutEffect(() => {
     window.addEventListener('pagehide', reset);
@@ -135,13 +131,13 @@ export default function Conversation({ request, admin, offline: disconnected, pe
     if (blocked) {
       cancel();
       setPickerOpen(null);
-      setThread(null);
     }
     if (expired || denied) {
+      setThread(null);
       setWorkspaceDraft('');
       setError('');
     }
-  }, [blocked, expired, denied, cancel]);
+  }, [blocked, expired, denied, cancel, setThread]);
 
   useLayoutEffect(() => {
     if (dialog.current.open && !pickerOpen && !busy) input.current.focus({ preventScroll: true });
@@ -155,6 +151,10 @@ export default function Conversation({ request, admin, offline: disconnected, pe
 
   async function send(question) {
     if (blocked || !navigator.onLine || active.current || !question) return;
+    if (files?.some(file => file.expires * 1000 <= Date.now())) {
+      switchThread(null);
+      return;
+    }
     setError('');
     const controller = new AbortController();
     active.current = controller;
@@ -170,7 +170,7 @@ export default function Conversation({ request, admin, offline: disconnected, pe
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload)
       });
-      if (active.current !== controller) return;
+      if (active.current !== controller || !navigator.onLine) return;
       controller.signal.throwIfAborted();
       if ([401, 403, 409].includes(response.status)) {
         accessLost();
@@ -188,11 +188,17 @@ export default function Conversation({ request, admin, offline: disconnected, pe
         return;
       }
       const data = await response.json();
-      if (active.current !== controller) return;
+      if (active.current !== controller || !navigator.onLine) return;
       controller.signal.throwIfAborted();
+      if (files?.some(file => file.expires * 1000 <= Date.now()) ||
+          (demo && demo.inventorySource !== data.inventorySource)) {
+        switchThread(null);
+        setError('Document access or inventory source changed. Reopen the selection.');
+        return;
+      }
       const turn = { id: crypto.randomUUID(), question, answer: data };
       const append = old => [...old.slice(-11), turn];
-      if (thread) setThread(current => ({ ...current, turns: append(current.turns) }));
+      if (thread) setThread(current => current && ({ ...current, turns: append(current.turns) }));
       else setTurns(append);
     } catch {
       if (active.current === controller) {
@@ -237,7 +243,7 @@ export default function Conversation({ request, admin, offline: disconnected, pe
           <div className="min-w-0 flex-1">
             <h2 id="assistant-title" className="text-base font-bold">Inventory assistant</h2>
             <p className="text-xs text-indigo-700">
-              {files ? 'Gemini \u00b7 Attached PDFs' : demo ? 'Gemini · Recruiter demo' : workspace ? 'Gemini · Your workspace' : inventory ? 'Workspace inventory' : 'Gemini · Sample workspace'} · Read only
+              {files ? 'Your uploaded PDFs · Workspace inventory' : demo ? 'Gemini · Recruiter demo' : workspace ? 'Gemini · Your workspace inventory' : inventory ? 'Workspace inventory' : 'Gemini · Sample workspace'} · Read only
             </p>
           </div>
           {workspace && <button aria-label="Upload PDFs" title="Upload PDFs" disabled={blocked || busy}
@@ -267,7 +273,9 @@ export default function Conversation({ request, admin, offline: disconnected, pe
         {workspace && pickerOpen === 'upload' && !blocked && <PdfUpload request={request}
           attached={files} onReady={selected => {
             if (files) {
-              setThread(current => ({ ...current, files: selected }));
+              setThread(current => current && ({ ...current, files: selected,
+                turns: current.turns.filter(turn => turn.answer.sources.every(source =>
+                  !source.document || selected.some(file => file.document === source.document))) }));
               setPickerOpen(null);
               setError('');
             } else switchThread({ files: selected });
@@ -279,7 +287,9 @@ export default function Conversation({ request, admin, offline: disconnected, pe
           {' '}Keep personal data, passwords, keys, sensitive finances and confidential business or supplier information out.
         </aside>}
         {(!workspace || demo || blocked || (!files && pending > 0)) && <div className="space-y-1 bg-amber-50 px-5 py-3 text-xs leading-5 text-amber-950">
-          {demo && <p className="font-semibold">{demo.chunks} active sections &middot; 8 sample products</p>}
+          {demo && <><p className="font-semibold">Sample supplier agreements &middot; {demo.chunks} active sections</p>
+            <p>{demo.inventorySource === 'linked' ? 'Synced Juniper inventory · 8 linked products. Pending edits excluded.'
+              : 'Fixed sample inventory · 8 products. Counts can differ from your dashboard.'}</p></>}
           {!workspace && <p>{inventory ? 'Saved inventory only. Pending changes and supplier agreements are excluded.'
             : 'Demo data only. Live stock and pending edits are excluded.'}</p>}
           {!thread && pending > 0 && <p>{pending} local changes pending. Last refresh {syncedAt ? new Date(syncedAt).toLocaleString() : 'unknown'}.</p>}
@@ -295,7 +305,7 @@ export default function Conversation({ request, admin, offline: disconnected, pe
         </div>}
         <div ref={log} className="min-h-0 flex-1 space-y-6 overflow-y-auto p-5" aria-live="polite">
           {!turns.length && !busy && <section>
-            <h3 className="mt-4 text-xl font-semibold tracking-tight">{files ? 'Ask about your PDFs' : demo ? 'Ask about Juniper Retail' : inventory || workspace ? 'Check your inventory' : 'Explore the sample inventory'}</h3>
+            <h3 className="mt-4 text-xl font-semibold tracking-tight">{files ? 'Ask about your PDFs' : demo ? 'Ask about sample agreements' : inventory || workspace ? 'Check your inventory' : 'Explore the sample inventory'}</h3>
             <p className="mb-5 mt-2 break-words text-slate-600">{files ? 'Ask about your PDFs, check synced stock or compare items across both.' : demo ? 'Selected agreements · ' + demo.ready.join(', ') : workspace
               ? 'Ask about stock by SKU or choose a question below.' : inventory
               ? 'Enter “Stock for SKU ABC” with your product code or choose a question below.'
@@ -314,7 +324,7 @@ export default function Conversation({ request, admin, offline: disconnected, pe
           {busy && <article className="space-y-4">
             <Question text={pendingQuestion} />
             <p role="status" className="flex items-center gap-2 text-indigo-700">
-              <LoaderCircle size={16} className="animate-spin" />{files ? 'Checking your PDFs and workspace...' : workspace && !demo ? 'Checking your workspace…' : 'Checking sample data…'}
+              <LoaderCircle size={16} className="animate-spin" />{files ? 'Checking your PDFs and workspace...' : workspace && !demo ? 'Checking your workspace…' : demo?.inventorySource === 'linked' ? 'Checking linked stock and agreements…' : 'Checking sample data…'}
               <button onClick={() => { setDraft(pendingQuestion); cancel(); }} className="ml-auto underline">Cancel</button>
             </p>
           </article>}
