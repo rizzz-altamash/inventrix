@@ -1,5 +1,9 @@
 # Implementation status
 
+## Phase 2K.2 | Local acceptance complete
+
+[Final report](PHASE_2_FINAL_REPORT.md) and [verification](EVALUATION.md#phase-2k2-local-verification). The combined total is 591 final passes across both parts. One earlier synthetic PDF timeout did not recur. The isolated web build passed. Docker, hosted privileges, mail delivery, deployment configuration, Juniper links and live service behavior remain unverified. The owner reported credential updates. No runtime change or deployment. Stop pending separate release authorization.
+
 ## Phase 2K.1 | Core application acceptance
 
 Base d39fc2b. [Partial report](PHASE_2_FINAL_REPORT.md) covers acceptance checks 1–20. The owner reports updating previously exposed credentials. Issue 10 still needs hosted confirmation of revoked access and effective privileges. No runtime changes. Leave the AI and release checks for 2K.2.
@@ -75,7 +79,7 @@ The signed-in picker now checks both hosted agreements and synthetic inventory o
 
 ## Historical recruiter finalization before shared account sign-in
 
-- [Setup, one-time publication and smoke checks](WORKSPACE_CHAT.md#recruiter-publication-and-guest-access). The sign-in page opens a 20-minute, revocable guest session. The same left-hand assistant supports guests and organization users, with a centered pre-indexed agreement picker. Guest questions use only the signed synthetic endpoint. The guest table comes from the bundled manifest. Stock tools read the matching MongoDB seed.
+- [Setup, one-time publication and smoke checks](WORKSPACE_CHAT.md#recruiter-publication). The sign-in page opens a 20-minute, revocable guest session. The same left-hand assistant supports guests and organization users, with a centered pre-indexed agreement picker. Guest questions use only the signed synthetic endpoint. The guest table comes from the bundled manifest. Stock tools read the matching MongoDB seed.
 - Review `app/auth/signin`, `app/auth/recruiter`, `app/api/recruiter`, `lib/recruiterSession.js`, `lib/aiGateway.js`, `components/assistant`, `ai-backend/app/{workspace,recruiter,agreements}.py`, provider budgets, retrieval and publication scripts. No dependency or lockfile changes. See [architecture](ARCHITECTURE.md), D47-D49 and [targeted evidence](EVALUATION.md).
 - The previous signed-in-only and in-memory demo descriptions below are historical. New runtime reads require the published recruiter collection, `recruiter_products` and read permissions. Existing organization publications using revision-specific collections require a separately authorized backfill. Production requires the shared security database. No real dotenv edits, remote writes, credential changes, deployment, commit or extended trial were performed.
 - Next proposed step is authorized synthetic publication and hosted smoke testing. Check the configured model, data terms, quotas, scoped keys, production container, Render cold start, Vercel web build and actual retrieval after restart. Block public rollout until verified.

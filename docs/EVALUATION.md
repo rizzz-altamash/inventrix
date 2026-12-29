@@ -1,5 +1,28 @@
 # Evaluation protocol
 
+## Phase 2K.2 local verification
+
+Revision 3b03268 differs from d39fc2b only in five documentation files. The [acceptance report](PHASE_2_FINAL_REPORT.md) combines the earlier 144 Node results with two NextAuth configurations and one Chromium chat workflow. The browser checks inside the workspace NextAuth case are assertions within that case. They add no separate runner count. No prior 2J results are included.
+
+Reproduce sequentially in Git Bash from the repository root. Use a disposable replica binary and Chromium executable via INVENTRIX_MONGOD and INVENTRIX_BROWSER. Set the browser explicitly to exercise the optional sign-in, signup and recovery screens.
+
+```bash
+node --test --test-concurrency=1 tests/ai/chat-next.test.mjs
+node --test tests/browser/chat.test.mjs
+(cd ai-backend && .venv/Scripts/python.exe -m pytest -q -W error --tb=short --show-capture=no tests --durations=5)
+node node_modules/eslint/bin/eslint.js app components hooks context lib models scripts tests --no-cache
+npm ls --offline --all
+(cd ai-backend && .tools/uv.exe lock --check --offline && .tools/uv.exe pip check --python .venv/Scripts/python.exe --offline)
+```
+
+The first Python run overlapped other jobs. It passed 443 cases and failed one during synthetic registry setup for the Hinglish availability question. The PDF subprocess exceeded its eight-second wall-clock limit before routing. No timeout or assertion was relaxed. The full standalone rerun passed all 444 tests in 230.05 seconds with warnings treated as errors. The underlying cause of the first timeout remains unconfirmed. Counting only the final run gives 444 Python and 147 Node passes across both parts, zero final failures and zero runner skips. Docker was a separate unavailable check. The suite includes a simulated trial journal with an in-memory database and stub model. Its internal rows are neither separate tests nor live Gemini measurements. The extended hosted evaluation was not started.
+
+Real local components included the credentials callback, Next.js routes, signed FastAPI transport, MongoDB replica, PDF extraction, local Qdrant and Chromium. The browser chat test stubs attachment responses. The workspace integration separately exercises the actual signed upload, query and delete routes. The Gemini models and embeddings use offline doubles. No production emails, accounts, live provider requests or cloud writes were used for acceptance.
+
+ESLint passed. Node 24.22.1 and npm 11.19.1 reported a consistent offline dependency tree. All 34 declared direct versions matched package-lock.json. Python 3.14.11 and uv 0.14.0 passed the lock check and compatibility checks for 72 development and 65 runtime packages. A fresh offline locked sync without development dependencies imported the copied service in production mode with no environment file, disabled AI and no network startup. This validates Windows imports only. Docker CLI was unavailable.
+
+The isolated Next.js 15.5.31 production build used a temporary source copy, synthetic environment, disposable MongoDB and the public workspace flag. Compilation and all 45 pages passed. The nested fixture triggered a workspace root warning. Node also warned about module type during tests. Neither dependency compatibility nor compilation measures hosted capacity or provider accuracy.
+
 ## Phase 2K.1 local verification
 
 On d39fc2b, Node 24.22.1 reported 144 passes, zero failures and zero skips across three disjoint invocations. Counts include Node parent tests and subtests. Scenarios inside a browser workflow do not count separately. Earlier phase runs are excluded. See the [acceptance checkpoint](PHASE_2_FINAL_REPORT.md).

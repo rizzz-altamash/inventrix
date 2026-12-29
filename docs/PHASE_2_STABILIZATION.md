@@ -4,9 +4,13 @@ Baseline main at 35e0a7f on 2026-12-28. The prior audit's 456 passing tests are 
 
 ## Execution and handover
 
-Phase 2K is split at the owner’s request. See the [acceptance checkpoint](PHASE_2_FINAL_REPORT.md). Obtain explicit approval for each later phase. Start with AGENTS.md, current status and revision, architecture, decisions, roadmap, evaluation and source. Recheck each reported cause before editing. Preserve local changes. Use disposable fixtures and no paid dependencies. Keep real environment files, credentials, cloud services, live data, Git history and deployment untouched. No real mail, live Gemini calls or extended evaluation. Request separate approval before deleting a file. Finish each phase with regressions, lint, isolated build, evidence, limitations, owner steps and a stop for review. Keep the owner report in Hinglish and repository documentation in English.
+Phase 2K ran in two parts. See the [final local report](PHASE_2_FINAL_REPORT.md). Obtain explicit approval for each later phase. Start with AGENTS.md, current status and revision, architecture, decisions, roadmap, evaluation and source. Recheck each reported cause before editing. Preserve local changes. Use disposable fixtures and no paid dependencies. Keep real environment files, credentials, cloud services, live data, Git history and deployment untouched. No real mail, live Gemini calls or extended evaluation. Request separate approval before deleting a file. Finish each phase with regressions, lint, isolated build, evidence, limitations, owner steps and a stop for review. Keep the owner report in Hinglish and repository documentation in English.
 
-## Phase 2K.1 handover
+## Phase 2K.2 handover
+
+Tested 3b03268 with the same application as 2K.1. [Verification](EVALUATION.md#phase-2k2-local-verification) yielded 591 combined final passes. One initial extraction timeout did not recur in the complete standalone rerun. Review [release conditions and rollback](PHASE_2_FINAL_REPORT.md#release-decision-and-external-checks). Issue 10 has owner confirmation of updates. Hosted permissions and old-key revocation require external verification. No Docker CLI, new dependency, runtime change or deployment. Stop after 2K.
+
+## Phase 2K.1 handover (historical)
 
 The owner confirmed updating previously disclosed credentials. Hosted privilege checks and retirement of old keys remain external. See [local verification](EVALUATION.md#phase-2k1-local-verification). The original issue IDs differ from the acceptance checklist numbers. Stop after checks 1–20. Resume the remaining integration and build work in 2K.2.
 
