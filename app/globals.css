@@ -1,40 +1,45 @@
 @import "tailwindcss";
+@import "./styles/tokens.css";
 @import "../components/assistant/mira.css";
 
-/* :root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
-}
-
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
-} */
-
-
 @layer base {
-  html {
-    scroll-behavior: smooth;
+  html { background: var(--canvas); color: var(--content); }
+  body { @apply font-sans antialiased; }
+  code, kbd, pre, samp { @apply font-mono; }
+  ::selection { color: var(--heading); background: var(--selected-hover); }
+  :focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
+  @media (prefers-reduced-motion: no-preference) {
+    html { scroll-behavior: smooth; }
   }
-  
-  body {
-    @apply antialiased;
+}
+
+@utility numeric {
+  font-variant-numeric: tabular-nums;
+}
+
+@layer components {
+  .theme-selector {
+    @apply relative inline-flex shrink-0 items-center justify-center gap-2 rounded-control border border-edge-strong bg-surface px-3 text-sm font-medium text-content shadow-card;
+    min-width: var(--control-height);
+    height: var(--control-height);
+    transition: background-color var(--motion-fast), border-color var(--motion-fast);
   }
+  .theme-selector:hover { background: var(--selected); border-color: var(--focus); }
+  .theme-selector:focus-within {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+    box-shadow: 0 0 0 2px var(--surface);
+  }
+  .theme-selector select {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+    cursor: pointer;
+    font-size: 1rem;
+  }
+  .theme-selector option { color: var(--content); background: var(--surface); }
 }
 
 @layer components {
@@ -54,22 +59,33 @@ body {
   }
 }
 
-/* Custom scrollbar */
-::-webkit-scrollbar {
-  width: 6px;
+@layer base {
+  html { scrollbar-color: var(--muted) var(--surface-secondary); }
 }
 
-::-webkit-scrollbar-track {
-  background: #f1f5f9;
-}
+/* Transitional surface colors until the individual page migrations. Keep inverse
+   button text and chart colors independent of the old white surface utility. */
+@layer utilities {
+  [data-theme="dark"] :is(.legacy-workspace, .legacy-auth) {
+    --color-gray-50: var(--surface-secondary);
+    --color-gray-100: var(--edge);
+    --color-gray-200: var(--edge);
+    --color-gray-300: var(--edge-strong);
+    --color-gray-400: var(--muted);
+    --color-gray-500: var(--muted);
+    --color-gray-600: var(--secondary);
+    --color-gray-700: var(--content);
+    --color-gray-800: var(--heading);
+    --color-gray-900: var(--heading);
 
-::-webkit-scrollbar-thumb {
-  background: #8627d4;
-  border-radius: 3px;
-}
-
-::-webkit-scrollbar-thumb:hover {
-  background: #1C193A;
+    & .bg-white { background-color: var(--surface); }
+    & :is(.bg-slate-50, .bg-slate-100, .hover\:bg-slate-100:hover) { background-color: var(--surface-secondary); }
+    & :is(.border-slate-200, .border-slate-300, .border-indigo-100, .border-indigo-200) { border-color: var(--edge-strong); }
+    & :is(.text-slate-500, .text-slate-600) { color: var(--secondary); }
+    & :is(.text-slate-700, .text-slate-800, .text-slate-900, .text-slate-950) { color: var(--content); }
+    & :is(.bg-indigo-50, .hover\:bg-indigo-50:hover) { background-color: var(--selected); }
+    & :is(.text-indigo-600, .text-indigo-700, .text-indigo-800, .text-indigo-950) { color: var(--accent); }
+  }
 }
 
 @keyframes demoReveal {

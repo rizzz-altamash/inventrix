@@ -85,12 +85,12 @@ for (const workspace of [false, true]) test('NextAuth through the chat route, wo
       cpSync(entry, resolve(root.path, entry), { recursive: true });
     }
     if (workspace && process.env.INVENTRIX_BROWSER) {
-      for (const entry of ['app/api', 'app/auth', 'app/dashboard', 'app/globals.css', 'components', 'context',
+      for (const entry of ['app/api', 'app/auth', 'app/dashboard', 'app/styles', 'app/globals.css', 'components', 'context',
         'hooks', 'postcss.config.mjs', 'ai-backend/app/recruiter_assets/catalog.json'])
         cpSync(entry, resolve(root.path, entry), { recursive: true });
       // Limit Tailwind discovery to application sources, excluding the ephemeral Chrome profile.
       writeFileSync(resolve(root.path, 'app/globals.css'),
-        '@import "tailwindcss" source(none); @source "../components/auth"; @source "./auth";');
+        '@import "tailwindcss" source(none); @import "./styles/tokens.css"; @source "../components/auth"; @source "./auth";');
       cpSync('tests/ai/demo.html', resolve(root.path, 'public/demo.html'));
       writeFileSync(resolve(root.path, 'app/layout.js'), [
         "import Auth from '@/components/auth/SessionProvider';",

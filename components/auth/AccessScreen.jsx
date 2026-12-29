@@ -9,7 +9,7 @@ export default function AccessScreen({ message = 'Checking access…' }) {
           <CubeIcon className="size-11" />
         </div>
         <span className="mt-6 text-3xl font-bold tracking-tight">Inventrix</span>
-        <span className="mt-2 text-sm text-indigo-100">{message}</span>
+        <span className="mt-2 text-sm text-secondary">{message}</span>
         <div className={styles.track} aria-hidden="true" />
       </div>
     </main>

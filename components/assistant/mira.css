@@ -1,31 +1,10 @@
 .mira, .mira-launch {
-  --ink: #172039;
-  --muted: #52617a;
-  --paper: #fff;
-  --wash: #f7f8fd;
-  --edge: #dde3ef;
-  --accent: #4338ca;
-  --tint: #eef0ff;
-  --warn: #783f04;
-  --warning: #fff7e4;
-  --error: #a41439;
-  --danger: #fff1f2;
-}
-@media (prefers-color-scheme: dark) {
-  .mira, .mira-launch {
-    color-scheme: dark;
-    --ink: #f1f5ff;
-    --muted: #b6c1d7;
-    --paper: #182237;
-    --wash: #101828;
-    --edge: #37455f;
-    --accent: #bebfff;
-    --tint: #282f57;
-    --warn: #ffda96;
-    --warning: #392d20;
-    --error: #ffb1bd;
-    --danger: #431f31;
-  }
+  --ink: var(--heading);
+  --paper: var(--surface);
+  --wash: var(--canvas);
+  --tint: var(--selected);
+  --warn: var(--warning);
+  --error: var(--danger);
 }
 .mira {
   height: var(--mira-height, 100dvh);
@@ -42,9 +21,9 @@
 .mira :is(.text-indigo-600, .text-indigo-700, .text-indigo-800, .text-indigo-900, .text-indigo-950),
 .mira input::file-selector-button { color: var(--accent); }
 .mira :is(.bg-indigo-50, .bg-slate-100, .mira-source), .mira-launch, .mira-launch:hover { background: var(--tint); color: var(--accent); }
-.mira :is(.bg-amber-50, .text-amber-800) { background: var(--warning); color: var(--warn); }
+.mira :is(.bg-amber-50, .text-amber-800) { background: var(--warning-soft); color: var(--warn); }
 .mira :is(.text-rose-700, .text-red-800, .text-rose-800) { color: var(--error); }
-.mira :is(.bg-rose-50, [role=alert]) { background: var(--danger); color: var(--error); }
+.mira :is(.bg-rose-50, [role=alert]) { background: var(--danger-soft); color: var(--error); }
 .mira [role=alert] { padding: 12px; border-radius: 12px; }
 .mira :is(button, summary), .mira-launch { cursor: pointer; transition: background-color .18s, transform .18s, box-shadow .18s; }
 .mira button { min-height: 40px; }

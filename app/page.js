@@ -1,5 +1,6 @@
 'use client';
 
+import ThemeSelector from '@/components/theme/ThemeSelector';
 import AccessScreen from '@/components/auth/AccessScreen';
 import { destination } from '@/lib/authNavigation';
 import { useSession } from 'next-auth/react';
@@ -71,9 +72,9 @@ export default function Home() {
   if (status === 'loading' || session) return <AccessScreen />;
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-900 via-purple-900 to-slate-900">
+    <div className="min-h-screen bg-canvas text-content">
       {/* Navigation */}
-      <nav className="relative z-50 bg-white/5 backdrop-blur-xl border-b border-white/10">
+      <nav className="relative z-50 bg-header border-b border-edge">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex justify-between items-center h-16">
             <div className="flex items-center">
@@ -82,19 +83,20 @@ export default function Home() {
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
                 </svg>
               </div>
-              <span className="ml-3 text-xl font-bold text-white">Premium Inventory</span>
+              <span className="sr-only sm:not-sr-only sm:ml-3 sm:text-lg sm:font-bold sm:text-heading">Premium Inventory</span>
             </div>
             
-            <div className="flex items-center space-x-4">
+            <div className="flex items-center gap-2 text-sm sm:gap-4">
+              <ThemeSelector />
               <Link 
                 href="/auth/signin"
-                className="text-white/80 hover:text-white transition-colors"
+                className="text-secondary hover:text-heading transition-colors"
               >
                 Sign In
               </Link>
               <Link 
                 href="/auth/signup"
-                className="bg-gradient-to-r from-blue-600 to-purple-600 text-white px-6 py-2 rounded-xl hover:from-blue-700 hover:to-purple-700 transition-all duration-200 shadow-lg hover:shadow-xl"
+                className="bg-brand text-on-brand px-3 sm:px-5 py-3 rounded-control hover:bg-brand-hover"
               >
                 Get Started
               </Link>
@@ -114,14 +116,14 @@ export default function Home() {
             transition={{ duration: 0.8 }}
             className="text-center"
           >
-            <h1 className="text-5xl md:text-7xl font-bold text-white mb-8">
+            <h1 className="text-4xl sm:text-5xl md:text-7xl font-bold text-heading mb-8">
               Inventory Management
-              <span className="block bg-gradient-to-r from-blue-400 to-purple-400 bg-clip-text text-transparent">
+              <span className="block text-accent">
                 Reimagined
               </span>
             </h1>
             
-            <p className="text-xl text-white/80 max-w-3xl mx-auto mb-12">
+            <p className="text-xl text-secondary max-w-3xl mx-auto mb-12">
               Experience the future of inventory management with AI-powered insights, 
               real-time tracking, and enterprise-grade security. Built for modern businesses.
             </p>
@@ -140,7 +142,7 @@ export default function Home() {
               <motion.button
                 whileHover={{ scale: 1.05 }}
                 whileTap={{ scale: 0.95 }}
-                className="border border-white/30 text-white px-8 py-4 rounded-xl text-lg font-semibold hover:bg-white/10 transition-all duration-300"
+                className="border border-edge-strong text-content px-8 py-4 rounded-xl text-lg font-semibold hover:bg-selected transition-all duration-300"
               >
                 Watch Demo
               </motion.button>
@@ -156,10 +158,10 @@ export default function Home() {
           >
             {stats.map((stat, index) => (
               <div key={stat.label} className="text-center">
-                <div className="text-3xl md:text-4xl font-bold text-white mb-2">
+                <div className="text-3xl md:text-4xl font-bold text-heading mb-2">
                   {stat.value}
                 </div>
-                <div className="text-white/60">{stat.label}</div>
+                <div className="text-secondary">{stat.label}</div>
               </div>
             ))}
           </motion.div>
@@ -167,7 +169,7 @@ export default function Home() {
       </div>
 
       {/* Features Section */}
-      <div className="py-24 bg-white">
+      <div className="py-24 bg-surface">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <motion.div
             initial={{ opacity: 0, y: 20 }}
@@ -176,10 +178,10 @@ export default function Home() {
             transition={{ duration: 0.8 }}
             className="text-center mb-16"
           >
-            <h2 className="text-4xl font-bold text-gray-900 mb-4">
+            <h2 className="text-4xl font-bold text-heading mb-4">
               Everything you need to manage inventory
             </h2>
-            <p className="text-xl text-gray-600 max-w-3xl mx-auto">
+            <p className="text-xl text-secondary max-w-3xl mx-auto">
               Powerful features designed to streamline your operations and boost productivity
             </p>
           </motion.div>
@@ -192,15 +194,15 @@ export default function Home() {
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true }}
                 transition={{ duration: 0.5, delay: index * 0.1 }}
-                className="bg-white p-8 rounded-2xl shadow-xl border border-gray-100 hover:shadow-2xl transition-all duration-300"
+                className="bg-surface p-8 rounded-2xl shadow-xl border border-edge hover:shadow-2xl transition-all duration-300"
               >
                 <div className="w-12 h-12 bg-gradient-to-r from-blue-600 to-purple-600 rounded-xl flex items-center justify-center mb-6">
                   <feature.icon className="h-6 w-6 text-white" />
                 </div>
-                <h3 className="text-xl font-semibold text-gray-900 mb-3">
+                <h3 className="text-xl font-semibold text-heading mb-3">
                   {feature.title}
                 </h3>
-                <p className="text-gray-600">
+                <p className="text-secondary">
                   {feature.description}
                 </p>
               </motion.div>

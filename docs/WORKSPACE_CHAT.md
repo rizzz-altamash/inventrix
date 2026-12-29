@@ -1,5 +1,9 @@
 # Ask MIRA | Workspace chat
 
+## Phase 3C.UI-1 | Appearance
+
+MIRA inherits the application appearance selector. System follows the OS. Light and Dark override it until changed. The system-only appearance described in the historical Phase 3A notes has been superseded. [Theme verification](PHASE_3C_UI_REDESIGN.md) includes a change during an active chat.
+
 The dashboard has one workspace assistant. Next.js authenticates each turn. FastAPI uses Gemini 3.5 Flash-Lite to choose an operation and compose verified facts. MongoDB supplies stock and totals. Gemini Embedding 2 and Qdrant supply real workspace agreement matches after a separate publication. Six public demonstration accounts use the normal signed-in dashboard. The optional supplier picker uses eight sample agreements with verified linked Juniper stock or explicitly labeled fixed sample quantities. The old loopback launchers are development fixtures.
 
 ## Phase 3B | Connecting to MIRA

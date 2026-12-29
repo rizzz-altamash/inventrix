@@ -1,3 +1,5 @@
+import ThemeProvider from '@/components/theme/ThemeProvider';
+import { themeScript } from '@/components/theme/theme';
 import AuthSessionProvider from '@/components/auth/SessionProvider';
 import InventoryProvider from '@/context/InventoryProvider';
 import { Toaster } from 'react-hot-toast';
@@ -21,14 +23,19 @@ export const metadata = {
 
 export default function RootLayout({ children }) {
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
+      <head><script dangerouslySetInnerHTML={{ __html: themeScript }} /></head>
       <body
         className={`${geistSans.variable} ${geistMono.variable} antialiased`}
       >
-        <AuthSessionProvider>
-          <InventoryProvider>{children}</InventoryProvider>
-          <Toaster position="top-center" />
-        </AuthSessionProvider>
+        <ThemeProvider>
+          <AuthSessionProvider>
+            <InventoryProvider>{children}</InventoryProvider>
+            <Toaster position="top-center" toastOptions={{ style: {
+              color: 'var(--content)', background: 'var(--elevated)', boxShadow: 'var(--shadow-floating)'
+            } }} />
+          </AuthSessionProvider>
+        </ThemeProvider>
       </body>
     </html>
   );

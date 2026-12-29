@@ -1,5 +1,6 @@
 'use client';
 
+import ThemeSelector from '@/components/theme/ThemeSelector';
 import useWorkspaceFetch from '@/hooks/useWorkspaceFetch';
 import { useState, useEffect, useRef } from 'react';
 import { lockAndSignOut } from '@/components/auth/SessionProvider';
@@ -282,7 +283,7 @@ export default function Layout({ children }) {
   };
 
   return (
-    <div className="min-h-screen bg-gray-50">
+    <div className="min-h-screen bg-canvas legacy-workspace">
       {/* Mobile Sidebar Overlay */}
       <AnimatePresence>
         {mobileMenuOpen && (
@@ -354,9 +355,9 @@ export default function Layout({ children }) {
         {/* Main Content Area */}
         <div className="flex-1 flex flex-col overflow-hidden w-full">
           {/* Mobile-Optimized Header */}
-          <header className="bg-white border-b border-gray-200 shadow-sm sticky top-0 z-40">
+          <header className="bg-header border-b border-edge shadow-sm sticky top-0 z-40">
             <div className="flex items-center justify-between h-14 lg:h-16 px-3 lg:px-6">
-              <div className="flex items-center flex-1">
+              <div className="flex min-w-0 items-center flex-1">
                 {/* Mobile Menu Button */}
                 <button
                   onClick={() => setMobileMenuOpen(true)}
@@ -384,11 +385,11 @@ export default function Layout({ children }) {
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
                     </svg>
                   </div>
-                  <span className="ml-2 text-base font-bold text-gray-900">Stoqkify</span>
+                  <span className="ml-2 hidden min-[480px]:block md:hidden text-base font-bold text-heading">Stoqkify</span>
                 </div>
 
                 {/* Desktop Search */}
-                <div className="hidden md:block ml-6">
+                <div className="hidden md:block md:min-w-0 md:mr-2 ml-3 lg:ml-6">
                   <form onSubmit={handleSearchSubmit} className="relative">
                     <div className="relative">
                       <MagnifyingGlassIcon className="absolute left-4 top-1/2 transform -translate-y-1/2 h-5 w-5 text-gray-400" />
@@ -416,7 +417,8 @@ export default function Layout({ children }) {
                 </div>
               </div>
 
-              <div className="flex items-center space-x-2 lg:space-x-4">
+              <div className="flex items-center gap-1 sm:gap-2 xl:gap-4">
+                <ThemeSelector compact />
                 {(process.env.NEXT_PUBLIC_INVENTRIX_AI_MODE === 'workspace' ||
                   (process.env.NODE_ENV !== 'production' && ['gemini', 'inventory'].includes(process.env.NEXT_PUBLIC_INVENTRIX_AI_MODE))) &&
                   <Assistant />}
@@ -517,7 +519,7 @@ export default function Layout({ children }) {
                       </span>
                     </div>
                     <div className="hidden sm:block text-left">
-                      <div className="font-medium text-gray-900 text-sm lg:text-base truncate max-w-24 lg:max-w-none">
+                      <div className="font-medium text-gray-900 text-sm lg:text-base truncate max-w-24 xl:max-w-44">
                         {session?.user?.name}
                       </div>
                       <div className="text-xs text-gray-500">{session?.user?.role}</div>

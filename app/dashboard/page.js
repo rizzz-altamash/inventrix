@@ -39,16 +39,16 @@ const MobileStatCard = ({ title, value, icon: Icon, color = 'blue' }) => {
       whileTap={{ scale: 0.98 }}
       className="bg-white rounded-xl shadow-sm border border-gray-100 p-4 hover:shadow-md transition-all duration-200"
     >
-      <div className="flex items-center justify-between">
-        <div className="flex-1">
+      <div className="flex items-center justify-between gap-1">
+        <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
           <p className="text-xs font-medium text-gray-600 mb-1">
             {title}
           </p>
-          <p className="text-xl lg:text-2xl font-bold text-gray-900">
+          <p className="numeric text-base min-[420px]:text-xl xl:text-2xl font-bold text-gray-900">
             {value}
           </p>
         </div>
-        <div className={`p-2 lg:p-3 rounded-lg bg-gradient-to-r ${colorClasses[color]}`}>
+        <div className={`hidden min-[480px]:block lg:hidden 2xl:block p-2 lg:p-3 rounded-lg bg-gradient-to-r ${colorClasses[color]}`}>
           <Icon className="h-5 w-5 lg:h-6 lg:w-6 text-white" />
         </div>
       </div>
@@ -62,15 +62,15 @@ const MobileAlertCard = ({ type, title, message, count, color }) => (
     className={`bg-white rounded-lg border-l-4 p-3 shadow-sm border-${color}-500`}
   >
     <div className="flex items-center justify-between">
-      <div className="flex items-center flex-1">
+      <div className="flex min-w-0 items-center flex-1 pr-2">
         <div className={`p-1.5 rounded-lg bg-${color}-100`}>
           <ExclamationTriangleIcon className={`h-4 w-4 text-${color}-600`} />
         </div>
         <div className="ml-3 flex-1 min-w-0">
-          <h4 className="text-sm font-semibold text-gray-900 truncate">
+          <h4 className="text-sm font-semibold text-gray-900">
             {title}
           </h4>
-          <p className="text-xs text-gray-600 truncate">
+          <p className="text-xs text-gray-600">
             {message}
           </p>
         </div>

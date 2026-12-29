@@ -1,5 +1,6 @@
 'use client';
 
+import ThemeSelector from '@/components/theme/ThemeSelector';
 import Link from 'next/link';
 import { useState, useEffect, useRef } from 'react';
 import { Sparkles } from 'lucide-react';
@@ -7,8 +8,8 @@ import DemoAccounts from './DemoAccounts';
 import { CubeIcon } from '@heroicons/react/24/outline';
 import { postJSON, requestError } from '@/lib/authNavigation';
 
-export const primary = 'block w-full rounded-xl bg-gradient-to-r from-blue-600 to-purple-700 p-3 text-center font-semibold text-white hover:brightness-110 disabled:opacity-60';
-export const link = 'font-semibold text-indigo-700 hover:underline disabled:opacity-60';
+export const primary = 'block w-full rounded-xl bg-brand hover:bg-brand-hover p-3 text-center font-semibold text-on-brand hover:brightness-110 disabled:opacity-60';
+export const link = 'font-semibold text-accent hover:underline disabled:opacity-60';
 
 export default function AuthLayout({ title, subtitle, children, demo }) {
   const [visible, setVisible] = useState(false);
@@ -22,25 +23,28 @@ export default function AuthLayout({ title, subtitle, children, demo }) {
     if (window.location.hash === '#demo') history.replaceState(history.state, '', location.pathname + location.search);
   }
   return (
-    <main className="min-h-screen bg-gradient-to-br from-slate-900 via-purple-900 to-slate-900 flex items-center justify-center p-4 sm:py-10"
+    <main className="min-h-screen legacy-auth bg-canvas flex items-center justify-center p-4 sm:py-10"
       onKeyDown={event => { if (visible && event.key === 'Escape') close(); }}>
       <div className={'grid w-full min-w-0 items-center gap-6 ' + (demo ? 'max-w-md lg:max-w-[57.5rem] lg:grid-cols-2' : 'max-w-md')}>
-        <section className={'mx-auto w-full min-w-0 max-w-md rounded-3xl bg-white p-5 sm:p-8 shadow-xl text-sm text-slate-700 space-y-5 motion-safe:transition-transform duration-500 ease-out ' +
+        <section className={'mx-auto w-full min-w-0 max-w-md rounded-3xl bg-surface border border-edge p-5 sm:p-8 shadow-card text-sm text-content space-y-5 motion-safe:transition-transform duration-500 ease-out ' +
           (demo && !visible ? 'lg:translate-x-[calc(50%+0.75rem)]' : '')}>
-          <Link href="/" className="flex items-center justify-center gap-2 text-lg font-bold text-indigo-800">
-            <CubeIcon className="size-8" /> Inventrix
-          </Link>
+          <div className="flex items-center justify-between gap-2">
+            <Link href="/" className="flex items-center gap-2 text-lg font-bold text-accent">
+              <CubeIcon className="size-8" /> Inventrix
+            </Link>
+            <ThemeSelector />
+          </div>
           <header className="text-center space-y-1">
-            <h1 className="text-2xl font-bold text-slate-900">{title}</h1>
-            <p className="text-slate-600">{subtitle}</p>
+            <h1 className="text-2xl font-bold text-heading">{title}</h1>
+            <p className="text-secondary">{subtitle}</p>
           </header>
           {demo && <div className="space-y-1.5 text-center">
             <button ref={trigger} type="button" aria-expanded={visible} aria-controls="demo-accounts"
               onClick={() => visible ? close() : setVisible(true)}
-              className="flex w-full items-center justify-center gap-2 rounded-xl border border-indigo-200 bg-indigo-50 p-3 font-semibold text-indigo-800 hover:border-indigo-400 hover:bg-indigo-100">
+              className="flex w-full items-center justify-center gap-2 rounded-xl border border-edge-strong bg-selected p-3 font-semibold text-accent hover:border-focus hover:bg-selected-hover">
               <Sparkles size={17} aria-hidden />Try Demo
             </button>
-            <p className="text-xs text-slate-600">Explore Inventrix. No sign-up required.</p>
+            <p className="text-xs text-secondary">Explore Inventrix. No sign-up required.</p>
           </div>}
           {children}
         </section>
@@ -57,9 +61,9 @@ export function Field({ label, name, type = 'text', ...props }) {
       <label className="font-medium" htmlFor={name}>{label}</label>
       <div className="relative mt-1">
         <input required id={name} name={name} type={visible ? 'text' : type}
-          className={`w-full rounded-xl border border-slate-300 px-3 py-2.5 text-base text-slate-900 focus:ring-2 focus:ring-indigo-500 ${type === 'password' ? 'pr-16' : ''}`}
+          className={`w-full rounded-xl border border-edge-strong bg-surface px-3 py-2.5 text-base text-content focus:ring-2 focus:ring-focus ${type === 'password' ? 'pr-16' : ''}`}
           {...props} />
-        {type === 'password' && <button type="button" className="absolute inset-y-0 right-3 text-indigo-700"
+        {type === 'password' && <button type="button" className="absolute inset-y-0 right-3 text-accent"
           aria-label={`${visible ? 'Hide' : 'Show'} ${label}`} onClick={() => setVisible(!visible)}>
           {visible ? 'Hide' : 'Show'}
         </button>}

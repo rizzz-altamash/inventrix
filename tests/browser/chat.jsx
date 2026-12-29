@@ -1,6 +1,8 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { flushSync } from 'react-dom';
+import ThemeProvider from '../../components/theme/ThemeProvider';
+import ThemeSelector from '../../components/theme/ThemeSelector';
 import Conversation from '../../components/assistant/Conversation';
 import Assistant from '../../components/assistant/Assistant';
 import { ChatHistory } from '../../components/assistant/ChatHistory';
@@ -269,9 +271,12 @@ async function scenario() {
     await until(() => text().includes('Workspace stock only') && !text().includes('Terms in PDF'), 'exit PDFs');
     click('Close assistant');
   }
-  const show = offline => flushSync(() => root.render(<ChatHistory user={fixtureUser()}>
-    <Conversation mode={window.chatMode} request={request} admin offline={offline} pending={2} />
-  </ChatHistory>));
+  const show = offline => flushSync(() => root.render(<ThemeProvider>
+    <ChatHistory user={fixtureUser()}>
+      <Conversation mode={window.chatMode} request={request} admin offline={offline} pending={2} />
+    </ChatHistory>
+    <ThemeSelector />
+  </ThemeProvider>));
   show(false);
   click('Ask MIRA');
   if (window.chatMode === 'gemini' && !text().includes('Questions go to Gemini')) throw Error('provider notice');
@@ -438,6 +443,18 @@ async function scenario() {
   click('Send question');
   await until(() => pendingQuestion && select('article:last-of-type [role=status]'), 'pending question');
   const loading = select('article:last-of-type [role=status]');
+  const appearance = select('[aria-label="Appearance"]');
+  const count = operations;
+  for (const value of ['dark', 'light', 'system']) {
+    appearance.value = value;
+    appearance.dispatchEvent(new Event('change', { bubbles: true }));
+    await until(() => document.documentElement.dataset.theme ===
+      (value === 'system' ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : value),
+    'appearance during chat');
+    if (!loading.isConnected || pendingQuestion.signal.aborted || operations !== count ||
+        getComputedStyle(select('.mira')).colorScheme !== document.documentElement.dataset.theme)
+      throw Error('appearance interrupted chat');
+  }
   if (!loading.querySelector('.lucide-bot') || loading.textContent.includes('MIRA') ||
       loading.textContent.includes('Thinking...')) throw Error('loading identity');
   const progress = loading.querySelector('.mira-progress');

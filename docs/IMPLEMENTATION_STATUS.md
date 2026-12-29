@@ -1,5 +1,9 @@
 # Implementation status
 
+## Phase 3C.UI-1 | Theme foundation
+
+The [redesign tracker](PHASE_3C_UI_REDESIGN.md) records the UI-0 audit and approved UI-1 work. Shared light, dark and system appearance, MIRA theme integration and responsive checks passed locally. The focused suites passed 18 cases. The isolated build generated 46 pages. Page-specific redesigns remain pending. Stop for approval before UI-2. No release action.
+
 ## Phase 3B | MIRA cold-start recovery
 
 [Local report](PHASE_3B_REPORT.md) and [verification](EVALUATION.md#phase-3b-local-verification). One browser retry loop checks readiness before submitting work. The operation itself is never retried automatically. Local fixture checks passed with 38 Node and 45 Python cases, ESLint and an isolated 46-page production build. Hosted recovery and deployment settings remain unverified. No release action. Stop before Phase 3C.

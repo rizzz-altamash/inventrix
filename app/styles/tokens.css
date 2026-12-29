@@ -1,0 +1,160 @@
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+:root {
+  color-scheme: light;
+  --canvas: #f5f7fb;
+  --surface: #fff;
+  --surface-secondary: #f8fafc;
+  --elevated: #fff;
+  --sidebar: #fff;
+  --header: #fff;
+  --brand: #1749ff;
+  --brand-hover: #103bd9;
+  --brand-pressed: #0d32b8;
+  --on-brand: #fff;
+  --accent: #103bd9;
+  --selected: #eaf0ff;
+  --selected-hover: #dee8ff;
+  --heading: #0b1220;
+  --content: #111827;
+  --secondary: #475569;
+  --muted: #586980;
+  --edge: #e2e8f0;
+  --edge-strong: #cbd5e1;
+  --divider: #edf0f5;
+  --focus: #1749ff;
+  --disabled: #e9eef5;
+  --success: #14623d;
+  --success-soft: #e7f8ee;
+  --warning: #854600;
+  --warning-soft: #fff7df;
+  --danger: #a41439;
+  --danger-soft: #fff1f2;
+  --info: #075985;
+  --info-soft: #e0f2fe;
+  --chart-1: #1749ff;
+  --chart-2: #087f8c;
+  --chart-3: #7342cb;
+  --chart-4: #b45309;
+  --chart-grid: var(--edge);
+  --overlay: rgb(11 18 32 / 44%);
+  --shadow-panel: 0 1px 3px rgb(11 18 32 / 6%);
+  --shadow-floating: 0 8px 28px rgb(11 18 32 / 12%);
+  --layer-header: 40;
+  --layer-overlay: 50;
+  --layer-menu: 60;
+  --layer-toast: 70;
+  --motion-fast: 120ms;
+  --motion-default: 180ms;
+  --motion-panel: 220ms;
+  --gutter: 1rem;
+  --panel-padding: 1rem;
+  --control-height: 2.75rem;
+  --page-size: clamp(1.375rem, 1.1rem + 1vw, 1.875rem);
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --canvas: #0b1120;
+  --surface: #111a2e;
+  --surface-secondary: #151e32;
+  --elevated: #1a2540;
+  --sidebar: #0d1527;
+  --header: #0d1527;
+  --brand: #5659df;
+  --brand-hover: #4f46e5;
+  --brand-pressed: #4338ca;
+  --accent: #acb4ff;
+  --selected: #20254a;
+  --selected-hover: #303765;
+  --heading: #f8fafc;
+  --content: #e2e8f0;
+  --secondary: #a8b5cb;
+  --muted: #94a3b8;
+  --edge: #26334d;
+  --edge-strong: #354562;
+  --divider: #202c43;
+  --focus: #818cf8;
+  --disabled: #26334d;
+  --success: #86efac;
+  --success-soft: #10372e;
+  --warning: #ffda96;
+  --warning-soft: #392d20;
+  --danger: #ffb1bd;
+  --danger-soft: #431f31;
+  --info: #7dd3fc;
+  --info-soft: #0c3048;
+  --chart-1: #818cf8;
+  --chart-2: #2dd4bf;
+  --chart-3: #c4b5fd;
+  --chart-4: #fbbf24;
+  --overlay: rgb(2 6 23 / 68%);
+  --shadow-panel: 0 1px 4px rgb(0 0 0 / 16%);
+  --shadow-floating: 0 10px 30px rgb(0 0 0 / 32%);
+}
+
+@media (min-width: 48rem) {
+  :root { --gutter: 1.5rem; --panel-padding: 1.25rem; }
+}
+
+@media (min-width: 80rem) {
+  :root { --gutter: 2rem; --panel-padding: 1.5rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root { --motion-fast: 0ms; --motion-default: 0ms; --motion-panel: 0ms; }
+}
+
+@theme inline {
+  --font-sans: var(--font-geist-sans, ui-sans-serif), system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono, ui-monospace), monospace;
+  --spacing: 0.25rem;
+  --spacing-gutter: var(--gutter);
+  --spacing-panel: var(--panel-padding);
+  --spacing-control: var(--control-height);
+  --radius-control: 0.5rem;
+  --radius-panel: 0.75rem;
+  --radius-dialog: 1rem;
+  --text-page: var(--page-size);
+  --text-section: 1.125rem;
+  --text-body: 0.875rem;
+  --text-meta: 0.8125rem;
+  --shadow-card: var(--shadow-panel);
+  --shadow-popover: var(--shadow-floating);
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-surface-secondary: var(--surface-secondary);
+  --color-elevated: var(--elevated);
+  --color-sidebar: var(--sidebar);
+  --color-header: var(--header);
+  --color-brand: var(--brand);
+  --color-brand-hover: var(--brand-hover);
+  --color-brand-pressed: var(--brand-pressed);
+  --color-on-brand: var(--on-brand);
+  --color-accent: var(--accent);
+  --color-selected: var(--selected);
+  --color-selected-hover: var(--selected-hover);
+  --color-heading: var(--heading);
+  --color-content: var(--content);
+  --color-secondary: var(--secondary);
+  --color-muted: var(--muted);
+  --color-edge: var(--edge);
+  --color-edge-strong: var(--edge-strong);
+  --color-divider: var(--divider);
+  --color-focus: var(--focus);
+  --color-disabled: var(--disabled);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-info: var(--info);
+  --color-info-soft: var(--info-soft);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-grid: var(--chart-grid);
+  --color-overlay: var(--overlay);
+}
