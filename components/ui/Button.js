@@ -1,43 +1,47 @@
-import { cn } from '../../lib/utils';
 import { forwardRef } from 'react';
+import { LoaderCircle } from 'lucide-react';
+import { cn } from '../../lib/utils';
 
-const Button = forwardRef(({ 
-  className, 
-  variant = 'default', 
-  size = 'default', 
-  children, 
-  disabled,
-  ...props 
-}, ref) => {
-  const baseStyles = 'inline-flex items-center justify-center rounded-xl font-medium transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed';
-  
-  const variants = {
-    default: 'bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700 text-white shadow-lg hover:shadow-xl focus:ring-blue-500',
-    secondary: 'bg-gray-100 hover:bg-gray-200 text-gray-900 focus:ring-gray-500',
-    outline: 'border-2 border-gray-300 hover:border-gray-400 bg-transparent hover:bg-gray-50 text-gray-700 focus:ring-gray-500',
-    ghost: 'hover:bg-gray-100 text-gray-700 focus:ring-gray-500',
-    danger: 'bg-gradient-to-r from-red-600 to-pink-600 hover:from-red-700 hover:to-pink-700 text-white shadow-lg hover:shadow-xl focus:ring-red-500'
-  };
-  
-  const sizes = {
-    sm: 'h-9 px-3 text-sm',
-    default: 'h-11 px-6 py-2',
-    lg: 'h-12 px-8 text-lg',
-    xl: 'h-14 px-10 text-xl'
-  };
+const variants = {
+  default: 'bg-brand text-on-brand enabled:hover:bg-brand-hover enabled:active:bg-brand-pressed',
+  secondary: 'bg-selected text-accent enabled:hover:bg-selected-hover',
+  outline: 'border border-edge-strong bg-surface text-content enabled:hover:border-focus enabled:hover:bg-selected',
+  ghost: 'text-secondary enabled:hover:bg-selected enabled:hover:text-accent',
+  danger: 'bg-danger-soft text-danger enabled:hover:ring-1 enabled:hover:ring-danger',
+};
 
+const sizes = {
+  sm: 'min-h-control px-3 py-2 text-sm md:min-h-9',
+  default: 'min-h-control px-4 py-2 text-sm',
+  lg: 'min-h-12 px-5 py-3 text-base',
+  xl: 'min-h-14 px-6 py-3 text-lg',
+};
+
+const Button = forwardRef(function Button({
+  className, variant = 'default', size = 'default', children, disabled, loading, ...props
+}, ref) {
   return (
     <button
-      className={cn(baseStyles, variants[variant], sizes[size], className)}
       ref={ref}
-      disabled={disabled}
       {...props}
+      disabled={disabled || loading}
+      aria-busy={loading || props['aria-busy']}
+      className={cn(
+        'ui-focus inline-flex min-w-0 items-center justify-center rounded-control font-medium leading-5 [overflow-wrap:anywhere] cursor-pointer transition-colors duration-(--motion-fast)',
+        variants[variant], sizes[size],
+        'disabled:cursor-not-allowed disabled:bg-disabled disabled:text-muted',
+        className
+      )}
     >
+      {loading && <LoaderCircle aria-hidden className="mr-2 size-4 shrink-0 motion-safe:animate-spin" />}
       {children}
     </button>
   );
 });
 
-Button.displayName = 'Button';
+export const IconButton = forwardRef(function IconButton({ label, className, ...props }, ref) {
+  return <Button ref={ref} type="button" variant="ghost" aria-label={label}
+    className={cn('size-control shrink-0 p-0', className)} {...props} />;
+});
 
 export default Button;

@@ -3,6 +3,9 @@
 import useWorkspaceFetch from '@/hooks/useWorkspaceFetch';
 import { useState, useEffect } from 'react';
 import { useSession } from 'next-auth/react';
+import Button from '@/components/ui/Button';
+import { Switch } from '@/components/ui/Input';
+import { Card, PageHeader } from '@/components/ui/Surface';
 import Layout from '../../../components/Layout/Layout';
 import toast from 'react-hot-toast';
 
@@ -43,32 +46,22 @@ export default function NotificationSettings() {
 
   return (
     <Layout>
-    <div className="p-6">
-      <h1 className="text-2xl font-bold mb-4">Notification Settings</h1>
-      <div className="flex items-center justify-between p-4 border rounded-lg">
-        <div>
-          <h2 className="font-semibold">Low Stock Alerts</h2>
-          <p className="text-sm text-gray-500">
-            Receive an email when product stock drops below the threshold.
-          </p>
-        </div>
-        <input
-          type="checkbox"
-          checked={receiveLowStockAlerts}
-          onChange={(e) => setReceiveLowStockAlerts(e.target.checked)}
-          className="toggle toggle-primary"
-        />
-      </div>
-      <div className="mt-6">
-        <button
-          onClick={handleSave}
-          disabled={isLoading}
-          className="btn btn-primary"
-        >
+      <div className="space-y-5">
+        <PageHeader title="Notification Settings" />
+        <Card className="flex items-center justify-between gap-3">
+          <div>
+            <h2 className="font-semibold text-heading">Low Stock Alerts</h2>
+            <p id="stock-alert-help" className="text-sm text-secondary">
+              Receive an email when product stock drops below the threshold.
+            </p>
+          </div>
+          <Switch label="Low Stock Alerts" aria-describedby="stock-alert-help" checked={receiveLowStockAlerts}
+            onChange={(e) => setReceiveLowStockAlerts(e.target.checked)} />
+        </Card>
+        <Button onClick={handleSave} loading={isLoading}>
           {isLoading ? 'Saving...' : 'Save Preferences'}
-        </button>
+        </Button>
       </div>
-    </div>
     </Layout>
   );
 }

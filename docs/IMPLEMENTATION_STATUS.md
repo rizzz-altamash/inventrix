@@ -1,5 +1,9 @@
 # Implementation status
 
+## Phase 3C.UI-2 | Shared UI components
+
+The [UI-2 handover](PHASE_3C_UI_REDESIGN.md#ui-2-shared-component-handover) records the shared components, initial integrations, test commands and limitations. Local checks passed with 36 focused runner cases, ESLint and 46 generated pages in the isolated production build. Chromium exercised six routes and three open overlay states in both themes. Full shell, branding and synchronization placement are pending UI-3 approval. No release action.
+
 ## Phase 3C.UI-1 | Theme foundation
 
 The [redesign tracker](PHASE_3C_UI_REDESIGN.md) records the UI-0 audit and approved UI-1 work. Shared light, dark and system appearance, MIRA theme integration and responsive checks passed locally. The focused suites passed 18 cases. The isolated build generated 46 pages. Page-specific redesigns remain pending. Stop for approval before UI-2. No release action.

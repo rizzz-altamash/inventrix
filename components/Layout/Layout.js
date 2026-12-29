@@ -19,11 +19,13 @@ import {
   TagIcon,
   UserIcon
 } from '@heroicons/react/24/outline';
-import { Menu, Transition } from '@headlessui/react';
+import { Dropdown, DropdownItem } from '../ui/Overlays';
+import { Switch } from '../ui/Input';
+import { Avatar } from '../ui/Surface';
 import { useSearch } from '../../context/SearchContext';
 import OrganizationSwitcher from '../organizations/OrganizationSwitcher';
 import Sidebar from './Sidebar';
-import { formatDisplayCurrency, cn } from '../../lib/utils';
+import { formatDisplayCurrency } from '../../lib/utils';
 import toast from 'react-hot-toast';
 import Button from '../ui/Button';
 import dynamic from 'next/dynamic';
@@ -360,6 +362,7 @@ export default function Layout({ children }) {
               <div className="flex min-w-0 items-center flex-1">
                 {/* Mobile Menu Button */}
                 <button
+                  aria-label="Open navigation"
                   onClick={() => setMobileMenuOpen(true)}
                   className="p-2 rounded-lg text-gray-400 hover:text-gray-600 hover:bg-gray-100 lg:hidden mr-2"
                 >
@@ -379,7 +382,7 @@ export default function Layout({ children }) {
                 </button>
 
                 {/* Mobile Logo */}
-                <div className="flex items-center lg:hidden">
+                <div className="hidden min-[360px]:flex items-center lg:hidden">
                   <div className="flex items-center justify-center w-8 h-8 bg-gradient-to-r from-blue-600 to-purple-600 rounded-lg">
                     <svg className="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
@@ -430,6 +433,7 @@ export default function Layout({ children }) {
                 {/* Enhanced Notifications Menu */}
                 <div className="relative notification-menu">
                   <button 
+                    aria-label="Notifications" aria-expanded={notificationMenuOpen}
                     onClick={() => setNotificationMenuOpen(!notificationMenuOpen)}
                     className="relative p-2 text-gray-600 hover:text-purple-600 hover:bg-purple-100 rounded-lg"
                   >
@@ -444,13 +448,14 @@ export default function Layout({ children }) {
                         animate={{ opacity: 1, scale: 1, y: 0 }}
                         exit={{ opacity: 0, scale: 0.95, y: -10 }}
                         transition={{ duration: 0.15 }}
-                        className="absolute right-0 mt-2 w-80 bg-white divide-y divide-gray-100 rounded-lg shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none z-50"
+                        className="absolute -right-12 sm:right-0 mt-2 w-80 max-w-[calc(100vw-3rem)] bg-white divide-y divide-gray-100 rounded-lg shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none z-50"
                       >
                         {/* Header */}
                         <div className="px-4 py-3 border-b border-gray-100">
                           <div className="flex items-center justify-between">
                             <h3 className="text-lg font-semibold text-gray-900">Alerts</h3>
                             <button
+                              aria-label="Close notifications"
                               onClick={() => setNotificationMenuOpen(false)}
                               className="p-1 rounded-md text-gray-500 hover:text-red-600 hover:bg-red-100"
                             >
@@ -475,31 +480,11 @@ export default function Layout({ children }) {
                                 <label className="text-sm font-medium text-gray-700">Low Stock Alerts</label>
                                 <p className="text-xs text-gray-500">Get notified via email when products run low</p>
                               </div>
-                              <label className="relative inline-flex items-center cursor-pointer ml-3">
-                                <input
-                                  type="checkbox"
-                                  checked={receiveLowStockAlerts}
-                                  onChange={(e) => setReceiveLowStockAlerts(e.target.checked)}
-                                  className="sr-only peer"
-                                />
-                                <div className="w-9 h-5 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-blue-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-blue-600"></div>
-                              </label>
+                              <Switch label="Low Stock Alerts" checked={receiveLowStockAlerts}
+                                onChange={(e) => setReceiveLowStockAlerts(e.target.checked)} />
                             </div>
-
-                            {/* Save Button */}
-                            <Button
-                              onClick={handleSaveNotificationSettings}
-                              disabled={isLoading}
-                              className="w-full px-3 py-2"
-                            >
-                              {isLoading ? (
-                                <div className="flex items-center justify-center">
-                                  <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin mr-2"></div>
-                                  Saving...
-                                </div>
-                              ) : (
-                                'Save Settings'
-                              )}
+                            <Button onClick={handleSaveNotificationSettings} loading={isLoading} className="w-full">
+                              {isLoading ? 'Saving...' : 'Save Settings'}
                             </Button>
                           </div>
                         </div>
@@ -511,49 +496,21 @@ export default function Layout({ children }) {
                 </div>
 
                 {/* User Menu */}
-                <Menu as="div" className="relative">
-                  <Menu.Button className="flex items-center space-x-2 lg:space-x-3 text-sm rounded-lg p-1 lg:p-2 hover:bg-gray-100">
-                    <div className="w-7 h-7 lg:w-8 lg:h-8 bg-gradient-to-r from-blue-500 to-purple-500 rounded-lg flex items-center justify-center">
-                      <span className="text-white font-medium text-xs lg:text-sm">
-                        {session?.user?.name?.charAt(0)?.toUpperCase()}
-                      </span>
-                    </div>
-                    <div className="hidden sm:block text-left">
-                      <div className="font-medium text-gray-900 text-sm lg:text-base truncate max-w-24 xl:max-w-44">
+                <Dropdown trigger={
+                  <button type="button" aria-label="Account menu"
+                    className="ui-focus flex min-h-control min-w-11 items-center justify-center gap-2 rounded-control px-1 text-sm hover:bg-selected lg:px-2">
+                    <Avatar name={session?.user?.name} />
+                    <span className="hidden text-left sm:block">
+                      <span className="block max-w-24 truncate font-medium text-heading xl:max-w-44">
                         {session?.user?.name}
-                      </div>
-                      <div className="text-xs text-gray-500">{session?.user?.role}</div>
-                    </div>
-                    <ChevronDownIcon className="h-4 w-4 text-gray-400 hidden sm:block" />
-                  </Menu.Button>
-
-                  <Transition
-                    enter="transition ease-out duration-100"
-                    enterFrom="transform opacity-0 scale-95"
-                    enterTo="transform opacity-100 scale-100"
-                    leave="transition ease-in duration-75"
-                    leaveFrom="transform opacity-100 scale-100"
-                    leaveTo="transform opacity-0 scale-95"
-                  >
-                    <Menu.Items className="absolute right-0 mt-2 w-48 origin-top-right bg-white divide-y divide-gray-100 rounded-lg shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none z-50">
-                      <div className="px-1 py-1">
-                        <Menu.Item>
-                          {({ active }) => (
-                            <button
-                              onClick={lockAndSignOut}
-                              className={cn(
-                                'group flex w-full items-center rounded-md px-2 py-2 text-sm text-red-600',
-                                active ? 'bg-red-50' : ''
-                              )}
-                            >
-                              Sign Out
-                            </button>
-                          )}
-                        </Menu.Item>
-                      </div>
-                    </Menu.Items>
-                  </Transition>
-                </Menu>
+                      </span>
+                      <span className="block text-xs text-muted">{session?.user?.role}</span>
+                    </span>
+                    <ChevronDownIcon aria-hidden className="hidden size-4 text-muted sm:block" />
+                  </button>
+                }>
+                  <DropdownItem danger onSelect={lockAndSignOut}>Sign Out</DropdownItem>
+                </Dropdown>
               </div>
             </div>
             <OrganizationSwitcher user={session?.user} />

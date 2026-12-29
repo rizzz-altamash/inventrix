@@ -4,7 +4,6 @@ import { useSession } from 'next-auth/react';
 import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { 
-  XMarkIcon,
   TagIcon,
   CubeIcon,
   ChartBarIcon,
@@ -19,6 +18,9 @@ import {
 } from '@heroicons/react/24/outline';
 import { formatStockMoney, formatDate } from '../lib/utils';
 import Button from './ui/Button';
+import { Modal } from './ui/Overlays';
+import { StatusBadge } from './ui/Surface';
+import { Tabs } from './ui/Data';
 
 const ProductDetailModal = ({ product, isOpen, onClose, onEdit }) => {
   const { data: session } = useSession();
@@ -43,34 +45,19 @@ const ProductDetailModal = ({ product, isOpen, onClose, onEdit }) => {
   ];
 
   return (
-    <div className="fixed inset-0 backdrop-blur-sm bg-opacity-50 flex items-center justify-center z-50 p-4">
-      <motion.div
-        initial={{ opacity: 0, scale: 0.95 }}
-        animate={{ opacity: 1, scale: 1 }}
-        exit={{ opacity: 0, scale: 0.95 }}
-        className="bg-white rounded-2xl shadow-2xl w-full max-w-4xl max-h-[90vh] overflow-hidden"
-      >
-        {/* Header */}
-        <div className="flex items-center justify-between p-6 border-b border-gray-200 bg-gradient-to-r from-blue-50 to-purple-50">
-          <div className="flex items-center">
-            <div 
-              className="w-12 h-12 rounded-xl flex items-center justify-center text-white text-xl font-bold mr-4 shadow-md"
+    <Modal wide open={isOpen} onClose={onClose} title={product.name}>
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex min-w-0 items-center gap-3">
+            <div className="flex size-10 shrink-0 items-center justify-center rounded-control text-xl"
               style={{ backgroundColor: product.category?.color || '#3B82F6' }}
             >
               {product.category?.icon || '📦'}
             </div>
             <div>
-              <h2 className="text-2xl font-bold text-gray-900">{product.name}</h2>
-              <div className="flex items-center mt-1 space-x-4">
-                <span className="text-sm text-gray-600">SKU: {product.sku}</span>
-                <span className={`inline-flex px-2 py-1 text-xs font-medium rounded-full ${
-                  stockStatus.color === 'red' ? 'bg-red-100 text-red-800' :
-                  stockStatus.color === 'yellow' ? 'bg-yellow-100 text-yellow-800' :
-                  'bg-green-100 text-green-800'
-                }`}>
-                  {stockStatus.text}
-                </span>
-              </div>
+              <p className="mb-1 break-all text-sm text-secondary">SKU: {product.sku}</p>
+              <StatusBadge tone={stockStatus.color === 'red' ? 'danger' : stockStatus.color === 'yellow' ? 'warning' : 'success'}>
+                {stockStatus.text}
+              </StatusBadge>
             </div>
           </div>
           <div className="flex items-center space-x-2">
@@ -84,40 +71,12 @@ const ProductDetailModal = ({ product, isOpen, onClose, onEdit }) => {
               <PencilIcon className="h-4 w-4 mr-1" />
               Edit
             </Button>
-            <button
-              onClick={onClose}
-              className="p-2 rounded-lg text-gray-500 hover:text-red-600 hover:bg-red-100 transition-colors"
-            >
-              <XMarkIcon className="h-6 w-6" />
-            </button>
           </div>
         </div>
 
-        {/* Tabs */}
-        <div className="border-b border-gray-200">
-          <div className="flex space-x-8 px-6">
-            {tabs.map((tab) => {
-              const Icon = tab.icon;
-              return (
-                <button
-                  key={tab.id}
-                  onClick={() => setActiveTab(tab.id)}
-                  className={`flex items-center py-4 text-sm font-medium border-b-2 transition-colors ${
-                    activeTab === tab.id
-                      ? 'border-blue-500 text-blue-600'
-                      : 'border-transparent text-gray-500 hover:text-gray-700'
-                  }`}
-                >
-                  <Icon className="h-4 w-4 mr-2" />
-                  {tab.name}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* Content */}
-        <div className="p-6 overflow-y-auto max-h-[60vh]">
+        <Tabs id="product-info" label="Product details" items={tabs} value={activeTab} onChange={setActiveTab} />
+        <div id="product-info" role="tabpanel" aria-labelledby={'product-info-' + activeTab}
+          tabIndex={0} className="legacy-workspace pt-4 [overflow-wrap:anywhere] focus-visible:-outline-offset-2">
           <AnimatePresence mode="wait">
             {activeTab === 'overview' && (
               <motion.div
@@ -282,7 +241,7 @@ const ProductDetailModal = ({ product, isOpen, onClose, onEdit }) => {
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-3 gap-4 mt-6">
+                  <div className="grid grid-cols-1 gap-4 mt-6 sm:grid-cols-3">
                     <div className="text-center p-4 bg-gray-50 rounded-lg">
                       <p className="text-2xl font-bold text-gray-900">{product.currentStock}</p>
                       <p className="text-sm text-gray-600">Current Stock</p>
@@ -462,8 +421,7 @@ const ProductDetailModal = ({ product, isOpen, onClose, onEdit }) => {
             )}
           </AnimatePresence>
         </div>
-      </motion.div>
-    </div>
+    </Modal>
   );
 };
 

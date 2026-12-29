@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useSession } from 'next-auth/react';
 import { useInventoryContext } from '@/context/InventoryContext';
 import Layout from '@/components/Layout/Layout';
+import { Card, SectionHeader } from '@/components/ui/Surface';
 import Button from '@/components/ui/Button';
 import toast from 'react-hot-toast';
 
@@ -42,20 +43,20 @@ export default function BackupSettingsPage() {
         <p>Older shared backups and unsent edits stay separate because their owner cannot be verified.
           Keep browser data intact until any older edits have been reconciled.</p>
         {!allowed && <p role="alert">Your administrator must enable export access to download backups.</p>}
-        <section className="space-y-3 rounded-2xl border bg-white p-6">
-          <h2 className="text-lg font-semibold">Current device inventory</h2>
+        <Card className="space-y-3">
+          <SectionHeader title="Current device inventory" />
           <p>Includes the last local snapshot, plus separate pending and archived edits. Pending: {pending ?? 0}.</p>
           <p>{complete ? 'Includes all active products and movement history at the last successful refresh.' :
             'Coverage unverified. Earlier snapshots may include only 1,000 products and 1,000 movements.'}</p>
           <p>Refresh stops above 20,000 records per list or 32 MiB. The prior copy is retained.</p>
           <Button disabled={!allowed || !syncedAt || loading || busy} onClick={() => download(false)}>Export current snapshot</Button>
-        </section>
-        <section className="space-y-3 rounded-2xl border bg-white p-6">
-          <h2 className="text-lg font-semibold">Daily snapshot</h2>
+        </Card>
+        <Card className="space-y-3">
+          <SectionHeader title="Daily snapshot" />
           <p>Saved after a successful inventory refresh at most once every 24 hours. Excludes unsynced edits.</p>
           <p>Last backup: {backupAt ? new Date(backupAt).toLocaleString() : 'Not yet available'}</p>
           <Button disabled={!allowed || !backupAt || busy} onClick={() => download(true)}>Download daily snapshot</Button>
-        </section>
+        </Card>
       </div>
     </Layout>
   );

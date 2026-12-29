@@ -31,9 +31,16 @@ export default function RootLayout({ children }) {
         <ThemeProvider>
           <AuthSessionProvider>
             <InventoryProvider>{children}</InventoryProvider>
-            <Toaster position="top-center" toastOptions={{ style: {
-              color: 'var(--content)', background: 'var(--elevated)', boxShadow: 'var(--shadow-floating)'
-            } }} />
+            <Toaster position="top-center" containerStyle={{ zIndex: 'var(--layer-toast)' }}
+              toastOptions={{
+                className: 'ui-toast',
+                style: {
+                  color: 'var(--content)', background: 'var(--elevated)', boxShadow: 'var(--shadow-floating)',
+                  borderRadius: 'var(--radius-panel)', fontSize: '0.875rem', maxWidth: 'min(26rem, 100%)'
+                },
+                success: { iconTheme: { primary: 'var(--success)', secondary: 'var(--success-soft)' } },
+                error: { iconTheme: { primary: 'var(--danger)', secondary: 'var(--danger-soft)' } }
+              }} />
           </AuthSessionProvider>
         </ThemeProvider>
       </body>

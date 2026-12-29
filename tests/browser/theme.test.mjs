@@ -52,6 +52,7 @@ test('foundation foreground and background contrast in both themes', () => {
     for (const surface of ['canvas', 'surface', 'surface-secondary', 'elevated']) {
       for (const text of ['content', 'heading', 'secondary', 'muted', 'accent']) check(text, surface);
       check('focus', surface, 3);
+      check('control-border', surface, 3);
     }
     for (const action of ['brand', 'brand-hover', 'brand-pressed']) check('on-brand', action);
     for (const status of ['info', 'success', 'warning', 'danger']) check(status, status + '-soft');

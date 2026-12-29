@@ -15,7 +15,10 @@ import {
 } from '@heroicons/react/24/outline';
 import Layout from '../../components/Layout/Layout';
 import Button from '../../components/ui/Button';
-import Input from '../../components/ui/Input';
+import Input, { Checkbox, Textarea } from '../../components/ui/Input';
+import { LoadingState, EmptyState } from '@/components/ui/Feedback';
+import { MetricCard } from '@/components/ui/Surface';
+import { Modal } from '@/components/ui/Overlays';
 import { toast } from 'react-hot-toast';
 import { cn } from '../../lib/utils';
 
@@ -164,122 +167,86 @@ const CategoryModal = ({ category, isOpen, onClose, onSave }) => {
     }
   };
 
-  if (!isOpen) return null;
-
   return (
-    <div className="fixed inset-0 backdrop-blur-sm bg-opacity-50 flex items-center justify-center z-50 p-4">
-      <motion.div
-        initial={{ opacity: 0, scale: 0.95 }}
-        animate={{ opacity: 1, scale: 1 }}
-        exit={{ opacity: 0, scale: 0.95 }}
-        className="bg-white rounded-2xl shadow-2xl w-full max-w-md"
-      >
-        <div className="p-6 border-b border-gray-200">
-          <h2 className="text-xl font-bold text-gray-900">
-            {category ? 'Edit Category' : 'Add New Category'}
-          </h2>
+    <Modal open={isOpen} onClose={onClose} title={category ? 'Edit Category' : 'Add New Category'}>
+      <form onSubmit={handleSubmit} className="space-y-4">
+        <Input
+          label="Category Name"
+          value={formData.name}
+          onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+          placeholder="Enter category name"
+          required
+        />
+
+        <Textarea label="Description" value={formData.description}
+          onChange={(e) => setFormData({ ...formData, description: e.target.value })}
+          placeholder="Enter category description" />
+
+        <fieldset>
+          <legend className="mb-2 text-sm font-medium">Color</legend>
+          <div className="grid grid-cols-4 gap-2">
+            {colorOptions.map((color) => (
+              <button
+                key={color.value}
+                aria-label={color.name}
+                aria-pressed={formData.color === color.value}
+                type="button"
+                onClick={() => setFormData({ ...formData, color: color.value })}
+                className={cn(
+                  'ui-focus h-11 w-full rounded-control border-2',
+                  formData.color === color.value
+                    ? 'border-surface ring-2 ring-focus'
+                    : 'border-transparent hover:border-heading'
+                )}
+                style={{ backgroundColor: color.value }}
+              />
+            ))}
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend className="mb-2 text-sm font-medium">Icon</legend>
+          <div className="grid grid-cols-4 gap-2 min-[370px]:grid-cols-5">
+            {iconOptions.map((icon) => (
+              <button
+                key={icon}
+                aria-pressed={formData.icon === icon}
+                type="button"
+                onClick={() => setFormData({ ...formData, icon })}
+                className={cn(
+                  'ui-focus h-11 w-full rounded-control border flex items-center justify-center text-xl',
+                  formData.icon === icon
+                    ? 'border-focus bg-selected ring-1 ring-focus'
+                    : 'border-edge-strong hover:bg-selected'
+                )}
+              >
+                {icon}
+              </button>
+            ))}
+          </div>
+        </fieldset>
+
+        <Checkbox id="isActive" label="Active Category" checked={formData.isActive}
+          onChange={(e) => setFormData({ ...formData, isActive: e.target.checked })} />
+        <div className="flex flex-col-reverse gap-3 border-t border-divider pt-4 sm:flex-row">
+          <Button
+            type="button"
+            variant="outline"
+            onClick={onClose}
+            className="flex-1"
+          >
+            Cancel
+          </Button>
+          <Button
+            type="submit"
+            loading={loading}
+            className="flex-1"
+          >
+            {loading ? 'Saving...' : (category ? 'Update Category' : 'Create Category')}
+          </Button>
         </div>
-
-        <form onSubmit={handleSubmit} className="p-6 space-y-6">
-          <Input
-            label="Category Name"
-            value={formData.name}
-            onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-            placeholder="Enter category name"
-            required
-          />
-
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">
-              Description
-            </label>
-            <textarea
-              value={formData.description}
-              onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-              rows={3}
-              className="w-full border border-gray-300 rounded-xl px-4 py-3 focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-              placeholder="Enter category description"
-            />
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">
-              Color
-            </label>
-            <div className="grid grid-cols-4 gap-2">
-              {colorOptions.map((color) => (
-                <button
-                  key={color.value}
-                  type="button"
-                  onClick={() => setFormData({ ...formData, color: color.value })}
-                  className={cn(
-                    'w-12 h-12 rounded-lg border-2 transition-all duration-200',
-                    formData.color === color.value 
-                      ? 'border-gray-800 scale-110' 
-                      : 'border-gray-300 hover:scale-105'
-                  )}
-                  style={{ backgroundColor: color.value }}
-                />
-              ))}
-            </div>
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">
-              Icon
-            </label>
-            <div className="grid grid-cols-5 gap-2">
-              {iconOptions.map((icon) => (
-                <button
-                  key={icon}
-                  type="button"
-                  onClick={() => setFormData({ ...formData, icon })}
-                  className={cn(
-                    'w-12 h-12 rounded-lg border-2 flex items-center justify-center text-xl transition-all duration-200',
-                    formData.icon === icon 
-                      ? 'border-blue-500 bg-blue-50 scale-110' 
-                      : 'border-gray-300 hover:scale-105 hover:bg-gray-50'
-                  )}
-                >
-                  {icon}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div className="flex items-center">
-            <input
-              type="checkbox"
-              id="isActive"
-              checked={formData.isActive}
-              onChange={(e) => setFormData({ ...formData, isActive: e.target.checked })}
-              className="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded"
-            />
-            <label htmlFor="isActive" className="ml-2 block text-sm text-gray-900">
-              Active Category
-            </label>
-          </div>
-
-          <div className="flex space-x-3 pt-4">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={onClose}
-              className="flex-1"
-            >
-              Cancel
-            </Button>
-            <Button
-              type="submit"
-              disabled={loading}
-              className="flex-1"
-            >
-              {loading ? 'Saving...' : (category ? 'Update Category' : 'Create Category')}
-            </Button>
-          </div>
-        </form>
-      </motion.div>
-    </div>
+      </form>
+    </Modal>
   );
 };
 
@@ -346,9 +313,7 @@ export default function CategoriesPage() {
   if (loading) {
     return (
       <Layout>
-        <div className="flex items-center justify-center h-96">
-          <div className="animate-spin rounded-full h-32 w-32 border-b-2 border-blue-500"></div>
-        </div>
+        <LoadingState label="Loading categories" />
       </Layout>
     );
   }
@@ -371,46 +336,10 @@ export default function CategoriesPage() {
         </div>
 
         {/* Stats */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
-            <div className="flex items-center">
-              <div className="p-3 rounded-xl bg-blue-100">
-                <SwatchIcon className="h-6 w-6 text-blue-600" />
-              </div>
-              <div className="ml-4">
-                <p className="text-sm text-gray-600">Total Categories</p>
-                <p className="text-2xl font-bold text-gray-900">{categories.length}</p>
-              </div>
-            </div>
-          </div>
-
-          <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
-            <div className="flex items-center">
-              <div className="p-3 rounded-xl bg-green-100">
-                <TagIcon className="h-6 w-6 text-green-600" />
-              </div>
-              <div className="ml-4">
-                <p className="text-sm text-gray-600">Active Categories</p>
-                <p className="text-2xl font-bold text-gray-900">
-                  {categories.filter(cat => cat.isActive).length}
-                </p>
-              </div>
-            </div>
-          </div>
-
-          <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
-            <div className="flex items-center">
-              <div className="p-3 rounded-xl bg-orange-100">
-                <ChartBarIcon className="h-6 w-6 text-orange-600" />
-              </div>
-              <div className="ml-4">
-                <p className="text-sm text-gray-600">Total Products</p>
-                <p className="text-2xl font-bold text-gray-900">
-                  {categories.reduce((sum, cat) => sum + (cat.productCount || 0), 0)}
-                </p>
-              </div>
-            </div>
-          </div>
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+          <MetricCard label="Total Categories" value={categories.length} />
+          <MetricCard label="Active Categories" value={categories.filter(cat => cat.isActive).length} />
+          <MetricCard label="Total Products" value={categories.reduce((sum, cat) => sum + (cat.productCount || 0), 0)} />
         </div>
 
         {/* Categories Grid */}
@@ -426,19 +355,13 @@ export default function CategoriesPage() {
             ))}
           </div>
         ) : (
-          <div className="text-center py-12">
-            <div className="inline-flex items-center justify-center w-16 h-16 bg-gray-100 rounded-full mb-4">
-              <SwatchIcon className="h-8 w-8 text-gray-400" />
-            </div>
-            <h3 className="text-lg font-medium text-gray-900 mb-2">No categories found</h3>
-            <p className="text-gray-600 mb-6">
-              Start organizing your products by creating your first category
-            </p>
+          <EmptyState icon={SwatchIcon} title="No categories found"
+            description="Start organizing your products by creating your first category">
             <Button onClick={handleAddCategory}>
               <PlusIcon className="h-5 w-5 mr-2" />
               Create Your First Category
             </Button>
-          </div>
+          </EmptyState>
         )}
 
         {/* Category Modal */}

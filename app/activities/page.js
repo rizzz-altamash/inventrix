@@ -10,7 +10,6 @@ import { useAuth } from '../../hooks/useAuth';
 import { motion, AnimatePresence } from 'framer-motion';
 import { 
   FunnelIcon,
-  MagnifyingGlassIcon,
   CalendarIcon,
   ArrowUpIcon,
   ArrowDownIcon,
@@ -25,7 +24,11 @@ import {
 } from '@heroicons/react/24/outline';
 import Layout from '../../components/Layout/Layout';
 import Button from '../../components/ui/Button';
-import Input from '../../components/ui/Input';
+import Input, { SearchInput, Select } from '../../components/ui/Input';
+import { Pagination } from '@/components/ui/Data';
+import { MetricCard } from '@/components/ui/Surface';
+import { Drawer } from '@/components/ui/Overlays';
+import { EmptyState, LoadingState } from '@/components/ui/Feedback';
 import { toast } from 'react-hot-toast';
 import useWorkspaceFetch from '@/hooks/useWorkspaceFetch';
 import { activitiesCsv } from '../../lib/dashboardCsv';
@@ -67,10 +70,17 @@ const ActivityCard = ({ activity, onClick }) => {
       whileHover={{ x: 4, scale: 1.01 }}
       whileTap={{ scale: 0.99 }}
       onClick={() => onClick(activity)}
+      role="button" tabIndex={0}
+      onKeyDown={event => {
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault();
+          onClick(activity);
+        }
+      }}
       className="bg-white rounded-xl border border-gray-200 p-4 hover:shadow-lg transition-all duration-200 cursor-pointer group"
     >
-      <div className="flex items-center justify-between">
-        <div className="flex items-center space-x-4 flex-1">
+      <div className="grid grid-cols-[1fr_auto] items-center gap-3 [overflow-wrap:anywhere] sm:flex">
+        <div className="col-span-2 flex min-w-0 flex-1 items-start gap-3 sm:items-center">
           <div className={`p-3 rounded-xl border ${getTypeColor()}`}>
             {getTypeIcon()}
           </div>
@@ -92,7 +102,7 @@ const ActivityCard = ({ activity, onClick }) => {
               {activity.pending && <span className="ml-2 text-sm text-amber-700">Pending sync</span>}
             </p>
             
-            <div className="flex items-center space-x-4 text-sm text-gray-600">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-secondary">
               <span className="flex items-center">
                 <TagIcon className="h-4 w-4 mr-1" />
                 SKU: {activity.productId?.sku || 'N/A'}
@@ -111,7 +121,7 @@ const ActivityCard = ({ activity, onClick }) => {
           </div>
         </div>
 
-        <div className="text-right">
+        <div className="text-left sm:text-right">
           <div className="text-sm text-gray-500 mb-1">
             Stock Change
           </div>
@@ -305,98 +315,40 @@ const FilterPanel = ({ isOpen, onClose, filters, onFiltersChange }) => {
     setLocalFilters(resetFilters);
   };
 
-  if (!isOpen) return null;
-
   return (
-    <div className="fixed inset-0 backdrop-blur-sm bg-opacity-50 flex items-center justify-center z-50 p-4">
-      <motion.div
-        initial={{ opacity: 0, scale: 0.95 }}
-        animate={{ opacity: 1, scale: 1 }}
-        exit={{ opacity: 0, scale: 0.95 }}
-        className="bg-white rounded-2xl shadow-2xl w-full max-w-md"
-      >
-        <div className="p-6 border-b border-gray-200">
-          <div className="flex items-center justify-between">
-            <h2 className="text-xl font-bold text-gray-900">Filter Activities</h2>
-            <button
-              onClick={onClose}
-              className="p-2 rounded-lg text-gray-500 hover:text-red-600 hover:bg-red-100"
-            >
-              <XMarkIcon className="h-6 w-6" />
-            </button>
-          </div>
+    <Drawer open={isOpen} onClose={onClose} title="Filter Activities">
+      <div className="space-y-4">
+        <Select label="Movement Type"
+          value={localFilters.type}
+          onChange={(e) => setLocalFilters({ ...localFilters, type: e.target.value })}
+        >
+          <option value="">All Types</option>
+          <option value="in">Stock In</option>
+          <option value="out">Stock Out</option>
+          <option value="adjustment">Stock Adjustment</option>
+          <option value="transfer">Stock Transfer</option>
+        </Select>
+        <Select label="Reason"
+          value={localFilters.reason}
+          onChange={(e) => setLocalFilters({ ...localFilters, reason: e.target.value })}
+        >
+          <option value="">All Reasons</option>
+          {[...new Set(Object.values(reasons).flat())].map(reason => <option key={reason} value={reason}>
+            {reason.replaceAll('_', ' ').replace(/\b\w/g, c => c.toUpperCase())}
+          </option>)}
+        </Select>
+        <div className="grid gap-4 min-[440px]:grid-cols-2">
+          <Input label="From Date" type="date" value={localFilters.dateFrom}
+            onChange={(e) => setLocalFilters({ ...localFilters, dateFrom: e.target.value })} />
+          <Input label="To Date" type="date" value={localFilters.dateTo}
+            onChange={(e) => setLocalFilters({ ...localFilters, dateTo: e.target.value })} />
         </div>
-
-        <div className="p-6 space-y-4">
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">
-              Movement Type
-            </label>
-            <select
-              value={localFilters.type}
-              onChange={(e) => setLocalFilters({ ...localFilters, type: e.target.value })}
-              className="w-full border border-gray-300 rounded-xl px-4 py-3 focus:ring-2 focus:ring-blue-500"
-            >
-              <option value="">All Types</option>
-              <option value="in">Stock In</option>
-              <option value="out">Stock Out</option>
-              <option value="adjustment">Stock Adjustment</option>
-              <option value="transfer">Stock Transfer</option>
-            </select>
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">
-              Reason
-            </label>
-            <select
-              value={localFilters.reason}
-              onChange={(e) => setLocalFilters({ ...localFilters, reason: e.target.value })}
-              className="w-full border border-gray-300 rounded-xl px-4 py-3 focus:ring-2 focus:ring-blue-500"
-            >
-              <option value="">All Reasons</option>
-              {[...new Set(Object.values(reasons).flat())].map(reason => <option key={reason} value={reason}>
-                {reason.replaceAll('_', ' ').replace(/\b\w/g, c => c.toUpperCase())}
-              </option>)}
-            </select>
-          </div>
-
-          <div className="grid grid-cols-2 gap-4">
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                From Date
-              </label>
-              <input
-                type="date"
-                value={localFilters.dateFrom}
-                onChange={(e) => setLocalFilters({ ...localFilters, dateFrom: e.target.value })}
-                className="w-full border border-gray-300 rounded-xl px-4 py-3 focus:ring-2 focus:ring-blue-500"
-              />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                To Date
-              </label>
-              <input
-                type="date"
-                value={localFilters.dateTo}
-                onChange={(e) => setLocalFilters({ ...localFilters, dateTo: e.target.value })}
-                className="w-full border border-gray-300 rounded-xl px-4 py-3 focus:ring-2 focus:ring-blue-500"
-              />
-            </div>
-          </div>
-        </div>
-
-        <div className="p-6 border-t border-gray-200 flex space-x-3">
-          <Button onClick={handleReset} variant="outline" className="flex-1">
-            Reset
-          </Button>
-          <Button onClick={handleApply} className="flex-1">
-            Apply Filters
-          </Button>
-        </div>
-      </motion.div>
-    </div>
+      </div>
+      <div className="mt-6 flex gap-3 border-t border-divider pt-4">
+        <Button type="button" onClick={handleReset} variant="outline" className="flex-1">Reset</Button>
+        <Button type="button" onClick={handleApply} className="flex-1">Apply Filters</Button>
+      </div>
+    </Drawer>
   );
 };
 
@@ -500,9 +452,7 @@ export default function ActivitiesPage() {
   if (loading) {
     return (
       <Layout>
-        <div className="flex items-center justify-center h-96">
-          <div className="animate-spin rounded-full h-32 w-32 border-b-2 border-blue-500"></div>
-        </div>
+        <LoadingState label="Loading activities" />
       </Layout>
     );
   }
@@ -533,76 +483,19 @@ export default function ActivitiesPage() {
         </div>
 
         {/* Stats Overview */}
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
-          <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
-            <div className="flex items-center">
-              <div className="p-3 rounded-xl bg-blue-100">
-                <ClockIcon className="h-6 w-6 text-blue-600" />
-              </div>
-              <div className="ml-4">
-                <p className="text-sm text-gray-600">Total Activities</p>
-                <p className="text-2xl font-bold text-gray-900">{activities.length}</p>
-              </div>
-            </div>
-          </div>
-
-          <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
-            <div className="flex items-center">
-              <div className="p-3 rounded-xl bg-green-100">
-                <ArrowUpIcon className="h-6 w-6 text-green-600" />
-              </div>
-              <div className="ml-4">
-                <p className="text-sm text-gray-600">Stock In</p>
-                <p className="text-2xl font-bold text-gray-900">
-                  {activities.filter(a => a.type === 'in').length}
-                </p>
-              </div>
-            </div>
-          </div>
-
-          <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
-            <div className="flex items-center">
-              <div className="p-3 rounded-xl bg-red-100">
-                <ArrowDownIcon className="h-6 w-6 text-red-600" />
-              </div>
-              <div className="ml-4">
-                <p className="text-sm text-gray-600">Stock Out</p>
-                <p className="text-2xl font-bold text-gray-900">
-                  {activities.filter(a => a.type === 'out').length}
-                </p>
-              </div>
-            </div>
-          </div>
-
-          <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
-            <div className="flex items-center">
-              <div className="p-3 rounded-xl bg-purple-100">
-                <AdjustmentsHorizontalIcon className="h-6 w-6 text-purple-600" />
-              </div>
-              <div className="ml-4">
-                <p className="text-sm text-gray-600">Adjustments</p>
-                <p className="text-2xl font-bold text-gray-900">
-                  {activities.filter(a => a.type === 'adjustment').length}
-                </p>
-              </div>
-            </div>
-          </div>
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-4 md:gap-4">
+          <MetricCard label="Total Activities" value={activities.length} />
+          <MetricCard label="Stock In" value={activities.filter(a => a.type === 'in').length} />
+          <MetricCard label="Stock Out" value={activities.filter(a => a.type === 'out').length} />
+          <MetricCard label="Adjustments" value={activities.filter(a => a.type === 'adjustment').length} />
         </div>
 
         {/* Search and Filters */}
         <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
           <div className="flex flex-col lg:flex-row gap-4">
-            <div className="flex-1">
-              <div className="relative">
-                <MagnifyingGlassIcon className="absolute left-3 top-1/2 transform -translate-y-1/2 h-5 w-5 text-gray-400" />
-                <input
-                  type="text"
-                  placeholder="Search by product name, SKU, user, or reference..."
-                  value={searchTerm}
-                  onChange={(e) => setSearchTerm(e.target.value)}
-                  className="pl-10 pr-4 py-3 w-full border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                />
-              </div>
+            <div className="min-w-0 flex-1">
+              <SearchInput aria-label="Search activities" placeholder="Search by product name, SKU, user, or reference..."
+                value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} />
             </div>
             <div className="flex space-x-3">
               <Button
@@ -680,50 +573,14 @@ export default function ActivitiesPage() {
                 ))}
               </div>
 
-              {/* Pagination */}
-              {Math.ceil(filteredActivities.length / itemsPerPage) > 1 && (
-                <div className="flex justify-center items-center space-x-2 mt-8">
-                  <Button
-                    variant="outline"
-                    disabled={currentPage === 1}
-                    onClick={() => setCurrentPage(currentPage - 1)}
-                  >
-                    Previous
-                  </Button>
-                  
-                  {Array.from({ length: Math.ceil(filteredActivities.length / itemsPerPage) }, (_, i) => i + 1).map(page => (
-                    <Button
-                      key={page}
-                      variant={currentPage === page ? 'default' : 'outline'}
-                      onClick={() => setCurrentPage(page)}
-                      className="w-10 h-10"
-                    >
-                      {page}
-                    </Button>
-                  ))}
-                  
-                  <Button
-                    variant="outline"
-                    disabled={currentPage === Math.ceil(filteredActivities.length / itemsPerPage)}
-                    onClick={() => setCurrentPage(currentPage + 1)}
-                  >
-                    Next
-                  </Button>
-                </div>
-              )}
+              <Pagination page={currentPage} pages={Math.ceil(filteredActivities.length / itemsPerPage)}
+                onChange={setCurrentPage} />
             </>
           ) : (
-            <div className="text-center py-12">
-              <div className="inline-flex items-center justify-center w-16 h-16 bg-gray-100 rounded-full mb-4">
-                <ClockIcon className="h-8 w-8 text-gray-400" />
-              </div>
-              <h3 className="text-lg font-medium text-gray-900 mb-2">No activities found</h3>
-              <p className="text-gray-600 mb-6">
-                {searchTerm || getActiveFiltersCount() > 0
-                  ? 'Try adjusting your search or filter criteria'
-                  : 'Inventory movements will appear here when they occur'}
-              </p>
-            </div>
+            <EmptyState icon={ClockIcon} title="No activities found"
+              description={searchTerm || getActiveFiltersCount() > 0
+                ? 'Try adjusting your search or filter criteria'
+                : 'Inventory movements will appear here when they occur'} />
           )}
         </div>
 

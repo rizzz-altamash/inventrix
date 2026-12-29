@@ -21,6 +21,7 @@
   --muted: #586980;
   --edge: #e2e8f0;
   --edge-strong: #cbd5e1;
+  --control-border: #79879b;
   --divider: #edf0f5;
   --focus: #1749ff;
   --disabled: #e9eef5;
@@ -73,6 +74,7 @@
   --muted: #94a3b8;
   --edge: #26334d;
   --edge-strong: #354562;
+  --control-border: #7485a3;
   --divider: #202c43;
   --focus: #818cf8;
   --disabled: #26334d;
@@ -139,6 +141,7 @@
   --color-secondary: var(--secondary);
   --color-muted: var(--muted);
   --color-edge: var(--edge);
+  --color-control: var(--control-border);
   --color-edge-strong: var(--edge-strong);
   --color-divider: var(--divider);
   --color-focus: var(--focus);

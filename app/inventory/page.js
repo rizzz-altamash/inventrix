@@ -17,7 +17,10 @@ import {
 } from '@heroicons/react/24/outline';
 import Layout from '../../components/Layout/Layout';
 import Button from '../../components/ui/Button';
-import Input from '../../components/ui/Input';
+import Input, { SearchInput } from '../../components/ui/Input';
+import { DataTable } from '@/components/ui/Data';
+import { Card, MetricCard, SectionHeader, StatusBadge } from '@/components/ui/Surface';
+import { LoadingState } from '@/components/ui/Feedback';
 import { formatDate, formatStockMoney } from '../../lib/utils';
 import { toast } from 'react-hot-toast';
 
@@ -338,9 +341,7 @@ export default function InventoryPage() {
   if (loading) {
     return (
       <Layout>
-        <div className="flex items-center justify-center h-96">
-          <div className="animate-spin rounded-full h-32 w-32 border-b-2 border-blue-500"></div>
-        </div>
+        <LoadingState label="Loading inventory" />
       </Layout>
     );
   }
@@ -359,136 +360,74 @@ export default function InventoryPage() {
         </div>
 
         {/* Quick Stats */}
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
-          <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
-            <div className="flex items-center">
-              <div className="p-3 rounded-xl bg-blue-100">
-                <ArrowUpIcon className="h-6 w-6 text-blue-600" />
-              </div>
-              <div className="ml-4">
-                <p className="text-sm text-gray-600">Total Products</p>
-                <p className="text-2xl font-bold text-gray-900">{totalProductsCount}</p>
-              </div>
-            </div>
-          </div>
-
-          <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
-            <div className="flex items-center">
-              <div className="p-3 rounded-xl bg-red-100">
-                <ArrowDownIcon className="h-6 w-6 text-red-600" />
-              </div>
-              <div className="ml-4">
-                <p className="text-sm text-gray-600">Low stock incl. zero</p>
-                <p className="text-2xl font-bold text-gray-900">{lowStockProductsCount}</p>
-              </div>
-            </div>
-          </div>
-
-          <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
-            <div className="flex items-center">
-              <div className="p-3 rounded-xl bg-green-100">
-                <ArrowPathIcon className="h-6 w-6 text-green-600" />
-              </div>
-              <div className="ml-4">
-                <p className="text-sm text-gray-600">Loaded movements</p>
-                <p className="text-2xl font-bold text-gray-900">{sortedMovements.length}</p>
-              </div>
-            </div>
-          </div>
-
-          <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
-            <div className="flex items-center">
-              <div className="p-3 rounded-xl bg-purple-100">
-                <AdjustmentsHorizontalIcon className="h-6 w-6 text-purple-600" />
-              </div>
-              <div className="ml-4">
-                <p className="text-sm text-gray-600">Stock at selling price</p>
-                <p className="text-2xl font-bold text-gray-900">
-                  {formatStockMoney(totalValue, data?.user?.currency)}
-                </p>
-              </div>
-            </div>
-          </div>
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-4 md:gap-4">
+          <MetricCard label="Total Products" value={totalProductsCount} />
+          <MetricCard label="Low stock incl. zero" value={lowStockProductsCount} />
+          <MetricCard label="Loaded movements" value={sortedMovements.length} />
+          <MetricCard label="Stock at selling price" value={formatStockMoney(totalValue, data?.user?.currency)} />
         </div>
 
         <div className="grid grid-cols-1 xl:grid-cols-2 gap-8">
           {/* Products Table */}
-          <div className="bg-white rounded-2xl shadow-sm border border-gray-100">
-            <div className="p-6 border-b border-gray-200">
-              <div className="flex items-center justify-between mb-4">
-                <h2 className="text-xl font-bold text-gray-900">Stock Levels</h2>
-              </div>
-              <Input
-                placeholder="Search products..."
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-              />
+          <Card flush>
+            <div className="space-y-3 p-panel">
+              <SectionHeader title="Stock Levels" />
+              <SearchInput aria-label="Search products" placeholder="Search products..."
+                value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} />
             </div>
+            <DataTable caption="Stock levels by product" compact>
+              <thead>
+                <tr>
+                  <th scope="col">Product</th>
+                  <th scope="col">Stock</th>
+                  <th scope="col">Status</th>
+                  <th scope="col">Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filteredProducts.map((product) => {
+                  const isLowStock = product.currentStock <= product.minimumStock;
+                  const isOutOfStock = product.currentStock === 0;
 
-            <div className="overflow-x-auto">
-              <table className="w-full">
-                <thead className="bg-gray-50">
-                  <tr>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Product
-                    </th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Stock
-                    </th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Status
-                    </th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Action
-                    </th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-gray-200">
-                  {filteredProducts.map((product) => {
-                    const isLowStock = product.currentStock <= product.minimumStock;
-                    const isOutOfStock = product.currentStock === 0;
-                    
-                    return (
-                      <tr key={product._id} className="hover:bg-gray-50">
-                        <td className="px-6 py-4">
-                          <div>
-                            <div className="font-medium text-gray-900">{product.name}</div>
-                            <div className="text-sm text-gray-500">SKU: {product.sku}</div>
-                          </div>
-                        </td>
-                        <td className="px-6 py-4">
-                          <div className="text-sm text-gray-900">{product.currentStock}</div>
-                          <div className="text-xs text-gray-500">
-                            Min: {product.minimumStock}
-                          </div>
-                        </td>
-                        <td className="px-6 py-4">
-                          <span className={`inline-flex px-2 py-1 text-xs font-medium rounded-full ${
-                            isOutOfStock 
-                              ? 'bg-red-100 text-red-800'
-                              : isLowStock 
-                              ? 'bg-yellow-100 text-yellow-800'
-                              : 'bg-green-100 text-green-800'
-                          }`}>
-                            {isOutOfStock ? 'Out of Stock' : isLowStock ? 'Low Stock' : 'In Stock'}
-                          </span>
-                        </td>
-                        <td className="px-6 py-4">
-                          <Button
-                            disabled={!canManage}
-                            size="sm"
-                            onClick={() => handleStockUpdate(product)}
-                          >
-                            Update
-                          </Button>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          </div>
+                  return (
+                    <tr key={product._id}>
+                      <td className="sm:min-w-36">
+                        <div>
+                          <div className="font-medium text-gray-900">{product.name}</div>
+                          <div className="text-sm text-gray-500">SKU: {product.sku}</div>
+                        </div>
+                      </td>
+                      <td className="numeric sm:min-w-20">
+                        <span className="text-xs text-secondary sm:hidden">Stock</span>
+                        <div className="text-sm text-gray-900">{product.currentStock}</div>
+                        <div className="text-xs text-gray-500">
+                          Min: {product.minimumStock}
+                        </div>
+                      </td>
+                      <td className="whitespace-nowrap">
+                        <StatusBadge tone={isOutOfStock ? 'danger' : isLowStock ? 'warning' : 'success'}>
+                          {isOutOfStock ? 'Out of Stock' : isLowStock ? 'Low Stock' : 'In Stock'}
+                        </StatusBadge>
+                      </td>
+                      <td>
+                        <Button
+                          aria-label={`Update stock for ${product.name}`}
+                          disabled={!canManage}
+                          size="sm"
+                          onClick={() => handleStockUpdate(product)}
+                        >
+                          Update
+                        </Button>
+                      </td>
+                    </tr>
+                  );
+                })}
+                {!filteredProducts.length && <tr>
+                  <td colSpan={4} className="text-center text-secondary">No products found</td>
+                </tr>}
+              </tbody>
+            </DataTable>
+          </Card>
 
           {/* Recent Movements */}
           <div className="bg-white rounded-2xl shadow-sm border border-gray-100">

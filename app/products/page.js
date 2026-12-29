@@ -9,8 +9,6 @@ import { useInventoryContext } from '../../context/InventoryContext';
 import { motion, AnimatePresence } from 'framer-motion';
 import { 
   PlusIcon,
-  MagnifyingGlassIcon,
-  FunnelIcon,
   CubeIcon,
   EyeIcon,
   PencilIcon,
@@ -18,8 +16,12 @@ import {
   ExclamationTriangleIcon
 } from '@heroicons/react/24/outline';
 import Layout from '../../components/Layout/Layout';
-import Button from '../../components/ui/Button';
-import Input from '../../components/ui/Input';
+import Button, { IconButton } from '../../components/ui/Button';
+import Input, { SearchInput, Select } from '../../components/ui/Input';
+import { Pagination } from '@/components/ui/Data';
+import { EmptyState, LoadingState } from '@/components/ui/Feedback';
+import { Tooltip } from '@/components/ui/Overlays';
+import { Card } from '@/components/ui/Surface';
 import ProductDetailModal from '../../components/ProductDetailModal';
 import { formatStockMoney, cn } from '../../lib/utils';
 import { toast } from 'react-hot-toast';
@@ -127,16 +129,13 @@ const ProductCard = ({ product, onEdit, onArchive, onView }) => {
           <PencilIcon className="h-4 w-4 mr-1" />
           Edit
         </Button>
-        <Button
-          variant="ghost"
-          size="sm"
-          title="Archive product" aria-label={`Archive ${product.name}`}
-          disabled={!onArchive}
-          onClick={() => onArchive(product)}
-          className="text-red-600 hover:text-red-700 hover:bg-red-50"
-        >
-          <ArchiveBoxIcon className="h-4 w-4" />
-        </Button>
+        <Tooltip text="Archive product">
+          {id => <IconButton label={`Archive ${product.name}`} aria-describedby={id}
+            disabled={!onArchive} onClick={() => onArchive(product)}
+            className="text-danger enabled:hover:bg-danger-soft enabled:hover:text-danger">
+            <ArchiveBoxIcon aria-hidden className="size-4" />
+          </IconButton>}
+        </Tooltip>
       </div>
     </motion.div>
   );
@@ -433,10 +432,11 @@ export default function ProductsPage() {
     return (nameMatch || skuMatch) && categoryMatch;
   }) || [];
 
-  const indexOfLastProduct = currentPage * productsPerPage;
+  const totalPages = Math.ceil(filteredProducts.length / productsPerPage);
+  const visiblePage = Math.min(currentPage, totalPages || 1);
+  const indexOfLastProduct = visiblePage * productsPerPage;
   const indexOfFirstProduct = indexOfLastProduct - productsPerPage;
   const currentProducts = filteredProducts.slice(indexOfFirstProduct, indexOfLastProduct);
-  const totalPages = Math.ceil(filteredProducts.length / productsPerPage);
 
   const fetchCategories = useCallback(async () => {
     try {
@@ -504,7 +504,6 @@ export default function ProductsPage() {
   };
 
   const handleViewProduct = (product) => {
-    console.log('View product:', product);
     setProductToView(product);
     setIsDetailModalOpen(true);
   };
@@ -525,9 +524,7 @@ export default function ProductsPage() {
   if (loading) {
     return (
       <Layout>
-        <div className="flex items-center justify-center h-96">
-          <div className="animate-spin rounded-full h-32 w-32 border-b-2 border-blue-500"></div>
-        </div>
+        <LoadingState label="Loading products" />
       </Layout>
     );
   }
@@ -565,36 +562,19 @@ export default function ProductsPage() {
           </div>}
         </div>}
         {/* Filters */}
-        <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
-          <div className="flex flex-col lg:flex-row gap-4">
-            <div className="flex-1">
-              <div className="relative">
-                <MagnifyingGlassIcon className="absolute left-3 top-1/2 transform -translate-y-1/2 h-5 w-5 text-gray-400" />
-                <input
-                  type="text"
-                  placeholder="Search products by name, SKU, or description..."
-                  value={searchTerm}
-                  onChange={(e) => setSearchTerm(e.target.value)}
-                  className="pl-10 pr-4 py-3 w-full border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                />
-              </div>
-            </div>
-            <div className="lg:w-64">
-              <select
-                value={selectedCategory}
-                onChange={(e) => setSelectedCategory(e.target.value)}
-                className="w-full border border-gray-300 rounded-xl px-4 py-3 focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-              >
-                <option value="">All Categories</option>
-                {categories.map(category => (
-                  <option key={category._id} value={category._id}>
-                    {category.name}
-                  </option>
-                ))}
-              </select>
-            </div>
+        <Card className="flex flex-col gap-4 lg:flex-row">
+          <SearchInput aria-label="Search products" placeholder="Search products by name, SKU, or description..."
+            value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} />
+          <div className="lg:w-64 lg:shrink-0">
+            <Select aria-label="Filter by category" value={selectedCategory}
+              onChange={(e) => setSelectedCategory(e.target.value)}>
+              <option value="">All Categories</option>
+              {categories.map(category => (
+                <option key={category._id} value={category._id}>{category.name}</option>
+              ))}
+            </Select>
           </div>
-        </div>
+        </Card>
 
         {/* Products Grid */}
         {filteredProducts.length > 0 ? (
@@ -611,54 +591,18 @@ export default function ProductsPage() {
               ))}
             </div>
 
-            {/* Pagination */}
-            {totalPages > 1 && (
-              <div className="flex justify-center items-center space-x-2">
-                <Button
-                  variant="outline"
-                  disabled={currentPage === 1}
-                  onClick={() => setCurrentPage(currentPage - 1)}
-                >
-                  Previous
-                </Button>
-                
-                {Array.from({ length: totalPages }, (_, i) => i + 1).map(page => (
-                  <Button
-                    key={page}
-                    variant={currentPage === page ? 'default' : 'outline'}
-                    onClick={() => setCurrentPage(page)}
-                    className="w-10 h-10"
-                  >
-                    {page}
-                  </Button>
-                ))}
-                
-                <Button
-                  variant="outline"
-                  disabled={currentPage === totalPages}
-                  onClick={() => setCurrentPage(currentPage + 1)}
-                >
-                  Next
-                </Button>
-              </div>
-            )}
+            <Pagination page={visiblePage} pages={totalPages} onChange={setCurrentPage} />
           </>
         ) : (
-          <div className="text-center py-12">
-            <div className="inline-flex items-center justify-center w-16 h-16 bg-gray-100 rounded-full mb-4">
-              <CubeIcon className="h-8 w-8 text-gray-400" />
-            </div>
-            <h3 className="text-lg font-medium text-gray-900 mb-2">No products found</h3>
-            <p className="text-gray-600 mb-6">
-              {searchTerm || selectedCategory 
-                ? 'Try adjusting your search or filter criteria'
-                : 'Get started by adding your first product'}
-            </p>
+          <EmptyState icon={CubeIcon} title="No products found"
+            description={searchTerm || selectedCategory
+              ? 'Try adjusting your search or filter criteria'
+              : 'Get started by adding your first product'}>
             <Button disabled={!canManage} onClick={handleAddProduct}>
               <PlusIcon className="h-5 w-5 mr-2" />
               Add Your First Product
             </Button>
-          </div>
+          </EmptyState>
         )}
 
         {/* Product Modal */}
