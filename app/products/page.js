@@ -6,139 +6,48 @@ import useWorkspaceFetch from '@/hooks/useWorkspaceFetch';
 import { useSession } from 'next-auth/react';
 import { useState, useEffect, useCallback } from 'react';
 import { useInventoryContext } from '../../context/InventoryContext';
-import { motion, AnimatePresence } from 'framer-motion';
-import { 
-  PlusIcon,
-  CubeIcon,
-  EyeIcon,
-  PencilIcon,
-  ArchiveBoxIcon,
-  ExclamationTriangleIcon
-} from '@heroicons/react/24/outline';
+import { Archive, ArchiveRestore, Eye, Package, Pencil, Plus } from 'lucide-react';
+import { Prices, StockLevel } from '@/components/ProductStock.jsx';
 import Layout from '../../components/Layout/Layout';
 import Button, { IconButton } from '../../components/ui/Button';
-import Input, { SearchInput, Select } from '../../components/ui/Input';
+import Input, { SearchInput, Select, Textarea } from '../../components/ui/Input';
 import { Pagination } from '@/components/ui/Data';
 import { EmptyState, LoadingState } from '@/components/ui/Feedback';
-import { Tooltip } from '@/components/ui/Overlays';
+import { Modal, Tooltip } from '@/components/ui/Overlays';
 import { Card } from '@/components/ui/Surface';
 import ProductDetailModal from '../../components/ProductDetailModal';
-import { formatStockMoney, cn } from '../../lib/utils';
 import { toast } from 'react-hot-toast';
 
 const ProductCard = ({ product, onEdit, onArchive, onView }) => {
   const { data: session } = useSession();
-  const getStockStatus = () => {
-    if (product.currentStock === 0) return 'out-of-stock';
-    if (product.currentStock <= product.minimumStock) return 'low-stock';
-    return 'good';
-  };
-
-  const getStockColor = () => {
-    switch (getStockStatus()) {
-      case 'out-of-stock': return 'text-red-600 bg-red-100';
-      case 'low-stock': return 'text-yellow-600 bg-yellow-100';
-      default: return 'text-green-600 bg-green-100';
-    }
-  };
-
-  const getStockPercentage = () => {
-    return Math.min((product.currentStock / product.maximumStock) * 100, 100);
-  };
-
-  return (
-    <motion.div
-      whileHover={{ y: -4 }}
-      className="bg-white rounded-2xl shadow-lg border border-gray-100 p-6 hover:shadow-xl transition-all duration-300"
-    >
-      {/* Header */}
-      <div className="flex items-start justify-between mb-4">
-        <div className="flex-1">
-          <h3 className="text-lg font-semibold text-gray-900 mb-1 line-clamp-2">
-            {product.name}
-          </h3>
-          <p className="text-sm text-gray-500">SKU: {product.sku}</p>
-          <div className="flex items-center mt-2">
-            <span 
-              className="inline-block w-3 h-3 rounded-full mr-2"
-              style={{ backgroundColor: product.category?.color || '#3B82F6' }}
-            />
-            <span className="text-sm text-gray-600">{product.category?.name}</span>
-          </div>
-        </div>
-        {getStockStatus() === 'out-of-stock' && (
-          <ExclamationTriangleIcon className="h-6 w-6 text-red-500" />
-        )}
-      </div>
-
-      {/* Stock Level */}
-      <div className="mb-4">
-        <div className="flex justify-between items-center mb-2">
-          <span className="text-sm text-gray-600">Stock Level</span>
-          <span className={`px-2 py-1 rounded-full text-xs font-medium ${getStockColor()}`}>
-            {product.currentStock} units
-          </span>
-        </div>
-        <div className="w-full bg-gray-200 rounded-full h-2">
-          <div 
-            className={`h-2 rounded-full transition-all duration-300 ${
-              getStockStatus() === 'out-of-stock' ? 'bg-red-500' :
-              getStockStatus() === 'low-stock' ? 'bg-yellow-500' : 'bg-green-500'
-            }`}
-            style={{ width: `${getStockPercentage()}%` }}
-          />
-        </div>
-        <div className="flex justify-between text-xs text-gray-500 mt-1">
-          <span>Min: {product.minimumStock}</span>
-          <span>Max: {product.maximumStock}</span>
-        </div>
-      </div>
-
-      {/* Price Info */}
-      <div className="grid grid-cols-2 gap-4 mb-4">
-        <div>
-          <p className="text-xs text-gray-500">Selling Price</p>
-          <p className="font-semibold text-gray-900">{formatStockMoney(product.price, session?.user?.currency)}</p>
-        </div>
-        <div>
-          <p className="text-xs text-gray-500">Stock at selling price</p>
-          <p className="font-semibold text-gray-900">
-            {formatStockMoney(product.currentStock * product.price, session?.user?.currency)}
-          </p>
-        </div>
-      </div>
-
-      {/* Actions */}
-      <div className="flex space-x-2">
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={() => onView(product)}
-          className="flex-1"
-        >
-          <EyeIcon className="h-4 w-4 mr-1" />
-          View
-        </Button>
-        <Button
-          variant="ghost"
-          size="sm"
-          disabled={!onEdit}
-          onClick={() => onEdit(product)}
-          className="flex-1"
-        >
-          <PencilIcon className="h-4 w-4 mr-1" />
-          Edit
-        </Button>
-        <Tooltip text="Archive product">
-          {id => <IconButton label={`Archive ${product.name}`} aria-describedby={id}
-            disabled={!onArchive} onClick={() => onArchive(product)}
-            className="text-danger enabled:hover:bg-danger-soft enabled:hover:text-danger">
-            <ArchiveBoxIcon aria-hidden className="size-4" />
-          </IconButton>}
-        </Tooltip>
-      </div>
-    </motion.div>
-  );
+  return <Card as="article" flush className="flex flex-col p-4 xl:p-5">
+    <div className="mb-4 flex-1">
+      <h2 className="text-base font-semibold leading-snug tracking-tight text-heading">{product.name}</h2>
+      <p className="mt-1 font-mono text-xs text-secondary">SKU {product.sku}</p>
+      <p className="mt-3 flex items-center gap-2 text-xs font-medium text-secondary">
+        <span aria-hidden className="size-2 shrink-0 rounded-full bg-muted" style={{ backgroundColor: product.category?.color }} />
+        {product.category?.name || 'Uncategorized'}
+      </p>
+    </div>
+    <div className="space-y-4 border-y border-divider py-4">
+      <StockLevel product={product} />
+      <Prices product={product} currency={session?.user?.currency} />
+    </div>
+    <div className="mt-3 flex items-center gap-1">
+      <Button variant="secondary" className="flex-1 gap-2 px-2" onClick={() => onView(product)}>
+        <Eye size={16} aria-hidden />View
+      </Button>
+      {onEdit && <Button variant="ghost" className="flex-1 gap-2 px-2" onClick={() => onEdit(product)}>
+        <Pencil size={15} aria-hidden />Edit
+      </Button>}
+      {onArchive && <Tooltip text="Archive product">
+        {id => <IconButton label={'Archive ' + product.name} aria-describedby={id} onClick={() => onArchive(product)}
+          className="text-danger enabled:hover:bg-danger-soft enabled:hover:text-danger">
+          <Archive size={17} aria-hidden />
+        </IconButton>}
+      </Tooltip>}
+    </div>
+  </Card>;
 };
 
 const ProductModal = ({ product, isOpen, onClose, onSave, categories }) => {
@@ -174,7 +83,7 @@ const ProductModal = ({ product, isOpen, onClose, onSave, categories }) => {
         costPrice: product.costPrice ?? '',
         currentStock: product.currentStock ?? '',
         minimumStock: product.minimumStock ?? '',
-        maximumStock: product.maximumStock || '',
+        maximumStock: product.maximumStock ?? '',
         supplier: {
           name: product.supplier?.name || '',
           contactEmail: product.supplier?.contactEmail || '',
@@ -237,24 +146,10 @@ const ProductModal = ({ product, isOpen, onClose, onSave, categories }) => {
     }
   };
 
-  if (!isOpen) return null;
-
   return (
-    <div className="fixed inset-0 backdrop-blur-sm bg-opacity-50 flex items-center justify-center z-50 p-4">
-      <motion.div
-        initial={{ opacity: 0, scale: 0.95 }}
-        animate={{ opacity: 1, scale: 1 }}
-        exit={{ opacity: 0, scale: 0.95 }}
-        className="bg-white rounded-2xl shadow-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto"
-      >
-        <div className="p-6 border-b border-gray-200">
-          <h2 className="text-xl font-bold text-gray-900">
-            {product ? 'Edit Product' : 'Add New Product'}
-          </h2>
-        </div>
-
-        <form onSubmit={handleSubmit} className="p-6 space-y-6">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+    <Modal open={isOpen} onClose={onClose} busy={loading} title={product ? 'Edit product' : 'Add product'}>
+      <form onSubmit={handleSubmit} className="space-y-4">
+          <div className="grid gap-4 sm:grid-cols-2">
             <Input
               label="Product Name" maxLength={100}
               value={formData.name}
@@ -269,38 +164,20 @@ const ProductModal = ({ product, isOpen, onClose, onSave, categories }) => {
             />
           </div>
 
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">
-              Description
-            </label>
-            <textarea
-              value={formData.description} maxLength={1000}
-              onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-              rows={3}
-              className="w-full border border-gray-300 rounded-xl px-4 py-3 focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-            />
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">
-              Category
-            </label>
-            <select
-              value={formData.category}
-              onChange={(e) => setFormData({ ...formData, category: e.target.value })}
-              required
-              className="w-full border border-gray-300 rounded-xl px-4 py-3 focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-            >
+          <Textarea label="Description" rows={2} value={formData.description} maxLength={1000}
+            onChange={e => setFormData({ ...formData, description: e.target.value })} />
+          <Select label="Category" value={formData.category} required
+            onChange={e => setFormData({ ...formData, category: e.target.value })}>
               <option value="">Select Category</option>
               {categories.map(category => (
                 <option key={category._id} value={category._id}>
                   {category.name}
                 </option>
               ))}
-            </select>
-          </div>
+          </Select>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <h3 className="border-t border-divider pt-4 font-semibold text-heading">Pricing and stock</h3>
+          <div className="grid gap-4 sm:grid-cols-2">
             <Input
               label="Selling Price"
               type="number"
@@ -323,8 +200,8 @@ const ProductModal = ({ product, isOpen, onClose, onSave, categories }) => {
             )}
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            {product ? <p className="text-sm text-slate-600">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 [&>*:first-child]:col-span-2 sm:[&>*:first-child]:col-span-1">
+            {product ? <p className="text-xs leading-5 text-secondary">
               Current stock · {product.currentStock} units<br />Use Inventory → Update Stock to adjust the balance.
             </p> : <Input
               label="Opening Stock"
@@ -352,9 +229,9 @@ const ProductModal = ({ product, isOpen, onClose, onSave, categories }) => {
             />
           </div>
 
-          <div className="border-t pt-6">
-            <h3 className="text-lg font-medium text-gray-900 mb-4">Supplier Information</h3>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="border-t border-divider pt-4">
+            <h3 className="font-semibold text-heading mb-3">Supplier Information</h3>
+            <div className="grid gap-4 sm:grid-cols-2">
               <Input
                 label="Supplier Name"
                 value={formData.supplier.name}
@@ -385,26 +262,14 @@ const ProductModal = ({ product, isOpen, onClose, onSave, categories }) => {
             </div>
           </div>
 
-          <div className="flex space-x-4 pt-4">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={onClose}
-              className="flex-1"
-            >
-              Cancel
-            </Button>
-            <Button
-              type="submit"
-              disabled={loading}
-              className="flex-1"
-            >
-              {loading ? 'Saving...' : (product ? 'Update Product' : 'Create Product')}
+          <div className="sticky bottom-0 flex gap-2 border-t border-divider bg-elevated pt-3 after:absolute after:inset-x-0 after:top-full after:h-panel after:bg-elevated">
+            <Button type="button" variant="outline" disabled={loading} onClick={onClose}>Cancel</Button>
+            <Button type="submit" loading={loading} className="flex-1">
+              {loading ? 'Saving...' : (product ? 'Update product' : 'Create product')}
             </Button>
           </div>
-        </form>
-      </motion.div>
-    </div>
+      </form>
+    </Modal>
   );
 };
 
@@ -422,9 +287,15 @@ export default function ProductsPage() {
   const [isDetailModalOpen, setIsDetailModalOpen] = useState(false);
   const [productToView, setProductToView] = useState(null);
   const [currentPage, setCurrentPage] = useState(1);
-  const [productsPerPage] = useState(12);
+  const productsPerPage = 12;
+  const filtering = Boolean(searchTerm || selectedCategory);
+  function resetFilters() {
+    setSearchTerm('');
+    setSelectedCategory('');
+    setCurrentPage(1);
+  }
 
-  const filteredProducts = products?.filter(product => {
+  const filteredProducts = (products ?? []).filter(product => {
     const searchTermLower = searchTerm.toLowerCase();
     const nameMatch = product.name.toLowerCase().includes(searchTermLower);
     const skuMatch = product.sku.toLowerCase().includes(searchTermLower);
@@ -531,55 +402,54 @@ export default function ProductsPage() {
 
   return (
     <Layout>
-      <div className="space-y-6">
-        {/* Header */}
-        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between">
-          <div>
-            <h1 className="text-3xl font-bold text-gray-900">Products</h1>
-            <p className="text-gray-600 mt-1">
-              Manage your inventory products and stock levels
-            </p>
-          </div>
-          <Button disabled={!canManage} onClick={handleAddProduct} className="mt-4 lg:mt-0">
-            <PlusIcon className="h-5 w-5 mr-2" />
-            Add Product
-          </Button>
-        </div>
-
-        {canManage && <div className="space-y-2">
-          <button className="text-sm font-semibold text-indigo-700" aria-expanded={!!archive}
-            onClick={() => archive ? setArchive(null) : viewArchive()}>
-            {archive ? 'Hide archived products' : 'View archived products'}
-          </button>
-          {archive && <div className="rounded-xl border border-gray-200 bg-white p-4 text-sm">
-            {!archive.products.length && <p>No archived products.</p>}
-            {archive.products.map(p => <div key={p._id} className="flex items-center justify-between gap-3 py-2">
-              <span className="break-all">{p.name} · {p.sku} · {p.currentStock} units</span>
-              <button className="font-semibold text-indigo-700" onClick={() => restore(p)}>Restore</button>
-            </div>)}
-            {archive.pagination.page > 1 && <button className="mr-4" onClick={() => viewArchive(archive.pagination.page - 1)}>Previous</button>}
-            {archive.pagination.page < archive.pagination.pages && <button onClick={() => viewArchive(archive.pagination.page + 1)}>Next</button>}
-          </div>}
-        </div>}
-        {/* Filters */}
-        <Card className="flex flex-col gap-4 lg:flex-row">
-          <SearchInput aria-label="Search products" placeholder="Search products by name, SKU, or description..."
-            value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} />
-          <div className="lg:w-64 lg:shrink-0">
+      <div className="relative space-y-3">
+        <header className="flex flex-wrap items-center justify-between gap-2">
+          <h1 className="text-page font-semibold tracking-tight text-heading">Products</h1>
+          {canManage && <Button className="gap-2 px-3 text-sm" onClick={handleAddProduct}>
+            <Plus size={17} aria-hidden />Add product
+          </Button>}
+        </header>
+        <div className="flex flex-col gap-3 sm:flex-row">
+          <SearchInput aria-label="Search products" placeholder="Search by name or SKU"
+            value={searchTerm} onChange={e => { setSearchTerm(e.target.value); setCurrentPage(1); }} />
+          <div className="sm:w-52 sm:shrink-0 xl:w-64">
             <Select aria-label="Filter by category" value={selectedCategory}
-              onChange={(e) => setSelectedCategory(e.target.value)}>
-              <option value="">All Categories</option>
+              onChange={e => { setSelectedCategory(e.target.value); setCurrentPage(1); }}>
+              <option value="">All categories</option>
               {categories.map(category => (
                 <option key={category._id} value={category._id}>{category.name}</option>
               ))}
             </Select>
           </div>
-        </Card>
-
-        {/* Products Grid */}
+        </div>
+        <div className="flex flex-wrap items-center justify-between gap-x-3 text-sm">
+          <p role="status" className="numeric text-secondary">{filteredProducts.length.toLocaleString()} {filteredProducts.length === 1 ? 'product' : 'products'}</p>
+          {filtering && <Button variant="ghost" className="px-1 text-sm text-accent" onClick={resetFilters}>Clear filters</Button>}
+          {canManage && <Button variant="ghost" className="gap-2 px-1 text-sm" aria-haspopup="dialog" onClick={() => viewArchive()}>
+            <Archive size={16} aria-hidden />Archived products
+          </Button>}
+        </div>
+        {canManage && archive && <Modal open onClose={() => setArchive(null)} title="Archived products">
+          {!archive.products.length && <p className="text-sm text-secondary">No archived products.</p>}
+          <ul className="divide-y divide-divider">
+            {archive.products.map(p => <li key={p._id} className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm">
+              <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+                <p className="font-semibold text-heading">{p.name}</p>
+                <p className="mt-1 text-xs text-secondary">{p.sku} &middot; {p.currentStock} units</p>
+              </div>
+              <Button variant="secondary" className="gap-2 px-3" onClick={() => restore(p)}>
+                <ArchiveRestore size={16} aria-hidden />Restore
+              </Button>
+            </li>)}
+          </ul>
+          <div className="flex justify-between gap-2">
+            {archive.pagination.page > 1 && <Button variant="outline" onClick={() => viewArchive(archive.pagination.page - 1)}>Previous</Button>}
+            {archive.pagination.page < archive.pagination.pages && <Button variant="outline" onClick={() => viewArchive(archive.pagination.page + 1)}>Next</Button>}
+          </div>
+        </Modal>}
         {filteredProducts.length > 0 ? (
           <>
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+            <div className="grid gap-4 sm:grid-cols-2 min-[72rem]:grid-cols-3 min-[90rem]:grid-cols-4 xl:gap-5">
               {currentProducts.map((product) => (
                 <ProductCard
                   key={product._id}
@@ -594,19 +464,13 @@ export default function ProductsPage() {
             <Pagination page={visiblePage} pages={totalPages} onChange={setCurrentPage} />
           </>
         ) : (
-          <EmptyState icon={CubeIcon} title="No products found"
-            description={searchTerm || selectedCategory
-              ? 'Try adjusting your search or filter criteria'
-              : 'Get started by adding your first product'}>
-            <Button disabled={!canManage} onClick={handleAddProduct}>
-              <PlusIcon className="h-5 w-5 mr-2" />
-              Add Your First Product
-            </Button>
+          <EmptyState icon={Package} title={filtering ? 'No matching products' : 'No products yet'}
+            description={filtering ? 'Try another name, SKU or category.' : 'Active products will appear here.'}>
+            {!filtering && canManage && <Button onClick={handleAddProduct}>Add product</Button>}
           </EmptyState>
         )}
 
-        {/* Product Modal */}
-        <AnimatePresence>
+        {canManage && isModalOpen && (
           <ProductModal
             product={selectedProduct}
             isOpen={isModalOpen}
@@ -614,17 +478,16 @@ export default function ProductsPage() {
             onSave={refetch}
             categories={categories}
           />
-        </AnimatePresence>
+        )}
 
-        {/* Product Detail Modal */}
-        <AnimatePresence>
+        {isDetailModalOpen && (
           <ProductDetailModal
             product={productToView}
             isOpen={isDetailModalOpen}
             onClose={handleCloseDetailModal}
             onEdit={canManage ? handleEditFromDetail : null}
           />
-        </AnimatePresence>
+        )}
       </div>
     </Layout>
   );

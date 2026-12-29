@@ -1,8 +1,12 @@
 # Implementation status
 
+## Phase 3C.UI-5 | Products
+
+The [UI-5 handover](PHASE_3C_UI_REDESIGN.md#ui-5-products-handover) covers product cards, threshold display, filters, detail tabs, creation, editing, archive and restore. The isolated build generated 46 pages. All 55 focused tests and ESLint passed. Chromium used synthetic inventory and mock write endpoints. No release action. Await approval for UI-6.
+
 ## Phase 3C.UI-4 | Dashboard
 
-The [dashboard handover](PHASE_3C_UI_REDESIGN.md#ui-4-dashboard-handover) covers the five loaded metrics, overlapping alert previews, recent movements, selling-price ranking, joining controls and export permissions. The isolated build generated 46 pages, ESLint passed and 52 focused tests plus both NextAuth integration cases passed. Chromium checked 16 viewport sizes in both themes and retained a pending movement through an offline reload. No release action. Await approval for UI-5.
+The [dashboard handover](PHASE_3C_UI_REDESIGN.md#ui-4-dashboard-handover) covers the five loaded metrics, overlapping alert previews, recent movements, selling-price ranking, joining controls and export permissions. The isolated build generated 46 pages, ESLint passed and 52 focused tests plus both NextAuth integration cases passed. Chromium checked 16 viewport sizes in both themes and retained a pending movement through an offline reload. No release action. UI-5 was subsequently approved.
 
 ## Phase 3C.UI-3 | Application shell and branding
 

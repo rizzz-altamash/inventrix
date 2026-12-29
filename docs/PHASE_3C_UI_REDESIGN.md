@@ -21,7 +21,7 @@ UI-0 was a read-only audit. UI-1 was approved at `89f976b` on a clean main branc
 | UI-2 | Shared controls, cards, feedback, tables, overlays | See shared component handover below |
 | UI-3 | Shell, branding, navigation, sync, workspace and profile controls | See application shell handover below. |
 | UI-4 | /dashboard | See dashboard handover below |
-| UI-5 | /products | Inventory readers, management and cost restrictions, offline shell |
+| UI-5 | /products | See products handover below |
 | UI-6 | /inventory | Inventory readers, authorized stock updates, offline shell |
 | UI-7 | /activities, /settings/backup | Offline shells, restricted exports |
 | UI-7 | /categories, /team, /reports | Category permission, organization admin, admin respectively |
@@ -34,9 +34,37 @@ UI-0 was a read-only audit. UI-1 was approved at `89f976b` on a clean main branc
 
 Explicit offline shells support reload of the access gate. Individual operations still depend on their existing authorization and connectivity requirements. Keep API responses network-only. Preserve warnings about stale snapshots and pending edits. The existing search results page only echoes the query. Functional search expansion needs separate approval.
 
+## UI-5 products handover
+
+Approved on clean main at `3b1d84d`. The change covers the Products interface. No new dependencies. Installed Next 15.5.31, Tailwind 4.1.11 and Lucide 0.525.0 match the lockfile.
+
+- `app/products/page.js` uses one, two, three and four columns at the base, 640px, 1152px and 1440px widths. Name and SKU wrap. Search still matches loaded names and SKUs. Changing either filter resets pagination to the first page. The placeholder no longer advertises description search. The category list still comes from the existing online request. Archived products use a separate paginated dialog. The native confirmation still warns about reserved SKUs, preserved history and pending movements.
+- `components/ProductStock.jsx` and `components/stockPresentation.js` share stock labels, the current-to-maximum bar and selling-price values across cards and details. Zero stock takes priority. Equality at minimum is low. Missing or invalid quantities and nonpositive maximums suppress the bar. Only its visual width is capped. The loaded count and underlying inventory remain unchanged.
+- `components/ProductDetailModal.js` retains keyboard tabs for overview, stock and supplier data. Only administrators see existing costs and potential gross margin. Read-only users keep product viewing. Creation, editing, archive and restore controls require administrator or inventory management access. Authorized creation retains the required initial cost field. Staff edits omit cost. All edits omit current stock and direct adjustments to Inventory. Shared dialogs use the existing focus handling and controls.
+- No server, authorization, API, schema, offline queue, service worker, provider or MIRA changes. The existing product schemas and workspace fetch helper still control requests.
+
+### UI-5 verification
+
+Run in Git Bash with the existing Chromium and Python test setup.
+
+```bash
+node --test --test-concurrency=1 tests/browser/ui.test.mjs tests/browser/theme.test.mjs tests/browser/offline.test.mjs tests/ai/recovery.test.mjs tests/security/authorization.test.mjs tests/browser/chat.test.mjs tests/browser/navigation.test.mjs tests/browser/dashboard.test.mjs tests/security/stockRules.test.mjs tests/security/reporting.test.mjs tests/browser/products.test.mjs
+node node_modules/eslint/bin/eslint.js --ext .js,.jsx,.mjs app components hooks context lib models scripts tests --no-cache
+git diff --check
+```
+
+The 55 focused cases passed. Three new `tests/browser/products.test.mjs` cases cover threshold equality, zero, missing values, invalid limits and above-maximum quantities. Full ESLint passed. The first Windows build resolved a similarly named helper instead of the JSX component. The helper now has a distinct name and both JSX imports are explicit. A clean isolated Next.js production build generated 46 pages using disposable MongoDB and existing Geist downloads. Node module type and Browserslist age warnings remain.
+
+Chromium inspected production output with temporary profiles, synthetic records and local API fixtures. The first pass caught a two-column desktop layout caused by mixed breakpoint units and a gap below the sticky form actions. The final grid uses rem breakpoints. A page-local positioning context contains the screen-reader pagination label inside the scrolling area. The grid was measured at 16 sizes from 320 to 3440 pixels in both themes. Create and detail dialogs were checked at 320, 390, 768 and 1440 pixels. Local screenshots under `.next/ui5-products/` are ignored build artifacts.
+
+- Exercised name and SKU search, pagination, empty results, category filtering, reset, details, keyboard tab navigation, product editing and creation. Captured PUT, POST, DELETE and restore PATCH in the local fixture. Cancelling archive issued no request. An inventory manager's edit omitted both cost and stock. Neither staff role showed saved cost or margin. A read-only account saw view controls only. A worker-controlled offline reload allowed name search, appearance change and product viewing.
+- Manual review should use isolated accounts and a disposable database. Confirm keyboard and touch navigation, validate thresholds, create a unique SKU, change supplier details and verify persistence. Cancel then confirm archive, restore from Archived products and confirm the original SKU. Compare admin, inventory manager and read-only staff. Verify offline product viewing and reconnect before category requests or writes.
+- The visual fixture captured requests without persisting changes to a real database. No physical phone, Safari, screen reader, hosted service or full historical suite was exercised. No real credentials, environment files, persistent databases, cloud services or deployment settings changed. No commit.
+- Suggested commit `feat(ui): redesign product cards, details and management dialogs`. UI-6 inventory management requires approval.
+
 ## UI-4 dashboard handover
 
-Approved on clean main at `4ea2d30`. Only the dashboard and its organization controls were redesigned. UI-5 requires approval.
+Approved on clean main at `4ea2d30`. Only the dashboard and its organization controls were redesigned. UI-5 was subsequently approved.
 
 - `app/dashboard/page.js` renders the shared page header, loading state, retry surface and permission-gated CSV action. The loaded snapshot includes pending edits. Export still calls the existing server summary endpoint with the workspace-aware fetch helper. Staff require `export_data`. The existing server CSV reports movements in its seven-day window while the screen counts all loaded movements.
 - `app/dashboard/summary.js` derives the view synchronously from the provider's products with the same stock rules. This removes the initial render with placeholder zeros. Low stock includes zero and equality at minimum. The half-minimum group includes equality and overlaps both other groups. Ranking preserves the original selling-price calculation, four-item limit and provider ordering for ties. No cost or historical trend data was introduced.
