@@ -1,6 +1,9 @@
 'use client';
 
 import useWorkspaceFetch from '@/hooks/useWorkspaceFetch';
+import { Users } from 'lucide-react';
+import Button from '@/components/ui/Button';
+import { Card } from '@/components/ui/Surface';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { CodeCopy, Notice, link } from '@/components/auth/AuthLayout';
@@ -28,9 +31,12 @@ export default function JoiningCode({ user, manage = false }) {
     return () => controller.abort();
   }, [admin, manage, workspaceFetch, user?.publicDemo]);
   if (!admin) return null;
+  if (user.publicDemo && !manage) return <Card className="flex flex-wrap items-center justify-between gap-x-4 py-2 text-sm">
+    <p>Public demo accounts share this workspace. Team access is fixed. Use fictional data only.</p>
+    <Link className="ui-focus inline-flex min-h-control items-center font-medium text-accent hover:underline" href="/team">View team</Link>
+  </Card>;
   if (user.publicDemo) return <section className="rounded-2xl border border-indigo-100 bg-white p-4 text-sm text-slate-700">
     Public demo accounts share this workspace. Team access is fixed. Use fictional data only.
-    {!manage && <Link className={link + ' ml-2'} href="/team">View team</Link>}
   </section>;
 
   async function reveal(rotate = false) {
@@ -52,6 +58,29 @@ export default function JoiningCode({ user, manage = false }) {
     finally { setBusy(false); }
   }
 
+  if (!manage) return <Card flush className="space-y-2 px-panel py-2 text-sm">
+    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+      <div className="flex items-center gap-3">
+        <Users size={19} aria-hidden className="hidden shrink-0 text-accent sm:block" />
+        <div>
+          <h2 className="font-semibold text-heading">Organization joining code</h2>
+          <p className="text-xs text-secondary">Share privately with staff. Each request needs approval.</p>
+        </div>
+      </div>
+      <div className="flex flex-wrap items-center gap-x-2 sm:gap-x-4">
+        <Button variant="ghost" aria-expanded={!!code} loading={busy} className="px-1 text-accent" onClick={() => reveal()}>
+          {busy ? 'Loading...' : code ? 'Hide code' : 'Show code'}
+        </Button>
+        <Link className="ui-focus inline-flex min-h-control items-center gap-1 rounded-control font-medium text-accent hover:underline sm:gap-2" href="/team">
+          Manage team
+          {pending !== null && <span className="numeric rounded-full bg-selected px-2 py-1 text-xs">{pending} pending</span>}
+        </Link>
+      </div>
+    </div>
+    {code && <CodeCopy code={code} />}
+    <Notice>{error}</Notice>
+  </Card>;
+
   return (
     <section className="rounded-2xl border border-indigo-100 bg-white p-4 text-sm text-slate-700 space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -64,12 +93,8 @@ export default function JoiningCode({ user, manage = false }) {
         </button>
       </div>
       {code && <CodeCopy code={code} />}
-      {manage ? (
-        <button type="button" disabled={busy} className="font-semibold text-red-700 hover:underline"
-          onClick={() => reveal(true)}>Regenerate joining code</button>
-      ) : <Link className={link + ' inline-block'} href="/team">
-        {pending === null ? 'Review requests and manage staff' : `Manage team (${pending} pending)`}
-      </Link>}
+      <button type="button" disabled={busy} className="font-semibold text-red-700 hover:underline"
+        onClick={() => reveal(true)}>Regenerate joining code</button>
       <Notice>{error}</Notice>
     </section>
   );

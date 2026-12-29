@@ -20,7 +20,7 @@ UI-0 was a read-only audit. UI-1 was approved at `89f976b` on a clean main branc
 | UI-1 | Theme foundation | See verification below |
 | UI-2 | Shared controls, cards, feedback, tables, overlays | See shared component handover below |
 | UI-3 | Shell, branding, navigation, sync, workspace and profile controls | See application shell handover below. |
-| UI-4 | /dashboard | Inventory readers, export permission, offline shell |
+| UI-4 | /dashboard | See dashboard handover below |
 | UI-5 | /products | Inventory readers, management and cost restrictions, offline shell |
 | UI-6 | /inventory | Inventory readers, authorized stock updates, offline shell |
 | UI-7 | /activities, /settings/backup | Offline shells, restricted exports |
@@ -33,6 +33,35 @@ UI-0 was a read-only audit. UI-1 was approved at `89f976b` on a clean main branc
 | UI-11 | All 18 routes and fallback states | Full acceptance and performance review |
 
 Explicit offline shells support reload of the access gate. Individual operations still depend on their existing authorization and connectivity requirements. Keep API responses network-only. Preserve warnings about stale snapshots and pending edits. The existing search results page only echoes the query. Functional search expansion needs separate approval.
+
+## UI-4 dashboard handover
+
+Approved on clean main at `4ea2d30`. Only the dashboard and its organization controls were redesigned. UI-5 requires approval.
+
+- `app/dashboard/page.js` renders the shared page header, loading state, retry surface and permission-gated CSV action. The loaded snapshot includes pending edits. Export still calls the existing server summary endpoint with the workspace-aware fetch helper. Staff require `export_data`. The existing server CSV reports movements in its seven-day window while the screen counts all loaded movements.
+- `app/dashboard/summary.js` derives the view synchronously from the provider's products with the same stock rules. This removes the initial render with placeholder zeros. Low stock includes zero and equality at minimum. The half-minimum group includes equality and overlaps both other groups. Ranking preserves the original selling-price calculation, four-item limit and provider ordering for ties. No cost or historical trend data was introduced.
+- `app/dashboard/Overview.jsx` uses the UI-1 tokens, UI-2 surfaces and installed Lucide icons. The metric grid switches from two columns with a full-width final card to five columns at 768px. Expandable alerts preview up to five loaded matches per group with an Inventory link. Activity shows the first four loaded movements with signed changes, timestamps, available actor names and pending labels. Top products show units and selling-price value. No chart existed on the dashboard. Navigation targets the existing Inventory, Activities and Products pages.
+- `components/organizations/JoiningCode.jsx` keeps private reveal, copy, hide, team navigation and pending counts for eligible admins. Demo admins retain the fixed-access notice. Regeneration stays on Team. No change to server authorization, provider lifetime, inventory calculations, queue, storage, worker, API or dependency configuration.
+- `tests/browser/dashboard.test.mjs` adds three cases for alert boundaries, ranking and unavailable valuation. `tests/security/reporting.test.mjs` checks all three dashboard source files after extraction.
+
+### UI-4 verification
+
+Run from Git Bash using the existing local Chromium, Python and disposable MongoDB test setup.
+
+```bash
+node --test --test-concurrency=1 tests/browser/ui.test.mjs tests/browser/theme.test.mjs tests/browser/offline.test.mjs tests/ai/recovery.test.mjs tests/security/authorization.test.mjs tests/browser/chat.test.mjs tests/browser/navigation.test.mjs tests/browser/dashboard.test.mjs tests/security/stockRules.test.mjs tests/security/reporting.test.mjs
+node node_modules/eslint/bin/eslint.js --ext .js,.jsx,.mjs app components hooks context lib models scripts tests --no-cache
+node --test --test-concurrency=1 tests/ai/chat-next.test.mjs
+git diff --check
+```
+
+All 52 focused runner cases passed, including Chromium offline and shared controls, stock rules, reporting, permissions and assistant recovery. Both NextAuth chat integration cases passed, giving 54 passing tests overall. Full ESLint, git diff checks and the isolated Next.js 15.5.31 production build passed with 46 generated pages. The build used disposable local MongoDB, generated test configuration and the existing Geist font downloads. Existing Browserslist age and Node module-type warnings remain.
+
+- Local Chromium used production output, temporary profiles and synthetic API responses. Checked both themes at 320, 360, 375, 390, 430, 540, 740 (landscape), 768, 820, 1024, 1280, 1366, 1440, 1920, 2560 and 3440 CSS pixels. No measured horizontal overflow or observed console or hydration errors in the final matrix. The first fixture used ascending movement IDs within a descending snapshot and was correctly rejected. Corrected the fixture only. Early tablet inspection led to tighter KPI spacing and aligned alert rows.
+- Verified Enter expands an alert and theme changes preserve it. Checked admin reveal and hide with a test code, demo restrictions, staff visibility with and without export permission, CSV blob and filename interception, delayed loading, empty inventory and a simulated 503 followed by successful Retry. No physical CSV file was saved. A worker-controlled offline reload retained 14 products and four movements. In a separate offline fixture, adding nine units to a zero-stock item changed the low count from two to one, out of stock from one to zero and movements from four to five. The pending label and updated figures survived a theme switch and offline reload.
+- The 19 local screenshots under `.next/ui4-dashboard/` include `dashboard-1440-light.png`, `dashboard-1024-dark.png`, `alerts.png`, `mobile-lists.png`, `pending.png`, `loading.png`, `empty.png` and `error.png`. These ignored artifacts may be replaced on rebuild.
+- Manual verification with isolated accounts should compare stock at zero and at the minimum, open overlapping groups by keyboard, compare movement signs and ranking, check CSV permissions and inspect the downloaded file. Verify private code handling and demo restrictions, then queue an offline movement, reload, switch appearance and reconnect. Physical devices, Safari, screen readers, live services and the complete historical regression suite were not exercised. No real environment, credential, persistent database, cloud or deployment changes. No commit.
+- Suggested commit `feat(ui): redesign dashboard metrics, stock alerts and movement summaries`. Next proposed scope is UI-5 for the product grid, filters, details and forms with management and cost permissions preserved.
 
 ## UI-3 application shell and branding
 
@@ -62,7 +91,7 @@ Chromium used locally served production output with synthetic sessions, search r
 - Verified collapse persistence across navigation and theme changes, keyboard tooltip dismissal, Ctrl+K focus and a product match, mobile search, notification and sync dialogs, MIRA launch, mobile account menu and Escape focus return. Also inspected a 740 by 320 landscape drawer with reduced motion.
 - Staff with inventory read access had six links, no Team, Reports or Categories and all 14 stock actions disabled. The worker-controlled offline reload retained 14 fixture rows, showed offline status and accepted an appearance change. No console errors, warnings or hydration exceptions were observed during the online walkthrough.
 - Manual review should use isolated accounts. Repeat keyboard navigation and long-name truncation, switch organizations, confirm sign-out and save preferences. Check a pending movement while toggling appearance, reconnect, then review a rejected fixture movement before archiving. Verify desktop and mobile in both themes. The visual pass did not submit real writes, archive a rejection, verify actual workspace switching or test Safari, physical devices or assistive technology. Full regression and landing content review remain later milestones.
-- No credentials, real environment files, persistent databases, cloud settings, deployments or remote repositories changed. No commit. Suggested commit `feat(ui): unify Inventrix branding and responsive workspace navigation`. Wait for approval for UI-4 dashboard hierarchy, metrics, alerts and activity using existing data and permissions.
+- No credentials, real environment files, persistent databases, cloud settings, deployments or remote repositories changed. No commit. Suggested commit `feat(ui): unify Inventrix branding and responsive workspace navigation`. UI-4 was subsequently approved.
 
 ## UI-2 shared component handover
 

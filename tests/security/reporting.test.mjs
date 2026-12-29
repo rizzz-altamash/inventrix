@@ -54,7 +54,8 @@ test('low stock includes zero and the threshold, with zero as a subset', () => {
   const result = metrics(products, []);
   assert.equal(result.lowStockCount, 2);
   assert.equal(result.outOfStock, 1);
-  const dashboard = readFileSync(new URL('../../app/dashboard/page.js', import.meta.url), 'utf8');
+  const dashboard = ['page.js', 'summary.js', 'Overview.jsx']
+    .map(file => readFileSync(new URL('../../app/dashboard/' + file, import.meta.url), 'utf8')).join('\n');
   assert.match(dashboard, /products.filter\(isLow\)/);
   assert.doesNotMatch(dashboard, /change=|trend=|Best sellers|Revenue|product.sales/);
   const csv = dashboardCsv({ stats: { lowStockItems: 2, outOfStock: 1 }, recentActivity: [],
