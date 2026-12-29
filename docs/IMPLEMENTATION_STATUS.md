@@ -1,5 +1,9 @@
 # Implementation status
 
+## Phase 2K.1 | Core application acceptance
+
+Base d39fc2b. [Partial report](PHASE_2_FINAL_REPORT.md) covers acceptance checks 1–20. The owner reports updating previously exposed credentials. Issue 10 still needs hosted confirmation of revoked access and effective privileges. No runtime changes. Leave the AI and release checks for 2K.2.
+
 ## Phase 2J | Shared demo operations, temporary uploads and quotas
 
 Base c8effdd. Issues 09, 34 and 35 are verified locally. See the [register](PHASE_2_STABILIZATION.md), D82–D84, [evidence](EVALUATION.md#phase-2j-local-verification) and [restore procedure](WORKSPACE_CHAT.md#phase-2j-operator-restoration). No runtime configuration changes, new dependencies, live restoration or link publication. Existing Juniper links still require separate verification. Issue 10 awaits the owner. Final regression requires approval for 2K.

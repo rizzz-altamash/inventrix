@@ -1,5 +1,19 @@
 # Evaluation protocol
 
+## Phase 2K.1 local verification
+
+On d39fc2b, Node 24.22.1 reported 144 passes, zero failures and zero skips across three disjoint invocations. Counts include Node parent tests and subtests. Scenarios inside a browser workflow do not count separately. Earlier phase runs are excluded. See the [acceptance checkpoint](PHASE_2_FINAL_REPORT.md).
+
+Git Bash from the repository root with INVENTRIX_MONGOD pointing to the local disposable test binary
+
+```bash
+node --test tests/security/*.test.mjs tests/ai/workspace-config.test.mjs
+node --test --test-concurrency=1 tests/ai/inventory.test.mjs tests/database/{demo,tenancy,recovery}.test.mjs
+node --test tests/browser/offline.test.mjs
+```
+
+Security and isolated startup passed 114, replica and inventory passed 29, Chromium passed one. ESLint passed across app, components, hooks, context, lib, models, scripts and tests. A separate Python csv.reader round trip of activitiesCsv output confirmed 11 columns, multiline Unicode, quoted commas, escaped formula prefixes and no unit cost. This check is outside the 144. Node module-type warnings remain. Four local secret file paths were ignored and untracked. No secret content was inspected. The production build and remaining release checks belong to 2K.2.
+
 ## Phase 2J local verification
 
 Base c8effdd. Scope covers issues 09, 34 and 35. Final selected runs passed 484 tests with zero failures and zero runner skips. Python 339, security 113, replica and inventory 29, NextAuth workspace 1 and Chromium 2. Reruns count once. ESLint and the isolated Next.js production build passed with 45/45 pages. The nested workspace root and Node module-type warnings remain. Earlier failures involved seven stock-routing fixtures without a visibility client, one organization mock missing the exclusion operator and one browser detach check. The browser now waits for cancellation to re-enable detachment.
