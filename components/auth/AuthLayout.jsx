@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useState, useEffect, useRef } from 'react';
 import { Sparkles } from 'lucide-react';
 import DemoAccounts from './DemoAccounts';
-import { CubeIcon } from '@heroicons/react/24/outline';
+import Brand from '../Brand';
 import { postJSON, requestError } from '@/lib/authNavigation';
 
 export const primary = 'block w-full rounded-xl bg-brand hover:bg-brand-hover p-3 text-center font-semibold text-on-brand hover:brightness-110 disabled:opacity-60';
@@ -30,7 +30,7 @@ export default function AuthLayout({ title, subtitle, children, demo }) {
           (demo && !visible ? 'lg:translate-x-[calc(50%+0.75rem)]' : '')}>
           <div className="flex items-center justify-between gap-2">
             <Link href="/" className="flex items-center gap-2 text-lg font-bold text-accent">
-              <CubeIcon className="size-8" /> Inventrix
+              <Brand wordClassName="text-lg sm:text-xl" />
             </Link>
             <ThemeSelector />
           </div>

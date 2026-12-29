@@ -1,5 +1,6 @@
 'use client';
 
+import Brand from '@/components/Brand';
 import ThemeSelector from '@/components/theme/ThemeSelector';
 import AccessScreen from '@/components/auth/AccessScreen';
 import { destination } from '@/lib/authNavigation';
@@ -77,15 +78,7 @@ export default function Home() {
       <nav className="relative z-50 bg-header border-b border-edge">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex justify-between items-center h-16">
-            <div className="flex items-center">
-              <div className="flex items-center justify-center w-10 h-10 bg-gradient-to-r from-blue-600 to-purple-600 rounded-xl">
-                <svg className="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
-                </svg>
-              </div>
-              <span className="sr-only sm:not-sr-only sm:ml-3 sm:text-lg sm:font-bold sm:text-heading">Premium Inventory</span>
-            </div>
-            
+            <Brand wordClassName="sr-only sm:not-sr-only sm:text-xl sm:font-bold" />
             <div className="flex items-center gap-2 text-sm sm:gap-4">
               <ThemeSelector />
               <Link 
@@ -224,7 +217,7 @@ export default function Home() {
               Ready to transform your inventory management?
             </h2>
             <p className="text-xl text-blue-100 mb-12">
-              Join thousands of businesses already using Premium Inventory
+              Manage products and track stock movements with Inventrix
             </p>
             <Link href="/auth/signup">
               <motion.button
@@ -244,15 +237,10 @@ export default function Home() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center">
             <div className="flex items-center justify-center mb-4">
-              <div className="flex items-center justify-center w-10 h-10 bg-gradient-to-r from-blue-600 to-purple-600 rounded-xl">
-                <svg className="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
-                </svg>
-              </div>
-              <span className="ml-3 text-xl font-bold text-white">Premium Inventory</span>
+              <Brand className="text-white" />
             </div>
             <p className="text-white/60">
-              © 2025 Premium Inventory. All rights reserved.
+              © Inventrix. All rights reserved.
             </p>
           </div>
         </div>

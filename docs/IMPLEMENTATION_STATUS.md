@@ -1,8 +1,12 @@
 # Implementation status
 
+## Phase 3C.UI-3 | Application shell and branding
+
+The [UI-3 handover](PHASE_3C_UI_REDESIGN.md#ui-3-application-shell-and-branding) records the Inventrix identity, responsive navigation, workspace controls, search and sync presentation. The isolated production build generated 46 pages. All 39 focused tests and both NextAuth chat integration cases passed. Full ESLint passed after fixture cleanup. Chromium checked both themes at 15 dashboard widths with simulated data and verified offline inventory reload. No changes to server permissions, sync logic or MIRA behavior. No release action. Await approval for UI-4.
+
 ## Phase 3C.UI-2 | Shared UI components
 
-The [UI-2 handover](PHASE_3C_UI_REDESIGN.md#ui-2-shared-component-handover) records the shared components, initial integrations, test commands and limitations. Local checks passed with 36 focused runner cases, ESLint and 46 generated pages in the isolated production build. Chromium exercised six routes and three open overlay states in both themes. Full shell, branding and synchronization placement are pending UI-3 approval. No release action.
+The [UI-2 handover](PHASE_3C_UI_REDESIGN.md#ui-2-shared-component-handover) records the shared components, initial integrations, test commands and limitations. Local checks passed with 36 focused runner cases, ESLint and 46 generated pages in the isolated production build. Chromium exercised six routes and three open overlay states in both themes. Shell, branding and synchronization placement followed in UI-3. No release action.
 
 ## Phase 3C.UI-1 | Theme foundation
 

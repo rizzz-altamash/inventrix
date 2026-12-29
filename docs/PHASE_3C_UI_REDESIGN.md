@@ -19,7 +19,7 @@ UI-0 was a read-only audit. UI-1 was approved at `89f976b` on a clean main branc
 |---|---|---|
 | UI-1 | Theme foundation | See verification below |
 | UI-2 | Shared controls, cards, feedback, tables, overlays | See shared component handover below |
-| UI-3 | Shell, branding, navigation, sync, workspace and profile controls | Next proposal, awaiting approval. Preserve permission filters and existing session boundaries. |
+| UI-3 | Shell, branding, navigation, sync, workspace and profile controls | See application shell handover below. |
 | UI-4 | /dashboard | Inventory readers, export permission, offline shell |
 | UI-5 | /products | Inventory readers, management and cost restrictions, offline shell |
 | UI-6 | /inventory | Inventory readers, authorized stock updates, offline shell |
@@ -33,6 +33,36 @@ UI-0 was a read-only audit. UI-1 was approved at `89f976b` on a clean main branc
 | UI-11 | All 18 routes and fallback states | Full acceptance and performance review |
 
 Explicit offline shells support reload of the access gate. Individual operations still depend on their existing authorization and connectivity requirements. Keep API responses network-only. Preserve warnings about stale snapshots and pending edits. The existing search results page only echoes the query. Functional search expansion needs separate approval.
+
+## UI-3 application shell and branding
+
+Approved on clean main at `ab59012`. The dashboard body and other page redesigns remain separate milestones.
+
+- `components/Brand.jsx` supplies the original segmented cube and wordmark to the sidebar, drawer, public page, AuthLayout and AccessScreen. Root metadata and the 16/32/48/64/256 px favicon use Inventrix. The icon was rendered from the mark with the existing Sharp installation. No new package, public manifest, worker configuration or identifier migration.
+- `components/Layout/Layout.js`, `Sidebar.js` and `navigation.js` group links by workspace and management. Reports require admin, matching the handler even with a stale staff grant. Team also requires an organization account. Categories require category management or admin. The profile menu keeps the existing sign-out handler. Server checks remain authoritative.
+- Desktop starts at 1024 CSS pixels. The 248px sidebar collapses to 72px with focus and hover labels. Only a 0 or 1 is saved under `inventrix.sidebar.collapsed`. Storage events update other tabs and failures leave in-memory state usable. The mobile drawer uses Radix Dialog. Below 640px it also holds Appearance. OrganizationSwitcher retains the selection route and exposes the full name in the accessible label and account menu.
+- `WorkspaceSearch.jsx` uses the existing online SearchContext for desktop and mobile, including Ctrl/Cmd+K and the ten-match limit. The dedicated search route still echoes the query. No new search API, directory or offline search. The bell retains the personal preference form and the existing workspace-aware POST. MIRA retains its flag, native dialog and recovery flow.
+- `components/SyncManager.js` and `components/syncStatus.js` move the floating control into the header to keep stock actions accessible. Compact mode shows the icon and pending count. Details retain stale and storage warnings, timestamps, estimates, refresh and confirmation before archiving rejected edits. Review takes priority over sync success. The saved rejection reason distinguishes conflicts from other rejections. No queue, encryption, snapshot, authorization, session or AI behavior changes.
+
+### UI-3 verification
+
+Run in Git Bash with the existing test environment, local Chromium and a disposable MongoDB binary configured as in prior phases.
+
+```bash
+node --test --test-concurrency=1 tests/browser/ui.test.mjs tests/browser/theme.test.mjs tests/browser/offline.test.mjs tests/ai/recovery.test.mjs tests/security/authorization.test.mjs tests/browser/chat.test.mjs tests/browser/navigation.test.mjs
+node --test --test-concurrency=1 tests/ai/chat-next.test.mjs
+node node_modules/eslint/bin/eslint.js --ext .js,.jsx,.mjs app components hooks context lib models scripts tests --no-cache
+git diff --check
+```
+
+The seven focused suites passed 39 cases including three new navigation, storage and sync presentation tests in `tests/browser/navigation.test.mjs`. An isolated Next 15.5.31 production build using disposable local MongoDB, generated test settings and the existing Geist downloads passed lint/type validation and generated 46 pages. Browserslist data age and Node module type warnings remain. A concurrent ESLint run included the NextAuth fixture's generated Webpack files and reported seven errors. Both NextAuth chat cases passed with workspace mode off and on, giving 41 passing cases overall. After fixture cleanup the same full ESLint command passed.
+
+Chromium used locally served production output with synthetic sessions, search results, inventory and workspace data. The dashboard shell showed no horizontal overflow or visible header controls smaller than 44px in either theme at widths 320, 360, 375, 390, 430, 540, 768, 820, 1024, 1280, 1366, 1440, 1920, 2560 and 3440. Landing and sign-in branding were checked at 320, 768 and 1440 in both themes. Initial checks led to a larger MIRA hit area, two-line mobile organization labels and tighter drawer spacing. The 25 local screenshots in `.next/ui3-previews/` are ignored build artifacts and may disappear on rebuild.
+
+- Verified collapse persistence across navigation and theme changes, keyboard tooltip dismissal, Ctrl+K focus and a product match, mobile search, notification and sync dialogs, MIRA launch, mobile account menu and Escape focus return. Also inspected a 740 by 320 landscape drawer with reduced motion.
+- Staff with inventory read access had six links, no Team, Reports or Categories and all 14 stock actions disabled. The worker-controlled offline reload retained 14 fixture rows, showed offline status and accepted an appearance change. No console errors, warnings or hydration exceptions were observed during the online walkthrough.
+- Manual review should use isolated accounts. Repeat keyboard navigation and long-name truncation, switch organizations, confirm sign-out and save preferences. Check a pending movement while toggling appearance, reconnect, then review a rejected fixture movement before archiving. Verify desktop and mobile in both themes. The visual pass did not submit real writes, archive a rejection, verify actual workspace switching or test Safari, physical devices or assistive technology. Full regression and landing content review remain later milestones.
+- No credentials, real environment files, persistent databases, cloud settings, deployments or remote repositories changed. No commit. Suggested commit `feat(ui): unify Inventrix branding and responsive workspace navigation`. Wait for approval for UI-4 dashboard hierarchy, metrics, alerts and activity using existing data and permissions.
 
 ## UI-2 shared component handover
 
@@ -60,9 +90,9 @@ The first integrations touch the workspace header, product details, products, ca
 | Interactions | Category and filter focus entry, Escape and return to opener, account menu keyboard access, product details arrow navigation, archive tooltip by Tab and hover, Escape dismissal, next page, filtering from page two, switch persistence through theme changes and a simulated save toast. Read-only Staff had all 14 stock update actions disabled. Worker-controlled offline inventory reload retained the 14 synthetic rows in Dark, then switched to Light. |
 | Evidence | 60 local screenshots in `.next/ui2-previews` including 320, 768 and 1440px examples. Temporary ignored files may be cleared by the next local build. |
 
-The initial build caught a JSX delimiter error in the focus handler. Early browser checks found narrow activity rows overflowing and a header collision. These were corrected before the final matrix. A browser run started before the static files were ready and another missed the Chromium startup deadline. Both were repeated against the completed build. The floating sync control can still cover content at the viewport edge while scrolling. Review its placement in UI-3. The original category icon choices remain data values. Some older product detail panels and other page-specific colors still require migration. The sample product detail screenshot lacks a lifecycle status because the fixture omitted that field.
+The initial build caught a JSX delimiter error in the focus handler. Early browser checks found narrow activity rows overflowing and a header collision. These were corrected before the final matrix. A browser run started before the static files were ready and another missed the Chromium startup deadline. Both were repeated against the completed build. The floating sync control can still cover content at the viewport edge while scrolling. UI-3 moved this control to the header. The original category icon choices remain data values. Some older product detail panels and other page-specific colors still require migration. The sample product detail screenshot lacks a lifecycle status because the fixture omitted that field.
 
-Physical devices, Safari, assistive technology, a full write-path walkthrough, the full historical regression suite and live or hosted services were not tested. Browser checks do not establish accessibility conformance. No commit or deployment. Await approval for UI-3.
+Physical devices, Safari, assistive technology, a full write-path walkthrough, the full historical regression suite and live or hosted services were not tested. Browser checks do not establish accessibility conformance. No commit or deployment. UI-3 was subsequently approved.
 
 ### UI-2 reproduction
 
