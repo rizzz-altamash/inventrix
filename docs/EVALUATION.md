@@ -1,5 +1,16 @@
 # Evaluation protocol
 
+## Phase 3A local verification
+
+The [MIRA report](PHASE_3A_REPORT.md) records 25 passing Node cases, visual inspection, build results and limitations. To reproduce the regression subset in Git Bash, set INVENTRIX_BROWSER to a local Chromium executable and INVENTRIX_MONGOD to the local disposable replica executable. Use the existing test virtual environment.
+
+```bash
+node --test tests/browser/chat.test.mjs
+node --test tests/security/aiGateway.test.mjs tests/ai/workspace-config.test.mjs
+INVENTRIX_TEST_AGENT=gemini-fixture node --test --test-concurrency=1 tests/ai/chat-next.test.mjs tests/ai/inventory.test.mjs
+node node_modules/eslint/bin/eslint.js app components hooks context lib models scripts tests --no-cache
+```
+
 ## Phase 2K.2 local verification
 
 Revision 3b03268 differs from d39fc2b only in five documentation files. The [acceptance report](PHASE_2_FINAL_REPORT.md) combines the earlier 144 Node results with two NextAuth configurations and one Chromium chat workflow. The browser checks inside the workspace NextAuth case are assertions within that case. They add no separate runner count. No prior 2J results are included.

@@ -79,7 +79,7 @@ export default function DemoAccounts({ page, close }) {
     </div>
     <div className="mt-3 flex gap-2 rounded-xl bg-slate-50 p-3 text-xs leading-5">
       <ShieldCheck size={17} className="mt-0.5 shrink-0 text-indigo-600" />
-      <p><strong>Two separate organizations.</strong> Each team has its own inventory. Ask Inventrix follows the same workspace and role permissions. These public accounts share changes within each team. Use fictional data only.</p>
+      <p><strong>Two separate organizations.</strong> Each team has its own inventory. Ask MIRA follows the same workspace and role permissions. These public accounts share changes within each team. Use fictional data only.</p>
     </div>
   </aside>;
 }

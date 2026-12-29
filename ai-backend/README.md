@@ -125,7 +125,7 @@ before starting Next.js. Questions are sent to Gemini. Use sample data only.
 The preview shares the synthetic inventory, fixture PDFs and cloud collection
 across authorized demo users. It does not read workspace products.
 
-1. Sign in as a development administrator. Open **Ask Inventrix** in the
+1. Sign in as a development administrator. Open **Ask MIRA** in the
    header and confirm that the panel identifies the Gemini sample workspace.
 2. Ask `Stock for SKU A?` and verify five units. Ask
    `SKU A delivery kitne din mein hogi?` and open the source for version 2,

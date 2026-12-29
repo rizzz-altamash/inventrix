@@ -1,5 +1,7 @@
 # Agentic RAG roadmap
 
+[Phase 3A](PHASE_3A_REPORT.md) covers MIRA branding and the existing chat panel. Phase 3B cold-start handling remains pending owner approval.
+
 The [Phase 2 stabilization register](PHASE_2_STABILIZATION.md) covers issues 01–35 and gates 2A–2K. Phase 2K concluded with [local acceptance and release conditions](PHASE_2_FINAL_REPORT.md). Deployment requires separate authorization. Shared demo restoration, temporary PDF revocation and rolling budget hints have local coverage. All three chat contexts share the privacy deadline. Recruiter queries support eight scoped agreement searches per batch and published Juniper product IDs. Attachment questions support cited topic summaries and read-only checks for explicit order lines. Offline inventory uses bounded complete snapshots. PDF comparisons use exact references and targeted stock reads. Low stock includes zero across reports and workspace tools. Inventory tools retain active-only reads and validate zero adjustments. Membership recovery provides no AI access without an approved workspace. AI grants observe the fixed login deadline. Further phases need approval. Earlier phases below record historical milestones. The current runtime rejects legacy accounts and unowned inventory.
 
 The objective is a deployed, reproducible demonstration of dynamic routing across Qdrant and MongoDB, with measured improvements from guardrails. [Implementation status](IMPLEMENTATION_STATUS.md) records progress. Each implementation milestone requires scope approval and a review before the next one.

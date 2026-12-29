@@ -77,7 +77,7 @@ test('assistant panel through signed ' + mode + ' gateway and local FastAPI', { 
     else done();
   }));
   const css = postcss([tailwind()]).process(
-    '@import "tailwindcss" source(none); @source "../../components/assistant";',
+    '@import "tailwindcss" source(none); @import "../../components/assistant/mira.css"; @source "../../components/assistant";',
     { from: resolve('tests/browser/chat.css') });
   const [service, styles] = await Promise.all([endpoint, css, bundle]);
   let result, gate, origin;

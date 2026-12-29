@@ -1,5 +1,9 @@
 # Architecture decisions
 
+## Phase 3A
+
+- D85. Keep MIRA as a presentation name. Reuse the native dialog, thread provider, role filters and request contracts. Use scoped Inventrix colors with system dark mode and reduced motion. Keep document text and evidence literal. Render supported Markdown with escaped React text and no executable HTML or links.
+
 ## Phase 2J
 
 - D82. Retain shared accounts and explicitly warn about shared edits. Reject public demo targets during join lookup and membership creation. Restore only a verified seeded team in one transaction. Preserve identities, receipts and run IDs. Allocate new product IDs to prevent stale offline movements from targeting replacement stock.

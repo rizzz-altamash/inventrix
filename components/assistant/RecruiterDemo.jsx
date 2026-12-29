@@ -67,7 +67,7 @@ export default function RecruiterDemo({ request, selectedSkus, onReady, onAccess
     run('Activating agreements', { demo: keys, prepare: true }, onReady);
   }
 
-  const button = 'rounded-lg px-3 py-2 text-xs font-semibold hover:bg-indigo-50 disabled:opacity-50';
+  const button = 'rounded-lg px-3 py-2 text-xs font-semibold hover:bg-indigo-100 disabled:opacity-50';
   const primary = 'inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-3 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-50';
   return <dialog ref={dialog} aria-labelledby="recruiter-heading"
     onCancel={e => { e.preventDefault(); close(); }}
@@ -77,7 +77,7 @@ export default function RecruiterDemo({ request, selectedSkus, onReady, onAccess
         {pdf && <button className={button} aria-label="Back to documents" disabled={!!busy}
           onClick={() => { setPdf(null); setError(''); }}><ArrowLeft size={18} /></button>}
         <div className="flex-1">
-          <p className="text-xs font-semibold text-indigo-700">Inventrix / Recruiter demo</p>
+          <p className="text-xs font-semibold text-indigo-700">MIRA / Recruiter demo</p>
           <h2 id="recruiter-heading" className="text-lg font-bold">{pdf ? pdf.sku + ' agreement' : 'Choose supplier agreements'}</h2>
         </div>
         <button aria-label="Close document picker" className={button} onClick={close}><X size={20} /></button>

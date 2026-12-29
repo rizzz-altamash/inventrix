@@ -60,10 +60,14 @@ async function scenario() {
     if (url === '/api/auth/session') return Promise.resolve(Response.json({
       user: fixtureUser(), expires: new Date(Date.now() + 3600000).toISOString()
     }));
+    if (mode === 'insufficient' || mode === 'denied') return Promise.resolve(Response.json({
+      text: 'Fixture response', status: mode, products: [], sources: []
+    }));
+    if (mode === 'limited') return Promise.resolve(new Response(null, { status: 429, headers: { 'Retry-After': '75' } }));
     if (mode === 'failure') return Promise.resolve(new Response(null, { status: 503 }));
     if (mode === 'revoked') return Promise.resolve(new Response(null, { status: 403 }));
     if (mode === 'unsafe') return Promise.resolve(Response.json({
-      text: '**Safe** <img src=x onerror=alert(1)> [link](javascript:void)', sources: [], products: []
+      text: '**Safe** <img src=x onerror=alert(1)> [link](javascript:void)\n| SKU | Units |\n| --- | --- |\n| A | 5 |\n```\n<img>\n```', sources: [], products: []
     }));
     return fetch(url, { ...options, headers: { ...options.headers, 'X-Inventrix-Workspace': window.fixture } });
   };
@@ -78,8 +82,9 @@ async function scenario() {
     flushSync(() => root.render(<StrictMode><ChatHistory key={String(admin)} user={fixtureUser()}>
       <Conversation mode="workspace" request={request} admin={admin} offline={false} pending={0} />
     </ChatHistory></StrictMode>));
-    click('Open inventory assistant');
-    if (!text().includes('Ask Inventrix') || !text().includes('Your workspace') ||
+    click('Ask MIRA');
+    if (select('input').placeholder !== 'Ask MIRA anything about your inventory...' ||
+        !text().includes("Hey, I'm MIRA.") || !text().includes('Ask MIRA') || !text().includes('Your workspace') ||
         text().includes('Sample workspace') || !suggestion('List low stock') ||
         Boolean(suggestion('Show inventory summary')) !== admin ||
         Boolean(suggestion('Which low-stock')) !== admin) throw Error('workspace actions');
@@ -91,6 +96,10 @@ async function scenario() {
     privacy();
     const panel = select('dialog');
     const composer = select('input');
+    if (!select('.mira-launch .lucide-sparkles') || !select('.mira-header .lucide-sparkles') ||
+        !select('.mira-welcome .lucide-bot')) throw Error('MIRA icons');
+    // Measure the resting position after the drawer's entrance transition.
+    await Promise.all(panel.getAnimations().map(animation => animation.finished));
     function checkPanel() {
       if (document.querySelectorAll('dialog[open]').length !== 1 || !panel.matches(':modal') ||
           panel.getBoundingClientRect().left !== 0 || select('input') !== composer ||
@@ -228,20 +237,27 @@ async function scenario() {
     <Conversation mode={window.chatMode} request={request} admin offline={offline} pending={2} />
   </ChatHistory>));
   show(false);
-  click('Open inventory assistant');
+  click('Ask MIRA');
   if (window.chatMode === 'gemini' && !text().includes('Questions go to Gemini')) throw Error('provider notice');
   if (!text().includes('2 local changes pending')) throw Error('pending');
   suggestion('How much stock').click();
   await until(() => select('[role=status]'), 'loading');
   await until(() => text().includes('5 units'), 'product');
+  function checkHeading(expected) {
+    const article = select('.mira-log article:last-of-type');
+    if (article.querySelector('div > p')?.textContent !== expected || article.textContent.includes('MIRA'))
+      throw Error('expected reply heading ' + expected);
+  }
+  checkHeading('Inventory lookup');
   click('Close assistant');
   await until(() => !select('dialog').open, 'close');
-  click('Open inventory assistant');
+  click('Ask MIRA');
   if (!text().includes('5 units')) throw Error('history');
   click('New chat');
   await until(() => suggestion('How long'), 'reset');
   suggestion('How long').click();
   await until(() => select('[aria-expanded=false]'), 'citation');
+  checkHeading('Agreement search');
   select('[aria-expanded=false]').click();
   await until(() => select('blockquote')?.textContent.includes('10 calendar days'), 'excerpt');
   mode = 'revoked';
@@ -259,6 +275,7 @@ async function scenario() {
   mode = 'normal';
   suggestion('Which low-stock').click();
   await until(() => document.querySelectorAll('[aria-expanded=false]').length === 3, 'hybrid sources');
+  checkHeading('Agreement search + Inventory lookup');
   const uncertainty = 'uncertain whether';
   if (!text().includes(uncertainty) || !text().includes('Within 7 days') ||
       !text().includes('Over 7 days')) throw Error('hybrid comparison');
@@ -272,6 +289,46 @@ async function scenario() {
   await until(() => !select('[aria-label="Send question"]').disabled, 'send enabled');
   click('Send question');
   await until(() => pendingQuestion && select('article:last-of-type [role=status]'), 'pending question');
+  const loading = select('article:last-of-type [role=status]');
+  if (!loading.querySelector('.lucide-bot') || loading.textContent.includes('MIRA')) throw Error('loading identity');
+  const progress = loading.querySelector('.mira-progress');
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const cancel = loading.querySelector('button');
+  if (!progress?.querySelector('.lucide-bot') || !progress.textContent.includes('Checking') ||
+      progress.contains(cancel) || getComputedStyle(cancel).animationName !== 'none') throw Error('loading group');
+  const original = progress.dataset.animation;
+  if (!['sweep', 'blink'].includes(original)) throw Error('unknown animation');
+  progress.dataset.animation = 'sweep';
+  const message = progress.querySelector('span');
+  const sweep = message.getAnimations().find(animation => animation.animationName === 'mira-sweep');
+  if (reduced) {
+    if (sweep) throw Error('reduced sweep motion');
+  } else {
+    if (sweep?.effect.getTiming().iterations !== Infinity) throw Error('continuous sweep');
+    sweep.pause();
+    const positions = [0, 0.5, 0.99].map(fraction => {
+      sweep.currentTime = sweep.effect.getTiming().duration * fraction;
+      return parseFloat(getComputedStyle(message).maskPosition);
+    });
+    if (!(positions[0] > positions[1] && positions[1] > positions[2])) throw Error('sweep direction');
+  }
+  progress.dataset.animation = 'blink';
+  const blink = progress.getAnimations().find(animation => animation.animationName === 'mira-blink');
+  if (reduced) {
+    if (blink) throw Error('reduced motion');
+  } else {
+    if (blink?.effect.getTiming().iterations !== Infinity) throw Error('continuous loading animation');
+    const duration = blink.effect.getTiming().duration;
+    blink.pause();
+    for (const fraction of [0, 0.5, 1]) {
+      blink.currentTime = duration * fraction;
+      const opacity = Number(getComputedStyle(progress).opacity);
+      if ((fraction === 0.5 ? opacity >= 0.5 : opacity !== 1) || getComputedStyle(cancel).opacity !== '1')
+        throw Error('loading opacity');
+    }
+    blink.play();
+  }
+  progress.dataset.animation = original;
   if (select('input').value || !select('article:last-of-type').textContent.includes('Another stock question'))
     throw Error('optimistic question missing');
   show(true);
@@ -285,12 +342,29 @@ async function scenario() {
   if (text().includes('Late answer')) throw Error('late answer');
   click('New chat');
   await until(() => suggestion('How much stock'), 'second reset');
+  for (const [status, label] of [['insufficient', 'Insufficient evidence'], ['denied', 'Request declined']]) {
+    mode = status;
+    suggestion('How much stock').click();
+    await until(() => text().includes(label), label);
+    click('New chat');
+    await until(() => suggestion('How much stock'), 'reset after ' + status);
+  }
+  mode = 'limited';
+  suggestion('How much stock').click();
+  await until(() => text().includes('about 2 min'), 'quota guidance');
+  mode = 'delayed';
+  pendingQuestion = null;
+  suggestion('How much stock').click();
+  await until(() => pendingQuestion && suggestion('Cancel'), 'cancel action');
+  suggestion('Cancel').click();
+  await until(() => pendingQuestion.signal.aborted && select('input').value.startsWith('How much'), 'restore draft');
   mode = 'failure';
   suggestion('How much stock').click();
-  await until(() => text().includes('Assistant unavailable'), 'error');
+  await until(() => text().includes('MIRA is unavailable'), 'error');
   mode = 'unsafe';
   suggestion('How much stock').click();
   await until(() => select('article strong')?.textContent === 'Safe', 'markdown');
+  if (select('article td')?.textContent !== 'A' || select('pre code')?.textContent !== '<img>') throw Error('safe blocks');
   if (select('article img, article a')) throw Error('unsafe markup');
   show(true);
   await until(() => text().includes('Reconnect') && select('article strong') && select('input').disabled, 'offline');
@@ -301,14 +375,14 @@ async function scenario() {
   flushSync(() => root.render(<ChatHistory key="inventory" user={fixtureUser()}>
     <Conversation mode="inventory" request={stock} admin={false} offline={false} pending={0} />
   </ChatHistory>));
-  click('Open inventory assistant');
+  click('Ask MIRA');
   if (text().includes('Sample workspace') || suggestion('Show inventory summary')) throw Error('workspace mode');
   suggestion('List low stock').click();
   await until(() => text().includes('3 units') && text().includes('Retrieved at'), 'inventory card');
   for (const org of ['A', 'B', 'A']) {
     window.chatOrganization = org;
     renderWorkspace();
-    click('Open inventory assistant');
+    click('Ask MIRA');
     await until(() => select('dialog').open, 'workspace open');
     if (select('article') || text().includes('Private answer') || !suggestion('How much stock')) {
       throw Error('Chat leaked into organization ' + org);

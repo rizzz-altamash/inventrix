@@ -1,6 +1,12 @@
-# Ask Inventrix | Phase 1K
+# Ask MIRA | Workspace chat
 
-The dashboard has one workspace assistant. Next.js authenticates each turn. FastAPI uses Gemini 3.5 Flash-Lite to choose an operation and compose verified facts. MongoDB supplies stock and totals. Gemini Embedding 2 and Qdrant supply real workspace agreement matches after a separate publication. Six public demonstration accounts use the normal signed-in dashboard. The optional supplier picker uses a separate fixed synthetic dataset. The old loopback launchers are development fixtures.
+The dashboard has one workspace assistant. Next.js authenticates each turn. FastAPI uses Gemini 3.5 Flash-Lite to choose an operation and compose verified facts. MongoDB supplies stock and totals. Gemini Embedding 2 and Qdrant supply real workspace agreement matches after a separate publication. Six public demonstration accounts use the normal signed-in dashboard. The optional supplier picker uses eight sample agreements with verified linked Juniper stock or explicitly labeled fixed sample quantities. The old loopback launchers are development fixtures.
+
+## Phase 3A | MIRA
+
+MIRA stands for Multi-source Inventory Retrieval Assistant. Open **Ask MIRA** from the dashboard header. Narrow screens show the Sparkles icon with the same accessible name. The welcome and loading states use the Bot icon. Replies show the recruiter route when supplied. Otherwise the heading describes the returned inventory, agreement or PDF evidence and is omitted when none is present. The loading text defaults to a left-to-right opacity sweep. Set `loadingAnimation` in `components/assistant/Conversation.jsx` to `blink` for a synchronized Bot and text fade. Cancel remains steady in both modes. The left panel follows the system color scheme and reduced-motion preference. The welcome screen adapts to the current mode and role. Attach a PDF before asking for a document comparison. The recruiter picker stays separate from uploaded PDFs. Its deletion example demonstrates a read-only refusal.
+
+The scrollable conversation starts with the provider disclosure in model-enabled modes. The composer remains outside the scroll area. New chat resets the current context according to the existing thread rules. Exit PDFs or Exit demo returns to workspace chat. The offline deadline still applies across contexts. The [Phase 3A report](PHASE_3A_REPORT.md) covers local checks and manual review.
 
 ## Phase 2F inventory freshness
 
@@ -91,7 +97,7 @@ cd /c/RIZWI/Projects/Inventrix
 npm run dev
 ~~~
 
-Open http://localhost:3000/dashboard with an approved organization login, active selection and inventory permission. Use **Ask Inventrix** in the header or the sparkles icon on narrow screens. A personal account or missing membership hides the button. Use the same origin as NEXTAUTH_URL.
+Open http://localhost:3000/dashboard with an approved organization login, active selection and inventory permission. Use **Ask MIRA** in the header or the MIRA icon on narrow screens. A personal account or missing membership hides the button. Use the same origin as NEXTAUTH_URL.
 
 ## Smoke checks
 
@@ -238,7 +244,7 @@ For each context test a disconnect while a request is pending. Check disabled in
 
 Use an approved organization login with inventory access. The picker requires the published samples and enabled documents. Normal workspace stock queries do not require the samples. Existing workspace roles apply outside the picker.
 
-1. Open **Ask Inventrix** in the left panel, then select **I'm a recruiter** to open the centered PDF picker. Preview the SCN-10 PDF and select it. Choose **Activate**. After validation, the picker closes and the original chat input regains focus. Confirm five active sections and ask `How long does standard delivery take for SKU SCN-10?`. Compare the answer with page 2 and expand its citation. Ask about an unselected SKU's agreement to verify missing evidence.
+1. Open **Ask MIRA** in the left panel, then select **I'm a recruiter** to open the centered PDF picker. Preview the SCN-10 PDF and select it. Choose **Activate**. After validation, the picker closes and the original chat input regains focus. Confirm five active sections and ask `How long does standard delivery take for SKU SCN-10?`. Compare the answer with page 2 and expand its citation. Ask about an unselected SKU's agreement to verify missing evidence.
 2. Select **Change** beside the PDF count and choose **Add all 8**. A changed selection starts a fresh demo conversation. Canceling the picker keeps the previous selection and answers. Expect 40 sections. All eight products remain available for stock questions regardless of document selection. Try `Stock for SKU SCN-10`. Expect four units on the fixed sample. For linked Juniper check the current synchronized quantity.
 3. Ask `Which low-stock products have suppliers whose delivery time exceeds seven days?`. The evidence supports SCN-10 at 12 days. ROL-80 is exactly seven days and BIN-24 takes four. PRT-42 has a five-to-ten-day range, so coverage is uncertain. Check applicable citations. Try a return, warranty or payment question and the blocked delete example.
 4. Choose **Exit demo** to restore the previous workspace chat and unsent draft in the same panel. Closing discards the demo conversation. A disconnect keeps completed messages for up to 120 seconds in all three contexts. Reconnect verifies the current session and attachments before restoring messages. Only fictional inputs should be submitted to Gemini.

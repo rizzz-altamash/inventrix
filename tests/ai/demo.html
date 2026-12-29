@@ -65,7 +65,7 @@
       }
     }
     const assistant = await until('Normal dashboard', () => page()?.location.pathname === '/dashboard' &&
-      select('button[aria-label="Open inventory assistant"]'));
+      select('button[aria-label="Ask MIRA"]'));
     assistant.click();
     await until('Workspace chat', () => select('dialog[open]')?.textContent.includes('Your workspace'));
     frame.src = '/auth/forgot-password';

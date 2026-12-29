@@ -1,5 +1,9 @@
 # Implementation status
 
+## Phase 3A | MIRA frontend
+
+See the [completion report](PHASE_3A_REPORT.md) for scope, verification and release limits. The workspace assistant now uses MIRA branding and a responsive panel. Model routing, permissions, quota handling, retention and inventory synchronization remain unchanged. No live environment or release action. Phase 3B requires separate approval.
+
 ## Phase 2K.2 | Local acceptance complete
 
 [Final report](PHASE_2_FINAL_REPORT.md) and [verification](EVALUATION.md#phase-2k2-local-verification). The combined total is 591 final passes across both parts. One earlier synthetic PDF timeout did not recur. The isolated web build passed. Docker, hosted privileges, mail delivery, deployment configuration, Juniper links and live service behavior remain unverified. The owner reported credential updates. No runtime change or deployment. Stop pending separate release authorization.
