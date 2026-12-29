@@ -1,5 +1,20 @@
 # Evaluation protocol
 
+## Phase 3B local verification
+
+See [the recovery report](PHASE_3B_REPORT.md) for the timing model and manual checklist. Reproduce sequentially in Git Bash with INVENTRIX_BROWSER pointing to the Chromium executable and INVENTRIX_MONGOD to the local mongod executable used by the disposable replica tests. Use the existing Python test environment.
+
+```bash
+node --test tests/ai/recovery.test.mjs tests/security/aiGateway.test.mjs
+node --test --test-concurrency=1 tests/ai/chat-next.test.mjs
+node --test --test-concurrency=1 tests/browser/chat.test.mjs tests/browser/offline.test.mjs
+(cd ai-backend && .venv/Scripts/python.exe -m pytest -q -W error --tb=short --show-capture=no tests/test_access.py tests/test_inventory.py tests/test_chat.py)
+node node_modules/eslint/bin/eslint.js app components hooks context lib models scripts tests --no-cache
+node node_modules/eslint/bin/eslint.js --ext .jsx components/assistant tests/browser/chat.jsx --no-cache
+```
+
+The isolated production build used a temporary source copy with installed dependencies, synthetic local settings, no real environment files and workspace mode. The 38 Node and 45 Python passes include simulated probe failures, controlled timer boundaries, an authenticated FastAPI readiness exchange, single-use assertion checks and Chromium interaction. The browser test advances only the retry delay in its outage scenario. It verifies all ten counters, double-click protection on manual recovery, final-attempt success, offline interruption, cancellation, reset, workspace replacement and late results. There was no live hosted cold start or live model use.
+
 ## Phase 3A local verification
 
 The [MIRA report](PHASE_3A_REPORT.md) records 25 passing Node cases, visual inspection, build results and limitations. To reproduce the regression subset in Git Bash, set INVENTRIX_BROWSER to a local Chromium executable and INVENTRIX_MONGOD to the local disposable replica executable. Use the existing test virtual environment.

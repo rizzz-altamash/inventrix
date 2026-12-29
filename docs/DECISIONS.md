@@ -1,5 +1,10 @@
 # Architecture decisions
 
+## Phase 3B
+
+- D86. Repeat only a body-free readiness check. Authenticate each same-origin probe at Next.js and forward an anonymous GET to the configured FastAPI readiness endpoint. Keep a separate per-user probe budget. Generate single-use assertions only when the real operation is dispatched. Do not retry a chat, file operation or plan on ambiguous failure.
+- D87. One browser controller owns the initial attempt and up to ten retries. Tie it to the operation and authenticated history lifetime. Keep the 120-second offline deadline and attachment reauthorization separate. No polling outside a user action.
+
 ## Phase 3A
 
 - D85. Keep MIRA as a presentation name. Reuse the native dialog, thread provider, role filters and request contracts. Use scoped Inventrix colors with system dark mode and reduced motion. Keep document text and evidence literal. Render supported Markdown with escaped React text and no executable HTML or links.

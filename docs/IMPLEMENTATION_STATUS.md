@@ -1,5 +1,9 @@
 # Implementation status
 
+## Phase 3B | MIRA cold-start recovery
+
+[Local report](PHASE_3B_REPORT.md) and [verification](EVALUATION.md#phase-3b-local-verification). One browser retry loop checks readiness before submitting work. The operation itself is never retried automatically. Local fixture checks passed with 38 Node and 45 Python cases, ESLint and an isolated 46-page production build. Hosted recovery and deployment settings remain unverified. No release action. Stop before Phase 3C.
+
 ## Phase 3A | MIRA frontend
 
 See the [completion report](PHASE_3A_REPORT.md) for scope, verification and release limits. The workspace assistant now uses MIRA branding and a responsive panel. Model routing, permissions, quota handling, retention and inventory synchronization remain unchanged. No live environment or release action. Phase 3B requires separate approval.

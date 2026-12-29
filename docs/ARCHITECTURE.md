@@ -1,5 +1,11 @@
 # Inventrix architecture
 
+## Phase 3B | MIRA readiness
+
+The browser calls [the readiness route](../app/api/ai/ready/route.js) before initiating a chat, a PDF upload batch, a confirmed revocation or a recruiter preview or activation. The [gateway](../lib/aiGateway.js) checks origin, configuration, authenticated session, workspace, membership, permissions and the dedicated rate limit. It sends one private, uncached GET to the fixed AI origin at /ready. No browser cookies, user identifiers, service assertions or business inputs go to FastAPI on this path. The gateway validates a bounded JSON response and rechecks access before returning 204.
+
+The [browser controller](../components/assistant/recovery.js) is the sole retry owner. The existing chat endpoint still authorizes and signs operations independently. The UI supplies its expected membership and selection as a stale-session check. They grant no access. The [phase report](PHASE_3B_REPORT.md) describes timing, abort behavior and the limits of duplicate prevention.
+
 ## Phase 2F inventory synchronization
 
 The [snapshot endpoint](../app/api/inventory/snapshot/route.js) authenticates the current workspace and requires inventory read access. A single private, network-only NDJSON response carries 250-row keyset pages ordered by descending ObjectId. A read-only MongoDB snapshot transaction covers scoped active products, movements and their populated references. Staff projections exclude costs. Alert state stays private. The final frame contains both counts and is emitted only after commit. Recheck authorization on every new request. The endpoint also schedules a due alert check.

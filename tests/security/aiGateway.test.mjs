@@ -9,7 +9,7 @@ import User from '../../models/User.js';
 import Membership from '../../models/Membership.js';
 import Organization from '../../models/Organization.js';
 import { workspaceKey } from '../../lib/workspace.js';
-import { handleAccess, handleChat, issueToolGrant } from '../../lib/aiGateway.js';
+import { handleAccess, handleChat, handleReady, issueToolGrant } from '../../lib/aiGateway.js';
 
 const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
 const origin = 'https://web.invalid';
@@ -40,6 +40,53 @@ beforeEach(t => {
     session: async () => ({ user }), limit: async () => true,
     send: async (url, opts) => { calls.push([url, opts]); return new Response(null, { status: 204 }); }
   };
+});
+
+test('readiness sends one anonymous GET and rechecks the login before returning', async () => {
+  const options = { ...config, enabled: true, mode: 'workspace', send: async (url, opts) => {
+    calls.push(url.pathname);
+    assert.equal(opts.method, 'GET');
+    assert.equal(opts.body, undefined);
+    assert.equal(opts.headers, undefined);
+    return Response.json({ status: 'ready' });
+  } };
+  const result = await handleReady(request(), options);
+  assert.equal(result.status, 204);
+  assert.equal(result.headers.get('cache-control'), 'private, no-store');
+  assert.deepEqual(calls, ['/ready']);
+  let first = true;
+  options.session = async () => {
+    const selectionId = first ? user.selectionId : 'changed';
+    first = false;
+    return { user: { ...user, selectionId } };
+  };
+  assert.equal((await handleReady(request(), options)).status, 409);
+});
+
+test('readiness rejects untrusted requests and stale chat scopes without probing', async () => {
+  const options = { ...config, enabled: true, mode: 'workspace' };
+  for (const [input, status] of [
+    [request({ origin: 'https://other.invalid' }), 403], [request({}, 'prompt'), 400],
+    [request({ 'X-Inventrix-Workspace': 'old' }), 409], [request({ 'X-Inventrix-Chat-Scope': 'old' }), 409]
+  ]) assert.equal((await handleReady(input, options)).status, status);
+  assert.equal((await handleReady(request(), { ...options, limit: async () => false })).status, 429);
+  const scoped = request({ 'X-Inventrix-Chat-Scope': JSON.stringify([user.membershipId, user.selectionId]) });
+  grants = ['view_inventory', 'export_data'];
+  assert.equal((await handleReady(scoped, options)).status, 409);
+  grants = user.permissions;
+  approved = false;
+  assert.equal((await handleReady(request(), options)).status, 403);
+  assert.equal(calls.length, 0);
+});
+
+test('readiness distinguishes transient failures, login errors and a hosting splash page', async () => {
+  for (const [upstream, expected] of [[502, 502], [503, 503], [504, 504], [401, 424], [403, 424],
+    [429, 429], [200, 503]]) {
+    const result = await handleReady(request(), { ...config, enabled: true, mode: 'workspace',
+      send: async () => new Response('loading', { status: upstream, headers: { 'Retry-After': '9' } }) });
+    assert.equal(result.status, expected);
+    if ([429, 502, 503, 504].includes(upstream)) assert.equal(result.headers.get('Retry-After'), '9');
+  }
 });
 
 test('tool grant binds normalized arguments and checks membership on every call', async () => {

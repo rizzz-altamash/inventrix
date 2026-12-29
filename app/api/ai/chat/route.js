@@ -3,6 +3,7 @@ import { takeAttempt } from '@/lib/authRateLimit';
 import { handleChat } from '@/lib/aiGateway';
 
 export const runtime = 'nodejs';
+export const maxDuration = 60;
 
 export function POST(request) {
   const mode = process.env.NEXT_PUBLIC_INVENTRIX_AI_MODE;

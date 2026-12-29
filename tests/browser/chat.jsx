@@ -21,12 +21,16 @@ async function until(check, label) {
 
 async function scenario() {
   let mode = 'normal';
+  let probe;
+  let operations = 0;
   let pendingQuestion;
   let sourceRequests = 0;
   let uploads = [];
   let checks = 0;
   let expireAfter = 86400;
   const request = (url, options) => {
+    if (url === '/api/ai/ready') return probe ? probe(options) : Promise.resolve(new Response(null, { status: 204 }));
+    if (url === '/api/ai/chat') operations++;
     const payload = options.body && JSON.parse(options.body);
     if (payload?.question === 'List low stock products' && !payload.demo)
       return Promise.resolve(Response.json({ text: 'Workspace stock only', products: [], sources: [] }));
@@ -125,7 +129,28 @@ async function scenario() {
     await until(() => select('[aria-label="Select SCN-10"]'), 'library return');
     click('Select SCN-10');
     await until(() => suggestion('Activate (1)'), 'PDF selection');
-    suggestion('Activate').click();
+    function checkPendingDialog() {
+      const row = select('dialog dialog[open] [role=status]');
+      const label = row?.querySelector('.mira-progress > span');
+      const fileIcon = row?.querySelector('.lucide-file-text');
+      const cancel = row?.querySelector('button');
+      const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if (!fileIcon || label?.textContent !== 'Vectorizing...' || cancel?.textContent !== 'Cancel' ||
+          getComputedStyle(label).animationName !== (reduced ? 'none' : 'mira-blink') ||
+          getComputedStyle(fileIcon).animationName !== 'none' || getComputedStyle(cancel).animationName !== 'none' ||
+          label.getBoundingClientRect().right > cancel.getBoundingClientRect().left)
+        throw Error('pending dialog feedback');
+    }
+    async function activate(label) {
+      let ready;
+      probe = () => new Promise(resolve => { ready = resolve; });
+      suggestion(label).click();
+      await until(() => ready && suggestion('Cancel'), label + ' readiness');
+      checkPendingDialog();
+      probe = null;
+      ready(new Response(null, { status: 204 }));
+    }
+    await activate('Activate');
     await until(() => text().includes('5 active sections'), 'single activation');
     checkPanel();
     privacy();
@@ -141,7 +166,7 @@ async function scenario() {
     if (!text().includes('Fictional scanner stock')) throw Error('lost active demo');
     click('Change demo PDFs');
     await until(() => suggestion('Add all 8'), 'bulk selection');
-    suggestion('Add all 8').click();
+    await activate('Add all 8');
     await until(() => text().includes('40 active sections'), 'all PDFs');
     checkPanel();
     if (text().includes('Fictional scanner stock')) throw Error('old selection leaked');
@@ -169,6 +194,17 @@ async function scenario() {
     }
     await choose('one.pdf');
     if (!admin) await choose('two.pdf');
+    let uploadProbe;
+    probe = ({ signal }) => new Promise(resolve => { uploadProbe = { signal, resolve }; });
+    suggestion('Upload and chat').click();
+    await until(() => uploadProbe && suggestion('Cancel'), 'upload readiness');
+    checkPendingDialog();
+    if (select('.mira-connecting') || text().includes('Connecting')) throw Error('premature upload status');
+    suggestion('Cancel').click();
+    await until(() => uploadProbe.signal.aborted && suggestion('Upload and chat'), 'cancel upload readiness');
+    uploadProbe.resolve(new Response(null, { status: 204 }));
+    probe = null;
+    if (uploads.length || !select('[aria-label="Remove one.pdf"]')) throw Error('pending upload was lost');
     suggestion('Upload and chat').click();
     await until(() => suggestion('What are the main points'), 'uploaded chat');
     if (admin) {
@@ -240,9 +276,121 @@ async function scenario() {
   click('Ask MIRA');
   if (window.chatMode === 'gemini' && !text().includes('Questions go to Gemini')) throw Error('provider notice');
   if (!text().includes('2 local changes pending')) throw Error('pending');
+  // Advance only the connection delay. Keep browser events and operation deadlines real.
+  const schedule = window.setTimeout;
+  let resume;
+  let probes = 0;
+  let initial = operations;
+  const question = 'How much stock is left for SKU A?';
+  const unavailable = () => new Response(null, { status: 503 });
+  try {
+    window.setTimeout = (callback, delay, ...args) => {
+      if (delay !== 3000) return schedule(callback, delay, ...args);
+      resume = callback;
+      return 0;
+    };
+    let first;
+    probe = () => new Promise(resolve => { probes++; first = resolve; });
+    suggestion('How much stock').click();
+    await until(() => first && suggestion('Cancel') && text().includes(question), 'initial readiness');
+    const thinking = select('.mira-progress');
+    if (!thinking?.querySelector('.lucide-bot') || thinking.textContent !== 'Thinking...' ||
+        thinking.contains(suggestion('Cancel')) || getComputedStyle(thinking).animationName !== 'none' ||
+        getComputedStyle(thinking.querySelector('.lucide-bot')).animationName !== 'none' ||
+        getComputedStyle(thinking.querySelector('span')).animationName !==
+          (matchMedia('(prefers-reduced-motion: reduce)').matches ? 'none' : 'mira-blink'))
+      throw Error('thinking indicator');
+    if (select('.mira-connecting') || text().includes('Connecting to MIRA') ||
+        text().includes('Retry 1 of 10')) throw Error('premature connection status');
+    first(unavailable());
+    await until(() => resume && text().includes('Connecting to MIRA'), 'first failure');
+    if (text().includes('Retry 1 of 10')) throw Error('early retry counter');
+    const messages = ['MIRA is waking up...', 'Hang tight, MIRA is coming online...',
+      'Still connecting, thanks for your patience...', 'MIRA is taking a little longer than usual...',
+      'Making a final effort to connect...'];
+    const advance = () => {
+      const callback = resume;
+      resume = null;
+      callback();
+    };
+    for (let i = 1; i <= 10; i++) {
+      let finish;
+      probe = () => new Promise(resolve => { probes++; finish = resolve; });
+      advance();
+      await until(() => finish && text().includes('Retry ' + i + ' of 10'), 'retry ' + i);
+      if (!text().includes(messages[Math.floor((i - 1) / 2)]) || !select('input').disabled ||
+          !text().includes(question) || select('.mira-progress') || operations !== initial) throw Error('retry state');
+      finish(unavailable());
+      if (i < 10) await until(() => resume, 'retry interval');
+    }
+    await until(() => suggestion('Try Again'), 'manual retry');
+    if (probes !== 11 || operations !== initial || !text().includes(question) ||
+        select('.mira-welcome') || select('input').value !== question) throw Error('retry budget');
+    let manual = 0;
+    probe = async () => ++manual === 11 ? new Response(null, { status: 204 }) : unavailable();
+    const retryButton = suggestion('Try Again');
+    retryButton.click();
+    retryButton.click();
+    for (let retry = 1; retry <= 10; retry++) {
+      await until(() => resume, 'manual retry interval');
+      advance();
+    }
+    await until(() => text().includes('5 units'), 'manual recovery on last retry');
+    if (manual !== 11 || operations !== initial + 1 || document.querySelectorAll('article').length !== 1)
+      throw Error('manual recovery duplicate');
+    initial = operations;
+    click('New chat');
+    await until(() => suggestion('How much stock'), 'reset after recovery');
+    probe = async () => unavailable();
+    suggestion('How much stock').click();
+    await until(() => resume, 'cancel scenario started');
+    advance();
+    await until(() => resume && text().includes('Retry 1 of 10'), 'cancel retry');
+    suggestion('Cancel').click();
+    await until(() => select('input').value === question && !select('input').disabled, 'cancel restores draft');
+    advance();
+    if (operations !== initial) throw Error('cancel dispatched');
+    suggestion('How much stock').click();
+    await until(() => resume, 'offline retry');
+    show(true);
+    advance();
+    show(false);
+    await until(() => !select('input').disabled, 'reconnected after retry');
+    if (operations !== initial || select('input').value !== question) throw Error('offline retry draft');
+    let later;
+    probe = ({ signal }) => new Promise(resolve => { later = { resolve, signal }; });
+    suggestion('How much stock').click();
+    await until(() => later, 'pending readiness');
+    click('New chat');
+    await until(() => later.signal.aborted, 'reset abort');
+    later.resolve(new Response(null, { status: 204 }));
+    await new Promise(resolve => schedule(resolve, 30));
+    if (operations !== initial || select('article')) throw Error('late readiness');
+    // Leave a real retry in flight, then replace the authenticated history boundary.
+    probe = async () => unavailable();
+    suggestion('How much stock').click();
+    await until(() => resume, 'workspace change schedule');
+    later = null;
+    probe = ({ signal }) => new Promise(resolve => { later = { resolve, signal }; });
+    advance();
+    await until(() => later && text().includes('Retry 1 of 10'), 'workspace change retry');
+    window.chatOrganization = 'other';
+    show(false);
+    if (!later.signal.aborted) throw Error('workspace switch did not abort');
+    later.resolve(new Response(null, { status: 204 }));
+    delete window.chatOrganization;
+    show(false);
+    click('Ask MIRA');
+    await new Promise(resolve => schedule(resolve, 30));
+    if (operations !== initial || select('article') || select('input').value) throw Error('workspace retry leaked');
+  } finally {
+    window.setTimeout = schedule;
+    probe = null;
+  }
   suggestion('How much stock').click();
   await until(() => select('[role=status]'), 'loading');
   await until(() => text().includes('5 units'), 'product');
+  if (operations !== initial + 1) throw Error('duplicate operation');
   function checkHeading(expected) {
     const article = select('.mira-log article:last-of-type');
     if (article.querySelector('div > p')?.textContent !== expected || article.textContent.includes('MIRA'))
@@ -290,7 +438,8 @@ async function scenario() {
   click('Send question');
   await until(() => pendingQuestion && select('article:last-of-type [role=status]'), 'pending question');
   const loading = select('article:last-of-type [role=status]');
-  if (!loading.querySelector('.lucide-bot') || loading.textContent.includes('MIRA')) throw Error('loading identity');
+  if (!loading.querySelector('.lucide-bot') || loading.textContent.includes('MIRA') ||
+      loading.textContent.includes('Thinking...')) throw Error('loading identity');
   const progress = loading.querySelector('.mira-progress');
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const cancel = loading.querySelector('button');
@@ -359,8 +508,10 @@ async function scenario() {
   suggestion('Cancel').click();
   await until(() => pendingQuestion.signal.aborted && select('input').value.startsWith('How much'), 'restore draft');
   mode = 'failure';
+  const beforeFailure = operations;
   suggestion('How much stock').click();
   await until(() => text().includes('MIRA is unavailable'), 'error');
+  if (operations !== beforeFailure + 1 || suggestion('Try Again')) throw Error('ambiguous failure replay');
   mode = 'unsafe';
   suggestion('How much stock').click();
   await until(() => select('article strong')?.textContent === 'Safe', 'markdown');
@@ -368,7 +519,7 @@ async function scenario() {
   if (select('article img, article a')) throw Error('unsafe markup');
   show(true);
   await until(() => text().includes('Reconnect') && select('article strong') && select('input').disabled, 'offline');
-  const stock = async () => Response.json({
+  const stock = async url => url === '/api/ai/ready' ? new Response(null, { status: 204 }) : Response.json({
     text: 'Low-stock products', products: [{ name: 'Example', sku: 'ABC', currentStock: 3, minimumStock: 5 }],
     sources: [], retrieved: new Date().toISOString()
   });

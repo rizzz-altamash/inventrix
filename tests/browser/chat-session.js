@@ -17,6 +17,7 @@ export function useInventoryContext() {
 
 export default function useWorkspaceFetch() {
   const org = window.chatOrganization;
-  return async (url, options) => url === '/api/auth/session' ? window.checkSession(options)
+  return async (url, options) => url === '/api/ai/ready' ? new Response(null, { status: 204 })
+    : url === '/api/auth/session' ? window.checkSession(options)
     : Response.json({ text: 'Private answer ' + org, products: [], sources: [] });
 }

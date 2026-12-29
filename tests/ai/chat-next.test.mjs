@@ -80,7 +80,7 @@ for (const workspace of [false, true]) test('NextAuth through the chat route, wo
     if (workspace) await db.collection('products').insertOne({
       organizationId, sku: 'SCN-10', name: 'Barcode scanner', status: 'active', currentStock: 17, minimumStock: 5
     });
-    for (const entry of ['app/api/auth/[...nextauth]', 'app/api/ai/chat', 'app/api/products/route.js', 'app/api/organizations', 'models', 'lib',
+    for (const entry of ['app/api/auth/[...nextauth]', 'app/api/ai/chat', 'app/api/ai/ready', 'app/api/products/route.js', 'app/api/organizations', 'models', 'lib',
       'jsconfig.json', 'package.json']) {
       cpSync(entry, resolve(root.path, entry), { recursive: true });
     }
@@ -228,6 +228,11 @@ for (const workspace of [false, true]) test('NextAuth through the chat route, wo
       method: 'POST', headers: { 'content-type': 'application/json', 'X-Inventrix-Workspace': workspaceKey(user), ...extra },
       body: JSON.stringify(payload)
     });
+    const readiness = await request('/api/ai/ready', {
+      method: 'POST', headers: { 'X-Inventrix-Workspace': workspaceKey(user),
+        'X-Inventrix-Chat-Scope': JSON.stringify([user.membershipId, user.selectionId]) }
+    });
+    assert.equal(readiness.status, 204);
     const ask = question => send({ question });
     const stock = await ask('Stock for SKU ABC');
     assert.equal(stock.status, 200);

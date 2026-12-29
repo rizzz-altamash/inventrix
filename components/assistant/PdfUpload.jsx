@@ -1,6 +1,7 @@
 'use client';
 
 import { useLayoutEffect, useRef, useState } from 'react';
+import { ConnectionError, ConnectionStatus, useConnection } from './Connection';
 import { rateLimitMessage } from './rateLimit';
 import { FileUp, X } from 'lucide-react';
 
@@ -30,6 +31,7 @@ export default function PdfUpload({ request, attached = [], onReady, onAccessLos
   const [confirm, setConfirm] = useState(null);
   const [progress, setProgress] = useState('');
   const [error, setError] = useState('');
+  const { attempt, connect, setAttempt } = useConnection(request, setError, onAccessLost);
 
   useLayoutEffect(() => {
     const node = dialog.current;
@@ -60,9 +62,11 @@ export default function PdfUpload({ request, attached = [], onReady, onAccessLos
     if (active.current || !navigator.onLine) return;
     const controller = new AbortController();
     active.current = controller;
-    setProgress('Revoking access…');
+    setProgress('Preparing…');
     setError('');
     try {
+      if (!await connect(controller) || controller.signal.aborted) return;
+      setProgress('Revoking access…');
       const response = await request('/api/ai/chat', {
         method: 'POST', cache: 'no-store', headers: { 'Content-Type': 'application/json' },
         signal: AbortSignal.any([controller.signal, AbortSignal.timeout(40000)]),
@@ -81,8 +85,10 @@ export default function PdfUpload({ request, attached = [], onReady, onAccessLos
     } catch {
       if (!controller.signal.aborted) onRevoked(file.document, 'Removal could not be confirmed. PDF detached locally.');
     } finally {
-      active.current = null;
-      setProgress('');
+      if (active.current === controller) {
+        active.current = null;
+        setProgress('');
+      }
     }
   }
 
@@ -93,6 +99,10 @@ export default function PdfUpload({ request, attached = [], onReady, onAccessLos
     setError('');
     const results = [...ready];
     try {
+      if (queued.length) {
+        setProgress('Preparing…');
+        if (!await connect(controller) || controller.signal.aborted) return;
+      }
       for (const file of queued) {
         setProgress('Indexing ' + (results.length + 1) + ' of ' + files.length + '…');
         const pdf = await encode(file);
@@ -118,8 +128,10 @@ export default function PdfUpload({ request, attached = [], onReady, onAccessLos
     } catch {
       if (!controller.signal.aborted) setError('Could not finish indexing. Check your connection and retry.');
     } finally {
-      active.current = null;
-      setProgress('');
+      if (active.current === controller) {
+        active.current = null;
+        setProgress('');
+      }
     }
   }
 
@@ -149,7 +161,7 @@ export default function PdfUpload({ request, attached = [], onReady, onAccessLos
           <span className="rounded-md bg-indigo-50 px-2 py-1">{file.document ? 'Indexed' : 'Queued'}</span>
           {attached.some(entry => entry.document === file.document) &&
             <button disabled={!!progress} className="text-rose-700 underline" aria-label={'Delete ' + name}
-              onClick={() => setConfirm(file)}>Delete</button>}
+              onClick={() => { setConfirm(file); setError(''); }}>Delete</button>}
           <button disabled={!!confirm || !!progress} aria-label={'Remove ' + name} className="rounded-lg p-3 hover:bg-slate-100"
             onClick={() => { setFiles(old => old.filter(entry => entry !== file)); setError(''); }}><X size={16} /></button>
         </li>;
@@ -159,10 +171,16 @@ export default function PdfUpload({ request, attached = [], onReady, onAccessLos
       Delete {confirm.filename} from temporary storage and clear this PDF conversation?
       <div className="mt-2 flex gap-4">
         <button disabled={!!progress} className="font-semibold text-rose-800" onClick={() => revoke(confirm)}>Confirm deletion</button>
-        <button disabled={!!progress} onClick={() => setConfirm(null)}>Cancel</button>
+        {!progress && <button onClick={() => { setConfirm(null); setError(''); }}>Cancel</button>}
       </div>
     </div>}
-    {error && <p role="alert" className="mb-3 break-words text-rose-700">{error}</p>}
+    {attempt !== null && <ConnectionStatus vectorizing={!confirm} attempt={attempt} cancel={() => {
+      active.current?.abort();
+      active.current = null;
+      setAttempt(null);
+      setProgress('');
+    }} />}
+    <ConnectionError error={error} retry={confirm ? () => revoke(confirm) : upload} />
     {error && ready.length > 0 && queued.length > 0 && <button className="mb-3 text-indigo-700 underline"
       onClick={() => onReady(ready)}>Use indexed files only</button>}
     <button onClick={upload} disabled={!files.length || unchanged || !!progress || !!confirm}

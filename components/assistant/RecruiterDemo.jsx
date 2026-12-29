@@ -2,6 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, Check, FileText, LoaderCircle, X } from 'lucide-react';
+import { ConnectionError, ConnectionStatus, useConnection } from './Connection';
 import { rateLimitMessage } from './rateLimit';
 import catalog from '../../ai-backend/app/recruiter_assets/catalog.json';
 
@@ -11,8 +12,10 @@ export default function RecruiterDemo({ request, selectedSkus, onReady, onAccess
   const active = useRef(null);
   const [selected, setSelected] = useState(selectedSkus);
   const [pdf, setPdf] = useState(null);
+  const retryAction = useRef(null);
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
+  const { attempt, connect, setAttempt } = useConnection(request, setError, onAccessLost);
   useLayoutEffect(() => {
     const node = dialog.current;
     node.showModal();
@@ -29,7 +32,9 @@ export default function RecruiterDemo({ request, selectedSkus, onReady, onAccess
     active.current = controller;
     setError('');
     setBusy(action);
+    retryAction.current = () => run(action, payload, done);
     try {
+      if (!await connect(controller) || active.current !== controller) return;
       const result = await request('/api/ai/chat', {
         method: 'POST', cache: 'no-store', headers: { 'Content-Type': 'application/json' },
         signal: AbortSignal.any([controller.signal, AbortSignal.timeout(40000)]),
@@ -105,7 +110,7 @@ export default function RecruiterDemo({ request, selectedSkus, onReady, onAccess
                   <button className={button} disabled={!!busy} aria-label={'Preview ' + row.sku} onClick={() => preview(row.sku)}>Preview</button>
                   <button className={button + ' flex items-center gap-1 bg-indigo-50 text-indigo-800'}
                     disabled={!!busy} aria-pressed={added} aria-label={'Select ' + row.sku}
-                    onClick={() => setSelected(added ? selected.filter(s => s !== row.sku) : [...selected, row.sku])}>
+                    onClick={() => { setError(''); setSelected(added ? selected.filter(s => s !== row.sku) : [...selected, row.sku]); }}>
                     {added && <Check size={14} />}{added ? 'Selected' : 'Select PDF'}</button>
                 </div>
               </article>;
@@ -118,8 +123,13 @@ export default function RecruiterDemo({ request, selectedSkus, onReady, onAccess
             Activate ({selected.length}) <ArrowRight size={16} /></button>
         </footer>
       </>}
-      {busy && <div role="status" className="flex items-center gap-2 px-5 pb-4 text-indigo-700"><LoaderCircle size={16} className="animate-spin" />{busy}…</div>}
-      {error && <p role="alert" className="px-5 pb-4 text-rose-700">{error}</p>}
+      {attempt !== null ? <div className="px-5 pb-4"><ConnectionStatus vectorizing={busy === 'Activating agreements'} attempt={attempt} cancel={() => {
+        active.current?.abort();
+        active.current = null;
+        setAttempt(null);
+        setBusy('');
+      }} /></div> : busy && <div role="status" className="flex items-center gap-2 px-5 pb-4 text-indigo-700"><LoaderCircle size={16} className="animate-spin" />{busy}…</div>}
+      <ConnectionError error={error} retry={() => retryAction.current?.()} />
     </div>
   </dialog>;
 }

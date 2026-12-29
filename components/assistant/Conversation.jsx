@@ -3,13 +3,15 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useChatHistory } from './ChatHistory';
 import { ArrowUp, ArrowUpRight, Bot, FileUp, Plus, ShieldCheck, Sparkles, X } from 'lucide-react';
+import { ConnectionError, ConnectionStatus, useConnection } from './Connection';
+import { CONNECTION_FAILED } from './recovery';
 import { rateLimitMessage } from './rateLimit';
 import { Welcome, PromptIcon, usePanelViewport } from './Mira';
 import Response from './Response';
 import PdfUpload from './PdfUpload';
 import RecruiterDemo from './RecruiterDemo';
 
-// Choose 'sweep' or 'blink' for all pending replies.
+// Choose 'sweep' or 'blink' for the post-readiness checking state.
 const loadingAnimation = 'sweep';
 
 const suggestions = [
@@ -63,6 +65,7 @@ export default function Conversation({ request, admin, offline: disconnected, pe
   const busy = Boolean(pendingQuestion);
   const [error, setError] = useState('');
 
+  const { attempt, connect, setAttempt } = useConnection(request, setError, accessLost);
   const turns = thread ? thread.turns : workspaceTurns;
   const draft = thread ? thread.draft : workspaceDraft;
   function setDraft(value) {
@@ -73,8 +76,9 @@ export default function Conversation({ request, admin, offline: disconnected, pe
   const cancel = useCallback(() => {
     active.current?.abort();
     active.current = null;
+    setAttempt(null);
     setPendingQuestion('');
-  }, []);
+  }, [setAttempt]);
 
   const switchThread = useCallback(selection => {
     cancel();
@@ -130,6 +134,10 @@ export default function Conversation({ request, admin, offline: disconnected, pe
 
   useLayoutEffect(() => {
     if (blocked) {
+      if (pendingQuestion && !expired && !denied) {
+        if (thread) setThread(current => current && ({ ...current, draft: pendingQuestion }));
+        else setWorkspaceDraft(pendingQuestion);
+      }
       cancel();
       setPickerOpen(null);
     }
@@ -138,7 +146,7 @@ export default function Conversation({ request, admin, offline: disconnected, pe
       setWorkspaceDraft('');
       setError('');
     }
-  }, [blocked, expired, denied, cancel, setThread]);
+  }, [blocked, expired, denied, cancel, setThread, pendingQuestion, thread]);
 
   useLayoutEffect(() => {
     if (dialog.current.open && !pickerOpen && !busy) input.current.focus({ preventScroll: true });
@@ -148,7 +156,7 @@ export default function Conversation({ request, admin, offline: disconnected, pe
     if (busy || error) log.current.scrollTop = log.current.scrollHeight;
     else if (!turns.length) log.current.scrollTop = 0;
     else log.current.querySelector('article:last-of-type')?.scrollIntoView({ block: 'nearest' });
-  }, [turns, busy, error]);
+  }, [turns, busy, error, attempt]);
 
   async function send(question) {
     if (blocked || !navigator.onLine || active.current || !question) return;
@@ -161,8 +169,18 @@ export default function Conversation({ request, admin, offline: disconnected, pe
     active.current = controller;
     setPendingQuestion(question);
     setDraft('');
-    const timer = setTimeout(() => controller.abort(), 40000);
+    let timer;
     try {
+      if (!await connect(controller)) {
+        if (active.current === controller) setDraft(question);
+        return;
+      }
+      if (active.current !== controller || !navigator.onLine) return;
+      if (files?.some(file => file.expires * 1000 <= Date.now())) {
+        switchThread(null);
+        return;
+      }
+      timer = setTimeout(() => controller.abort(), 40000);
       const payload = { question };
       if (files) payload.documents = files.map(file => file.document);
       if (demo) payload.demo = demo.ready;
@@ -204,7 +222,7 @@ export default function Conversation({ request, admin, offline: disconnected, pe
     } catch {
       if (active.current === controller) {
         setDraft(question);
-        setError('Could not connect. Check your connection and try again.');
+        setError('MIRA could not confirm the response. Your question may already have been processed.');
       }
     } finally {
       clearTimeout(timer);
@@ -317,33 +335,38 @@ export default function Conversation({ request, admin, offline: disconnected, pe
             {' '}Keep personal data, passwords, keys, sensitive finances and confidential business or supplier information out.
           </aside>}
           <div className="space-y-6 p-4 sm:p-5" aria-live="polite">
-            {!turns.length && !busy && !checking && !denied &&
+            {!turns.length && !busy && !checking && !denied && error !== CONNECTION_FAILED &&
               <Welcome files={files} demo={demo} mode={mode} admin={admin}>{questionButtons}</Welcome>}
             {!checking && turns.map(({ id, question, answer }) => <article key={id} className="space-y-4">
               <Question text={question} />
               <Response answer={answer} />
             </article>)}
-            {demo && turns.length > 0 && !busy && <details>
+            {demo && turns.length > 0 && !busy && !checking && error !== CONNECTION_FAILED && <details>
               <summary className="mb-2 cursor-pointer text-sm font-semibold text-indigo-700">Try another question</summary>
               {questionButtons}
             </details>}
             {busy && <article className="space-y-4">
               <Question text={pendingQuestion} />
-              <p role="status" className="flex items-center gap-2 text-indigo-700">
-                <span className="mira-progress flex items-center gap-2" data-animation={loadingAnimation}>
-                  <Bot size={21} aria-hidden className="shrink-0" />
-                  <span>{files ? 'Checking your PDFs and workspace...' : workspace && !demo ? 'Checking your workspace…' : demo?.inventorySource === 'linked' ? 'Checking linked stock and agreements…' : 'Checking sample data…'}</span>
-                </span>
-                <button onClick={() => { setDraft(pendingQuestion); cancel(); }} className="ml-auto underline">Cancel</button>
-              </p>
+              {attempt !== null ? <ConnectionStatus attempt={attempt} cancel={() => { setDraft(pendingQuestion); cancel(); }} /> :
+                <p role="status" className="flex items-center gap-2 text-indigo-700">
+                  <span className="mira-progress flex items-center gap-2" data-animation={loadingAnimation}>
+                    <Bot size={21} aria-hidden className="shrink-0" />
+                    <span>{files ? 'Checking your PDFs and workspace...' : workspace && !demo ? 'Checking your workspace…' : demo?.inventorySource === 'linked' ? 'Checking linked stock and agreements…' : 'Checking sample data…'}</span>
+                  </span>
+                  <button onClick={() => { setDraft(pendingQuestion); cancel(); }} className="ml-auto underline">Cancel</button>
+                </p>}
             </article>}
-            {error && <p role="alert" className="text-rose-700">{error}</p>}
+            {!checking && error === CONNECTION_FAILED && draft && <Question text={draft} />}
+            <ConnectionError error={error} retry={!blocked && draft.trim() ? () => send(draft.trim()) : null} />
           </div>
         </div>
         <form className="mira-compose border-t border-slate-200 p-4" onSubmit={e => { e.preventDefault(); send(draft.trim()); }}>
           <div className="flex items-center rounded-2xl border border-slate-300 p-1.5 focus-within:border-indigo-500">
             <input ref={input} aria-label="Ask a question" disabled={blocked || busy} maxLength={500} autoComplete="off"
-              className="min-w-0 flex-1 px-3 py-2 outline-none" value={draft} onChange={e => setDraft(e.target.value)}
+              className="min-w-0 flex-1 px-3 py-2 outline-none" value={checking ? '' : draft} onChange={e => {
+                setDraft(e.target.value);
+                if (error) setError('');
+              }}
               placeholder="Ask MIRA anything about your inventory..." />
             <button type="submit" disabled={blocked || busy || !draft.trim()} aria-label="Send question"
               className="rounded-xl bg-indigo-600 p-2.5 text-white disabled:bg-slate-300"><ArrowUp size={18} /></button>

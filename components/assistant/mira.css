@@ -100,12 +100,15 @@
   .mira:not([open]) { opacity: 0; transform: translateX(-100%); }
   @starting-style { .mira[open] { opacity: 0; transform: translateX(-100%); } }
   .mira :is(.mira-welcome, article, blockquote) { animation: mira-enter .24s ease-out; }
+  .mira-connecting { animation: mira-pulse .85s ease-in-out infinite alternate; }
+  .mira-connection-message { animation: mira-enter .22s ease-out; }
   .mira-progress[data-animation="sweep"] > span {
     mask-image: linear-gradient(90deg, rgb(0 0 0 / 20%) 30%, black 47% 53%, rgb(0 0 0 / 20%) 70%);
     mask-size: 334% 100%;
     animation: mira-sweep 1.65s linear infinite;
   }
   .mira-progress[data-animation="sweep"] > svg { animation: mira-pulse 1s ease-in-out infinite alternate; }
+  .mira-progress[data-animation="blink-text"] > span,
   .mira-progress[data-animation="blink"] { animation: mira-blink 1.5s ease-in-out infinite; }
   .mira-source svg { transition: transform .2s, rotate .2s; }
 }
