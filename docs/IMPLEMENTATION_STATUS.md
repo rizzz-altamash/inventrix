@@ -1,5 +1,9 @@
 # Implementation status
 
+## Phase 3D.6 | Search Console and external discovery
+
+The [public evidence](PHASE_3D_SEO.md#3d6-search-console-and-external-discovery) and [owner runbook](SEARCH_CONSOLE.md) cover the live canonical homepage, sitemap, DNS verification options, organic baseline and external profile actions. Check existing parent ownership first. The product hostname uses a CNAME. No external changes or submissions made. Search Console access, indexing and rankings remain unknown. Phase 3D.7 awaits approval.
+
 ## Phase 3D.5 | Performance and Core Web Vitals
 
 The [performance handover](PHASE_3D_SEO.md#3d5-performance-and-core-web-vitals) records 12 local lab navigations and a reduction from 212 to 88 hero SVG descendants. Both 48-page builds, production HTTP checks, 15 browser cases, responsive and motion checks, ESLint and whitespace checks passed. Timing varied, especially on mobile. Field metrics and external validation remain pending. The offline introduction conflicts with the network requirement for financial reports. Phase 3D.6 requires separate approval.

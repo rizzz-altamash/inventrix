@@ -1,5 +1,29 @@
 # Inventrix search discoverability
 
+## 3D.6 Search Console and external discovery
+
+Started on clean main at `7d65928`. Added [the owner runbook, baseline and external discovery plan](SEARCH_CONSOLE.md) and updated this register and docs/IMPLEMENTATION_STATUS.md. No source, configuration, dependency, DNS, account or publication changes. Earlier “not deployed” notes describe prior sessions. Public responses now exhibit the updated SEO features. The deployed revision and deployment date are unknown.
+
+### Public evidence on 2026-12-30
+
+Anonymous GETs used no account or session. Compared with the initial 3D.0 public audit.
+
+| Check | Earlier evidence | Current observation |
+| --- | --- | --- |
+| [Homepage](https://inventrix.rizwi.in/) | Access screen, no canonical | 200 HTML with H1, Platform title, index and follow, production root canonical, JSON-LD and reusable carton markup. No Google verification tag observed. |
+| [Robots](https://inventrix.rizwi.in/robots.txt) | 404 | 200 text with production sitemap reference |
+| [Sitemap](https://inventrix.rizwi.in/sitemap.xml) | 404 | 200 XML with one loc for the canonical homepage |
+| [Sign-in](https://inventrix.rizwi.in/auth/signin) | No explicit exclusion | 200 HTML with noindex and no canonical or JSON-LD observed |
+| [Social image](https://inventrix.rizwi.in/inventrix-share.png) | Absent | 200 image/png |
+
+No X-Robots-Tag observed on the sampled URLs. A Google verification marker exists in the parent DNS TXT set. The Inventrix host uses a CNAME. No TXT content was logged. Neither observation verifies owner access. Check existing parent ownership before any DNS edit, then add the HTTPS product URL-prefix property if absent. No app token mechanism justified at present.
+
+The public [repository](https://github.com/rizzz-altamash/inventrix) already has the canonical Website field and an AI inventory platform description. The public API returned an empty topics list. The README retains Stoqkify and a Next.js 14 badge despite installed Next.js 15.5.31. Defer that correction to Phase 3E. No Inventrix link was found in the [portfolio](https://rizwi.in/) initial HTML or the first four same-origin script checks. Dynamically loaded projects remain unverified. Confirm the rendered list before adding a link.
+
+No authenticated reports, Google-selected canonical, rankings, traffic, ownership, security status or field metrics were available. The baseline remains N/A pending verified access. No verification, submission, indexing request, outreach or publication performed. No browser regression or build rerun for documentation-only changes. Phase 3D.0–6 local work complete. Owner setup remains outstanding. Phase 3D.7 final regression verification requires approval.
+
+Suggested commit `docs(seo): add Search Console setup and organic discovery monitoring`.
+
 ## 3D.5 performance and Core Web Vitals
 
 Started on clean main at `b8d1c42`. Built both variants from the current source because the earlier artifact used different hero copy, offline copy and homepage title. Preserved the owner's current wording and adjusted the stale title expectation in tests/seo/production.mjs to “Inventrix | AI Inventory Management Platform”. One content issue remains outside this performance change. The offline introduction says only MIRA requires internet. The FAQ and app/reports/ReportsClient.jsx show that loading financial reports also needs a network request with no-store. Recommend “Reports and MIRA need internet access.”
