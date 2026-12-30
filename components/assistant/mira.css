@@ -11,6 +11,35 @@
 .mira [role=alert] { background: var(--danger-soft); color: var(--danger); padding: 12px; border-radius: var(--radius-panel); }
 .mira :is(button, summary), .mira-launch { cursor: pointer; transition: background-color .18s, transform .18s, box-shadow .18s; }
 .mira button { min-height: var(--control-height); }
+@media (prefers-reduced-motion: no-preference) {
+  .mira-launch {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    --gloss: color-mix(in srgb, var(--surface) 85%, transparent);
+  }
+  [data-theme="dark"] .mira-launch {
+    --gloss: color-mix(in srgb, var(--accent) 21%, transparent);
+  }
+  .mira-launch::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background: linear-gradient(110deg, transparent 25%,
+      color-mix(in srgb, var(--brand) 9%, transparent) 40%,
+      var(--gloss) 51%, transparent 75%);
+    animation: mira-gloss 3s ease-in-out 5 both paused;
+  }
+  .mira-launch[data-sweep-visible]:enabled:not(:has(+ .mira[open]))::before {
+    animation-play-state: running;
+  }
+}
+@keyframes mira-gloss {
+  from { transform: translateX(-100%); }
+  35%, to { transform: translateX(100%); }
+}
 .mira button:has(> svg:only-child) { min-width: var(--control-height); }
 .mira button:disabled { cursor: default; }
 .mira button:active:enabled, .mira-launch:active { transform: scale(.97); }

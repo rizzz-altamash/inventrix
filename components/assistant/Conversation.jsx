@@ -39,6 +39,23 @@ function Question({ text }) {
 }
 
 export default function Conversation({ request, admin, offline: disconnected, pending, syncedAt, mode }) {
+  const launcher = useRef(null);
+  useEffect(() => {
+    const button = launcher.current;
+    let visible = false;
+    const update = () => button.toggleAttribute('data-sweep-visible', visible && !document.hidden);
+    const observer = new IntersectionObserver(([entry]) => {
+      visible = entry.isIntersecting;
+      update();
+    });
+    observer.observe(button);
+    document.addEventListener('visibilitychange', update);
+    return () => {
+      observer.disconnect();
+      document.removeEventListener('visibilitychange', update);
+    };
+  }, []);
+
   const inventory = mode === 'inventory';
   const workspace = mode === 'workspace';
   const { turns: workspaceTurns, setTurns, open, countdown, expired, checking, denied, failed, retry,
@@ -243,7 +260,7 @@ export default function Conversation({ request, admin, offline: disconnected, pe
     </button>);
 
   return <>
-    <button aria-label="Ask MIRA" title="Ask MIRA"
+    <button ref={launcher} aria-label="Ask MIRA" title="Ask MIRA"
       className="mira-launch min-h-control min-w-control justify-center flex items-center gap-2 rounded-panel bg-selected p-2 font-semibold text-accent hover:bg-selected-hover"
       onClick={() => {
         open.current = true;
