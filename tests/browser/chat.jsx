@@ -125,19 +125,25 @@ async function scenario() {
         Math.abs(rect.top + rect.height / 2 - innerHeight / 2) > 1 || gallery.querySelector('form'))
       throw Error('expected centered document picker without a chat form');
     if (document.querySelectorAll('[aria-pressed]').length !== 8) throw Error('PDF count');
+    let previewReady;
+    probe = () => new Promise(resolve => { previewReady = resolve; });
     click('Preview SCN-10');
+    await until(() => previewReady && suggestion('Cancel'), 'preview readiness');
+    checkPendingDialog('.lucide-file-input', 'Preparing...');
+    probe = null;
+    previewReady(new Response(null, { status: 204 }));
     await until(() => select('iframe'), 'PDF preview');
     click('Back to documents');
     await until(() => select('[aria-label="Select SCN-10"]'), 'library return');
     click('Select SCN-10');
     await until(() => suggestion('Activate (1)'), 'PDF selection');
-    function checkPendingDialog() {
+    function checkPendingDialog(icon = '.lucide-file-text', message = 'Vectorizing...') {
       const row = select('dialog dialog[open] [role=status]');
       const label = row?.querySelector('.mira-progress > span');
-      const fileIcon = row?.querySelector('.lucide-file-text');
+      const fileIcon = row?.querySelector(icon);
       const cancel = row?.querySelector('button');
       const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
-      if (!fileIcon || label?.textContent !== 'Vectorizing...' || cancel?.textContent !== 'Cancel' ||
+      if (!fileIcon || label?.textContent !== message || cancel?.textContent !== 'Cancel' ||
           getComputedStyle(label).animationName !== (reduced ? 'none' : 'mira-blink') ||
           getComputedStyle(fileIcon).animationName !== 'none' || getComputedStyle(cancel).animationName !== 'none' ||
           label.getBoundingClientRect().right > cancel.getBoundingClientRect().left)
@@ -445,6 +451,13 @@ async function scenario() {
   const loading = select('article:last-of-type [role=status]');
   const appearance = select('[aria-label="Appearance"]');
   const count = operations;
+  const swatch = document.createElement('span');
+  document.body.append(swatch);
+  function checkColor(element, property, token) {
+    swatch.style.color = 'var(--' + token + ')';
+    if (getComputedStyle(element)[property] !== getComputedStyle(swatch).color)
+      throw Error('MIRA theme mismatch for ' + token);
+  }
   for (const value of ['dark', 'light', 'system']) {
     appearance.value = value;
     appearance.dispatchEvent(new Event('change', { bubbles: true }));
@@ -454,7 +467,17 @@ async function scenario() {
     if (!loading.isConnected || pendingQuestion.signal.aborted || operations !== count ||
         getComputedStyle(select('.mira')).colorScheme !== document.documentElement.dataset.theme)
       throw Error('appearance interrupted chat');
+    checkColor(select('.mira'), 'backgroundColor', 'surface');
+    checkColor(select('.mira-source'), 'backgroundColor', 'selected');
+    checkColor(select('blockquote'), 'color', 'heading');
+    checkColor(loading, 'color', 'accent');
+    checkColor(loading.closest('article').querySelector('p'), 'backgroundColor', 'brand');
+    for (const region of ['.mira-header', '.mira-log', '.mira-compose']) {
+      const node = select(region);
+      if (node.scrollWidth > node.clientWidth + 1) throw Error('Overflow in ' + region);
+    }
   }
+  swatch.remove();
   if (!loading.querySelector('.lucide-bot') || loading.textContent.includes('MIRA') ||
       loading.textContent.includes('Thinking...')) throw Error('loading identity');
   const progress = loading.querySelector('.mira-progress');

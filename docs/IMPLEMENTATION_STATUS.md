@@ -1,8 +1,12 @@
 # Implementation status
 
+## Phase 3C.UI-8 | MIRA theme integration
+
+The [MIRA handover](PHASE_3C_UI_REDESIGN.md#ui-8-mira-handover) covers shared theme tokens and the browser regression test. All 15 focused tests, ESLint and the isolated production build passed. Chromium verified two themes across five viewport sizes. No release action. Await approval for UI-9.
+
 ## Phase 3C.UI-7 | Operational pages
 
-The [operational pages handover](PHASE_3C_UI_REDESIGN.md#ui-7-operational-pages-handover) covers eight routes. The isolated build generated 46 pages, 77 tests passed and final ESLint was clean. Chromium covered both themes, staff restrictions and offline reloads with synthetic data. No release action. Await approval for UI-8.
+The [operational pages handover](PHASE_3C_UI_REDESIGN.md#ui-7-operational-pages-handover) covers eight routes. The isolated build generated 46 pages, 77 tests passed and final ESLint was clean. Chromium covered both themes, staff restrictions and offline reloads with synthetic data. No release action. UI-8 was subsequently approved.
 
 ## Phase 3C.UI-6 | Inventory management
 

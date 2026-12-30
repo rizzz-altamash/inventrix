@@ -136,41 +136,41 @@ export default function PdfUpload({ request, attached = [], onReady, onAccessLos
   }
 
   return <dialog ref={dialog} aria-labelledby="pdf-title" onCancel={event => confirm && progress ? event.preventDefault() : close()}
-    className="fixed inset-0 m-auto w-[92%] max-w-md rounded-2xl bg-white p-6 text-sm text-slate-900 shadow-xl backdrop:bg-slate-950/40">
+    className="fixed inset-0 m-auto w-[92%] max-w-md rounded-dialog bg-surface p-6 text-sm text-heading shadow-popover backdrop:bg-overlay">
     <div className="flex items-center gap-2">
-      <FileUp className="text-indigo-600" size={20} />
+      <FileUp className="text-accent" size={20} />
       <h2 id="pdf-title" className="flex-1 text-lg font-bold">Ask MIRA about PDFs</h2>
-      <button aria-label="Close PDF upload" disabled={!!confirm && !!progress} onClick={close} className="rounded-lg p-2 hover:bg-slate-100"><X size={18} /></button>
+      <button aria-label="Close PDF upload" disabled={!!confirm && !!progress} onClick={close} className="rounded-control p-2 hover:bg-selected"><X size={18} /></button>
     </div>
     <p className="my-3 leading-5">Add up to 3 text PDFs together or one at a time. Each can have up to 24 pages and 2 MB. Scans and protected files are unsupported.</p>
-    <p className="mb-4 rounded-xl bg-amber-50 p-3 text-xs leading-5 text-amber-950">
+    <p className="mb-4 rounded-panel bg-warning-soft text-warning p-3 text-xs leading-5">
       <strong>Use fictional PDFs only.</strong> Gemini processes document text for search and may receive questions and selected evidence.
       {' '}Exclude personal data, passwords, API keys, sensitive financial data, confidential business information and private supplier agreements.
       {' '}Qdrant sections are searchable for up to 24 hours in this login and workspace. Closing the chat or using × only detaches a file. Delete revokes access and requests removal.
       Cleanup may finish later if the service is asleep.
     </p>
     <input type="file" multiple accept=".pdf,application/pdf" aria-label="Select PDFs" disabled={!!confirm || !!progress || files.length === 3}
-      className="w-full rounded-xl border border-dashed border-indigo-300 p-3 file:mr-2 file:font-semibold file:text-indigo-700"
+      className="w-full rounded-panel border border-dashed border-control p-3 file:mr-2 file:font-semibold file:text-accent"
       onChange={event => { select([...event.target.files]); event.target.value = ''; }} />
     <p className="mt-3 font-medium">{files.length} of 3 PDFs selected</p>
     <ul className="my-3 space-y-2 text-xs">
       {files.map(file => {
         const name = file.filename ?? file.name;
-        return <li key={name} className="flex items-center gap-2 rounded-xl border border-slate-200 px-2">
+        return <li key={name} className="flex items-center gap-2 rounded-panel border border-edge px-2">
           <span className="min-w-0 flex-1 break-words">{name}</span>
-          <span className="rounded-md bg-indigo-50 px-2 py-1">{file.document ? 'Indexed' : 'Queued'}</span>
+          <span className="rounded-md bg-selected px-2 py-1">{file.document ? 'Indexed' : 'Queued'}</span>
           {attached.some(entry => entry.document === file.document) &&
-            <button disabled={!!progress} className="text-rose-700 underline" aria-label={'Delete ' + name}
+            <button disabled={!!progress} className="text-danger underline" aria-label={'Delete ' + name}
               onClick={() => { setConfirm(file); setError(''); }}>Delete</button>}
-          <button disabled={!!confirm || !!progress} aria-label={'Remove ' + name} className="rounded-lg p-3 hover:bg-slate-100"
+          <button disabled={!!confirm || !!progress} aria-label={'Remove ' + name} className="rounded-control p-3 hover:bg-selected"
             onClick={() => { setFiles(old => old.filter(entry => entry !== file)); setError(''); }}><X size={16} /></button>
         </li>;
       })}
     </ul>
-    {confirm && <div className="mb-3 rounded-lg bg-rose-50 p-3 text-xs">
+    {confirm && <div className="mb-3 rounded-control bg-danger-soft text-danger p-3 text-xs">
       Delete {confirm.filename} from temporary storage and clear this PDF conversation?
       <div className="mt-2 flex gap-4">
-        <button disabled={!!progress} className="font-semibold text-rose-800" onClick={() => revoke(confirm)}>Confirm deletion</button>
+        <button disabled={!!progress} className="font-semibold text-danger" onClick={() => revoke(confirm)}>Confirm deletion</button>
         {!progress && <button onClick={() => { setConfirm(null); setError(''); }}>Cancel</button>}
       </div>
     </div>}
@@ -181,10 +181,10 @@ export default function PdfUpload({ request, attached = [], onReady, onAccessLos
       setProgress('');
     }} />}
     <ConnectionError error={error} retry={confirm ? () => revoke(confirm) : upload} />
-    {error && ready.length > 0 && queued.length > 0 && <button className="mb-3 text-indigo-700 underline"
+    {error && ready.length > 0 && queued.length > 0 && <button className="mb-3 text-accent underline"
       onClick={() => onReady(ready)}>Use indexed files only</button>}
     <button onClick={upload} disabled={!files.length || unchanged || !!progress || !!confirm}
-      className="w-full rounded-xl bg-indigo-600 p-3 font-semibold text-white hover:bg-indigo-700 disabled:opacity-50">
+      className="w-full rounded-panel bg-brand p-3 font-semibold text-on-brand hover:bg-brand-hover disabled:opacity-50">
       <span aria-live="polite">{progress || (queued.length ? 'Upload and chat' : 'Apply selection')}</span>
     </button>
   </dialog>;

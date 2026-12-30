@@ -7,7 +7,7 @@ function inline(text) {
     .map((part, i) => {
       if (i % 2 === 0) return part;
       return part.startsWith('**') ? <strong key={i}>{part.slice(2, -2)}</strong> :
-        <code key={i} className="rounded bg-slate-100 px-1">{part.slice(1, -1)}</code>;
+        <code key={i} className="rounded bg-surface-secondary text-content px-1">{part.slice(1, -1)}</code>;
     });
 }
 
@@ -64,9 +64,9 @@ const comparisons = { over: 'Over 7 days', within: 'Within 7 days', uncertain: '
 
 function Source({ source }) {
   const [expanded, setExpanded] = useState(false);
-  return <div className="mira-source rounded-xl border border-indigo-100 bg-indigo-50/60">
+  return <div className="mira-source rounded-panel border border-divider bg-selected">
     <button aria-expanded={expanded} onClick={() => setExpanded(value => !value)}
-      className="flex w-full items-center gap-2 p-3 text-left text-indigo-950">
+      className="flex w-full items-center gap-2 p-3 text-left text-accent">
       <BookOpen size={16} aria-hidden />
       <span className="min-w-0 flex-1 break-words text-xs">
         <strong>{source.filename || source.supplier}</strong>
@@ -75,7 +75,7 @@ function Source({ source }) {
       </span>
       <ChevronDown size={16} aria-hidden className={expanded ? 'rotate-180' : ''} />
     </button>
-    {expanded && <blockquote className="whitespace-pre-wrap break-words border-t border-indigo-100 p-3 text-xs leading-5">
+    {expanded && <blockquote className="whitespace-pre-wrap break-words border-t border-divider p-3 text-xs leading-5">
       {source.quote}
     </blockquote>}
   </div>;
@@ -99,28 +99,28 @@ export default function Response({ answer }) {
   const heading = responseLabel(answer);
   const label = answer.sources[0]?.filename ? 'PDF sources' : 'Agreement sources';
   return <div className="space-y-3">
-    {heading && <p className="text-xs font-bold text-indigo-700">{heading}</p>}
-    {notices[answer.status] && !['REFUSAL', 'CLARIFICATION'].includes(answer.route) && <p className="w-fit rounded-lg bg-amber-50 px-3 py-2 text-xs font-semibold">{notices[answer.status]}</p>}
+    {heading && <p className="text-xs font-bold text-accent">{heading}</p>}
+    {notices[answer.status] && !['REFUSAL', 'CLARIFICATION'].includes(answer.route) && <p className="w-fit rounded-control bg-warning-soft text-warning px-3 py-2 text-xs font-semibold">{notices[answer.status]}</p>}
     {answer.sources[0]?.filename
       ? <p className="whitespace-pre-wrap break-words leading-6">{answer.text}</p>
       : <Markdown text={answer.text} />}
     {answer.products.map(row => <div key={row.sku}
-      className="flex items-center gap-3 rounded-xl border border-slate-200 bg-white p-3">
-      <Package size={19} className="box-content shrink-0 rounded-xl bg-indigo-50 p-2 text-indigo-600" aria-hidden />
+      className="flex items-center gap-3 rounded-panel border border-edge bg-surface p-3">
+      <Package size={19} className="box-content shrink-0 rounded-panel bg-selected p-2 text-accent" aria-hidden />
       <div className="min-w-0 flex-1">
         <div className="break-words font-semibold">{row.name}</div>
-        <div className="text-xs text-slate-500">SKU {row.sku} · Minimum {row.minimumStock}</div>
+        <div className="text-xs text-muted">SKU {row.sku} · Minimum {row.minimumStock}</div>
       </div>
       <div className="max-w-[42%] text-right">
         <div className="font-bold tabular-nums">{row.currentStock} units</div>
-        {row.currentStock === 0 ? <span className="text-xs text-red-800">Out of stock</span> : row.currentStock <= row.minimumStock && <span className="text-xs text-amber-800">Low stock</span>}
+        {row.currentStock === 0 ? <span className="mira-stock-label text-xs bg-danger-soft text-danger">Out of stock</span> : row.currentStock <= row.minimumStock && <span className="mira-stock-label text-xs bg-warning-soft text-warning">Low stock</span>}
       </div>
     </div>)}
-    {answer.retrieved && <p className="text-xs text-slate-500">
+    {answer.retrieved && <p className="text-xs text-muted">
       Retrieved at {new Date(answer.retrieved).toLocaleString()}
     </p>}
     {answer.sources.length > 0 && <section aria-label={label} className="space-y-2">
-      <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">{label}</h3>
+      <h3 className="text-xs font-bold uppercase tracking-wider text-muted">{label}</h3>
       {answer.sources.map(source => <Source key={(source.sku || source.document) + source.chunk} source={source} />)}
     </section>}
   </div>;

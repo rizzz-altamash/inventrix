@@ -1,77 +1,60 @@
-.mira, .mira-launch {
-  --ink: var(--heading);
-  --paper: var(--surface);
-  --wash: var(--canvas);
-  --tint: var(--selected);
-  --warn: var(--warning);
-  --error: var(--danger);
-}
 .mira {
   height: var(--mira-height, 100dvh);
   top: var(--mira-top, 0);
   bottom: auto;
   overflow: hidden;
   overflow-wrap: anywhere;
-  background: var(--wash);
-  color: var(--ink);
+  background: var(--surface);
+  color: var(--heading);
 }
-.mira :is(dialog, .bg-white, header, form, .mira-prompt) { background-color: var(--paper); color: var(--ink); }
-.mira :is(.text-slate-500, .text-slate-600), .mira input::placeholder { color: var(--muted); }
-.mira :is(.border-slate-200, .border-slate-300, .border-indigo-100, .border-indigo-300) { border-color: var(--edge); }
-.mira :is(.text-indigo-600, .text-indigo-700, .text-indigo-800, .text-indigo-900, .text-indigo-950),
-.mira input::file-selector-button { color: var(--accent); }
-.mira :is(.bg-indigo-50, .bg-slate-100, .mira-source), .mira-launch, .mira-launch:hover { background: var(--tint); color: var(--accent); }
-.mira :is(.bg-amber-50, .text-amber-800) { background: var(--warning-soft); color: var(--warn); }
-.mira :is(.text-rose-700, .text-red-800, .text-rose-800) { color: var(--error); }
-.mira :is(.bg-rose-50, [role=alert]) { background: var(--danger-soft); color: var(--error); }
-.mira [role=alert] { padding: 12px; border-radius: 12px; }
+.mira input::placeholder { color: var(--muted); }
+.mira [role=alert] { background: var(--danger-soft); color: var(--danger); padding: 12px; border-radius: var(--radius-panel); }
 .mira :is(button, summary), .mira-launch { cursor: pointer; transition: background-color .18s, transform .18s, box-shadow .18s; }
-.mira button { min-height: 40px; }
+.mira button { min-height: var(--control-height); }
+.mira button:has(> svg:only-child) { min-width: var(--control-height); }
 .mira button:disabled { cursor: default; }
 .mira button:active:enabled, .mira-launch:active { transform: scale(.97); }
-.mira :focus-visible:not(.mira-compose input), .mira-launch:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.mira :focus-visible:not(.mira-compose input), .mira-launch:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 .mira-header { padding-top: max(12px, env(safe-area-inset-top)); }
-.mira-header > button:not(.w-full) { width: 40px; display: grid; place-items: center; }
+.mira-header > button:not(.w-full) { width: var(--control-height); display: grid; place-items: center; }
 .mira-header h2 { letter-spacing: .08em; }
 .mira-status, .mira-header { max-height: 32%; overflow-y: auto; flex-shrink: 0; }
-.mira-status { border-left: 3px solid #d97706; }
+.mira-status { border-left: 3px solid var(--warning); }
 .mira-log, .mira dialog, .mira dialog .overflow-y-auto {
   overscroll-behavior: contain;
   scrollbar-width: thin;
   scrollbar-color: var(--muted) transparent;
 }
-.mira .mira-log aside { color: var(--muted); background: var(--paper); padding: 12px 18px; }
-.mira-prompt { padding: 10px 12px; font-weight: 500; box-shadow: 0 2px 4px #10182805; }
+.mira .mira-log aside { color: var(--muted); background: var(--surface); padding: 12px 18px; }
+.mira-prompt { padding: 10px 12px; font-weight: 500; box-shadow: var(--shadow-panel); }
 .mira-log article { scroll-margin: 16px; }
-.mira-log article .text-amber-800, .mira-log article .text-red-800 { border-radius: 6px; padding: 2px 5px; }
-.mira-log blockquote { color: var(--ink); font-size: 13px; }
+.mira-stock-label { border-radius: var(--radius-control); padding: 2px 5px; }
+.mira-log blockquote { color: var(--heading); font-size: 13px; }
 .mira-compose { flex: none; padding: 12px 14px max(12px,env(safe-area-inset-bottom)); }
-.mira-compose > div { background: var(--wash); }
-.mira-compose > div:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--tint); }
-.mira-compose button { padding: 11px; }
+.mira-compose > div { background: var(--surface-secondary); }
+.mira-compose > div:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--selected); }
+.mira-compose button { min-width: var(--control-height); padding: 11px; display: grid; place-items: center; }
 .mira-compose button:disabled { background: var(--edge); color: var(--muted); }
 .mira dialog { max-height: min(92dvh,var(--mira-height,92dvh)); }
-.mira dialog button[aria-pressed=true] { background: var(--accent); color: var(--paper); }
-.mira dialog article { border-color: var(--edge); }
-.mira dialog article:has([aria-pressed=true]) { border-color: var(--accent); background: var(--tint); }
-.mira dialog input[type=file] { background: var(--wash); min-width: 0; }
-.mira pre, .mira-table { overflow-x: auto; border: 1px solid var(--edge); border-radius: 10px; background: var(--paper); }
+.mira dialog button[aria-pressed=true] { background: var(--brand); color: var(--on-brand); }
+.mira dialog input[type=file] { background: var(--surface-secondary); min-width: 0; }
+.mira pre, .mira-table { overflow-x: auto; border: 1px solid var(--edge); border-radius: var(--radius-control); background: var(--surface-secondary); }
 .mira pre, .mira th, .mira td { padding: 9px 12px; }
 .mira table { width: 100%; font-size: 13px; text-align: left; }
-.mira th { background: var(--tint); }
+.mira th { background: var(--selected); }
 .mira td { border-top: 1px solid var(--edge); min-width: 7rem; }
 @media (max-width: 340px) {
   .mira-compose { padding-inline: 6px; }
   .mira-compose input { padding-inline: 2px; }
 }
 @media (hover:hover) {
-  .mira :is(.mira-prompt, .hover\:bg-slate-100, .hover\:bg-indigo-100):enabled:hover { background: var(--tint); box-shadow: inset 0 0 0 1px var(--accent); }
   .mira-prompt:enabled:hover, .mira-launch:hover { transform: translateY(-2px); }
 }
 @media (max-width: 480px) {
   .mira-compose input { font-size: 16px; padding-inline: 5px; }
   .mira-compose input::placeholder { font-size: clamp(12px, calc(5vw - 4px), 15px); }
   .mira-header { gap: 5px; padding-inline: 8px; }
+  .mira dialog[aria-labelledby="pdf-title"] { padding: 16px; }
   .mira dialog header, .mira dialog footer { padding: 10px; }
 }
 @media (prefers-reduced-motion: no-preference) {

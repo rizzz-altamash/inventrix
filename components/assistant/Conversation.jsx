@@ -35,7 +35,7 @@ function demoPrompts(sku) {
 }
 
 function Question({ text }) {
-  return <p className="ml-auto w-fit max-w-[90%] break-words rounded-2xl rounded-br-sm bg-indigo-600 px-4 py-3 text-white">{text}</p>;
+  return <p className="ml-auto w-fit max-w-[90%] break-words rounded-dialog rounded-br-sm bg-brand px-4 py-3 text-on-brand">{text}</p>;
 }
 
 export default function Conversation({ request, admin, offline: disconnected, pending, syncedAt, mode }) {
@@ -235,16 +235,16 @@ export default function Conversation({ request, admin, offline: disconnected, pe
 
   const questionButtons = prompts.map(q =>
     <button key={q} disabled={blocked} onClick={() => send(q)}
-      className="mira-prompt mb-2 flex w-full items-center justify-between gap-3 rounded-xl border border-slate-200 p-3 text-left leading-5 hover:border-indigo-300 hover:bg-indigo-50 disabled:opacity-50">
+      className="mira-prompt bg-surface mb-2 flex w-full items-center justify-between gap-3 rounded-panel border border-edge p-3 text-left leading-5 hover:border-accent hover:bg-selected disabled:opacity-50">
       <PromptIcon question={q} /><span className="flex-1">
-        {q.startsWith('Delete SKU ') && <small className="block text-slate-500">Test a read-only refusal</small>}
+        {q.startsWith('Delete SKU ') && <small className="block text-muted">Test a read-only refusal</small>}
         {q}
-      </span><ArrowUpRight size={16} className="shrink-0 text-indigo-600" aria-hidden />
+      </span><ArrowUpRight size={16} className="shrink-0 text-accent" aria-hidden />
     </button>);
 
   return <>
     <button aria-label="Ask MIRA" title="Ask MIRA"
-      className="mira-launch flex items-center gap-2 rounded-xl bg-indigo-50 p-2 font-semibold text-indigo-700 hover:bg-indigo-100"
+      className="mira-launch min-h-control min-w-control justify-center flex items-center gap-2 rounded-panel bg-selected p-2 font-semibold text-accent hover:bg-selected-hover"
       onClick={() => {
         open.current = true;
         dialog.current.showModal();
@@ -262,37 +262,37 @@ export default function Conversation({ request, admin, offline: disconnected, pe
         setPickerOpen(null);
       }
     }}
-      className="mira fixed inset-y-0 left-0 right-auto m-0 h-dvh max-h-dvh w-full max-w-[30rem] bg-white text-sm text-slate-900 shadow-2xl backdrop:bg-slate-950/35">
+      className="mira fixed inset-y-0 left-0 right-auto m-0 h-dvh max-h-dvh w-full max-w-[30rem] bg-surface text-sm text-heading shadow-popover backdrop:bg-overlay">
       <div className="flex h-full flex-col">
-        <header className="mira-header flex flex-wrap items-center gap-2 border-b border-slate-200 p-3">
-          <Sparkles size={24} aria-hidden className="mx-1 shrink-0 text-indigo-600" />
+        <header className="mira-header bg-surface flex flex-wrap items-center gap-2 border-b border-edge p-3">
+          <Sparkles size={24} aria-hidden className="mx-1 shrink-0 text-accent" />
           <div className="min-w-0 flex-1">
             <h2 id="assistant-title" className="text-base font-bold" title="Multi-source Inventory Retrieval Assistant">MIRA</h2>
-            <p className="text-xs text-indigo-700">
+            <p className="text-xs text-accent">
               {files ? 'Your uploaded PDFs · Workspace inventory' : demo ? 'Gemini · Recruiter demo' : workspace ? 'Gemini · Your workspace inventory' : inventory ? 'Workspace inventory' : 'Gemini · Sample workspace'} · Read only
             </p>
           </div>
           {workspace && <button aria-label="Upload PDFs" title="Upload PDFs" disabled={blocked || busy}
-            onClick={() => setPickerOpen('upload')} className="rounded-lg p-2 hover:bg-slate-100 disabled:opacity-50">
+            onClick={() => setPickerOpen('upload')} className="rounded-control p-2 hover:bg-selected disabled:opacity-50">
             <FileUp size={20} />
           </button>}
-          <button aria-label="New chat" title="New chat" onClick={() => thread ? switchThread(demo) : reset()} className="rounded-lg p-2 hover:bg-slate-100"><Plus size={20} /></button>
-          <button aria-label="Close assistant" title="Close MIRA" onClick={() => dialog.current.close()} className="rounded-lg p-2 hover:bg-slate-100"><X size={20} /></button>
-          {files ? <div className="flex w-full items-center gap-2 rounded-lg bg-indigo-50 px-3 py-2 text-xs text-indigo-900">
+          <button aria-label="New chat" title="New chat" onClick={() => thread ? switchThread(demo) : reset()} className="rounded-control p-2 hover:bg-selected"><Plus size={20} /></button>
+          <button aria-label="Close assistant" title="Close MIRA" onClick={() => dialog.current.close()} className="rounded-control p-2 hover:bg-selected"><X size={20} /></button>
+          {files ? <div className="flex w-full items-center gap-2 rounded-control bg-selected px-3 py-2 text-xs text-accent">
             <button className="min-w-0 flex-1 break-words text-left" disabled={blocked || busy}
               onClick={() => setPickerOpen('upload')} aria-label="Manage attached PDFs">
               <strong className="underline">{files.length} of 3 PDFs &middot; Manage</strong>
               <span className="mt-1 block truncate">{files.map(file => file.filename).join(', ')}</span>
             </button>
             <button className="shrink-0 font-semibold" onClick={() => switchThread(null)}>Exit PDFs</button>
-          </div> : demo ? <div className="flex w-full items-center justify-between gap-2 rounded-lg bg-indigo-50 px-3 py-2 text-xs text-indigo-900">
+          </div> : demo ? <div className="flex w-full items-center justify-between gap-2 rounded-control bg-selected px-3 py-2 text-xs text-accent">
             <button aria-label="Change demo PDFs" disabled={blocked || busy} onClick={() => setPickerOpen('demo')}
               className="font-semibold underline underline-offset-2 disabled:opacity-50">
               {demo.ready.length} {demo.ready.length === 1 ? 'PDF' : 'PDFs'} &middot; Change
             </button>
             <button aria-label="Exit recruiter demo" className="font-semibold" onClick={() => switchThread(null)}>Exit demo</button>
           </div> : workspace && <button disabled={blocked || busy} onClick={() => setPickerOpen('demo')}
-            className="w-full rounded-lg bg-indigo-50 px-3 py-2 text-xs font-semibold text-indigo-800 hover:bg-indigo-100 disabled:opacity-50">
+            className="w-full rounded-control bg-selected px-3 py-2 text-xs font-semibold text-accent hover:bg-selected-hover disabled:opacity-50">
             I&apos;m a recruiter
           </button>}
         </header>
@@ -312,7 +312,7 @@ export default function Conversation({ request, admin, offline: disconnected, pe
           }} onAccessLost={accessLost} close={() => setPickerOpen(null)} />}
         {workspace && pickerOpen === 'demo' && !blocked && <RecruiterDemo request={request}
           selectedSkus={demo?.ready ?? []} onReady={prepared} onAccessLost={accessLost} close={() => setPickerOpen(null)} />}
-        {(!workspace || demo || blocked || (!files && pending > 0)) && <div className="mira-status space-y-1 bg-amber-50 px-5 py-3 text-xs leading-5 text-amber-950">
+        {(!workspace || demo || blocked || (!files && pending > 0)) && <div className="mira-status space-y-1 bg-warning-soft text-warning px-5 py-3 text-xs leading-5">
           {blocked && <div className="font-semibold">
             <span role="status">{denied ? 'Access changed. Refresh your workspace to continue.'
               : checking ? failed ? 'Could not verify access. ' : 'Checking workspace access…'
@@ -330,7 +330,7 @@ export default function Conversation({ request, admin, offline: disconnected, pe
           {!thread && pending > 0 && <p>{pending} local changes pending. Last refresh {syncedAt ? new Date(syncedAt).toLocaleString() : 'unknown'}.</p>}
         </div>}
         <div ref={log} className="mira-log min-h-0 flex-1 overflow-y-auto" role="region" aria-label="Conversation" tabIndex={0}>
-          {!inventory && <aside aria-label="AI privacy" className="border-b border-indigo-100 text-xs leading-4">
+          {!inventory && <aside aria-label="AI privacy" className="border-b border-divider text-xs leading-4">
             <ShieldCheck className="mr-1 inline" size={15} aria-hidden /><strong>Use fictional data only.</strong> Questions go to Gemini, which may also process selected evidence and PDF text.
             {' '}Keep personal data, passwords, keys, sensitive finances and confidential business or supplier information out.
           </aside>}
@@ -342,13 +342,13 @@ export default function Conversation({ request, admin, offline: disconnected, pe
               <Response answer={answer} />
             </article>)}
             {demo && turns.length > 0 && !busy && !checking && error !== CONNECTION_FAILED && <details>
-              <summary className="mb-2 cursor-pointer text-sm font-semibold text-indigo-700">Try another question</summary>
+              <summary className="mb-2 cursor-pointer text-sm font-semibold text-accent">Try another question</summary>
               {questionButtons}
             </details>}
             {busy && <article className="space-y-4">
               <Question text={pendingQuestion} />
               {attempt !== null ? <ConnectionStatus attempt={attempt} cancel={() => { setDraft(pendingQuestion); cancel(); }} /> :
-                <p role="status" className="flex items-center gap-2 text-indigo-700">
+                <p role="status" className="flex items-center gap-2 text-accent">
                   <span className="mira-progress flex items-center gap-2" data-animation={loadingAnimation}>
                     <Bot size={21} aria-hidden className="shrink-0" />
                     <span>{files ? 'Checking your PDFs and workspace...' : workspace && !demo ? 'Checking your workspace…' : demo?.inventorySource === 'linked' ? 'Checking linked stock and agreements…' : 'Checking sample data…'}</span>
@@ -360,8 +360,8 @@ export default function Conversation({ request, admin, offline: disconnected, pe
             <ConnectionError error={error} retry={!blocked && draft.trim() ? () => send(draft.trim()) : null} />
           </div>
         </div>
-        <form className="mira-compose border-t border-slate-200 p-4" onSubmit={e => { e.preventDefault(); send(draft.trim()); }}>
-          <div className="flex items-center rounded-2xl border border-slate-300 p-1.5 focus-within:border-indigo-500">
+        <form className="mira-compose bg-surface border-t border-edge p-4" onSubmit={e => { e.preventDefault(); send(draft.trim()); }}>
+          <div className="flex items-center rounded-dialog border border-control p-1.5 focus-within:border-focus">
             <input ref={input} aria-label="Ask a question" disabled={blocked || busy} maxLength={500} autoComplete="off"
               className="min-w-0 flex-1 px-3 py-2 outline-none" value={checking ? '' : draft} onChange={e => {
                 setDraft(e.target.value);
@@ -369,7 +369,7 @@ export default function Conversation({ request, admin, offline: disconnected, pe
               }}
               placeholder="Ask MIRA anything about your inventory..." />
             <button type="submit" disabled={blocked || busy || !draft.trim()} aria-label="Send question"
-              className="rounded-xl bg-indigo-600 p-2.5 text-white disabled:bg-slate-300"><ArrowUp size={18} /></button>
+              className="rounded-panel bg-brand hover:enabled:bg-brand-hover p-2.5 text-on-brand disabled:bg-edge"><ArrowUp size={18} /></button>
           </div>
         </form>
       </div>

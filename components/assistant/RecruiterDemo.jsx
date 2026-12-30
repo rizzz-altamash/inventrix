@@ -72,43 +72,43 @@ export default function RecruiterDemo({ request, selectedSkus, onReady, onAccess
     run('Activating agreements', { demo: keys, prepare: true }, onReady);
   }
 
-  const button = 'rounded-lg px-3 py-2 text-xs font-semibold hover:bg-indigo-100 disabled:opacity-50';
-  const primary = 'inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-3 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-50';
+  const button = 'rounded-control px-3 py-2 text-xs font-semibold hover:bg-selected-hover disabled:opacity-50';
+  const primary = 'inline-flex items-center justify-center gap-2 rounded-panel bg-brand px-4 py-3 text-sm font-semibold text-on-brand hover:bg-brand-hover disabled:opacity-50';
   return <dialog ref={dialog} aria-labelledby="recruiter-heading"
     onCancel={e => { e.preventDefault(); close(); }}
-    className="fixed inset-0 m-auto h-[min(88dvh,760px)] max-h-dvh w-[min(96vw,700px)] max-w-none overflow-hidden rounded-2xl bg-white p-0 text-sm text-slate-900 shadow-2xl backdrop:bg-slate-950/50">
+    className="fixed inset-0 m-auto h-[min(88dvh,760px)] max-h-dvh w-[min(96vw,700px)] max-w-none overflow-hidden rounded-dialog bg-surface p-0 text-sm text-heading shadow-popover backdrop:bg-overlay">
     <div className="flex h-full flex-col">
-      <header className="flex items-center gap-3 border-b border-slate-200 px-5 py-4">
+      <header className="flex items-center gap-3 border-b border-edge px-5 py-4">
         {pdf && <button className={button} aria-label="Back to documents" disabled={!!busy}
           onClick={() => { setPdf(null); setError(''); }}><ArrowLeft size={18} /></button>}
         <div className="flex-1">
-          <p className="text-xs font-semibold text-indigo-700">MIRA / Recruiter demo</p>
+          <p className="text-xs font-semibold text-accent">MIRA / Recruiter demo</p>
           <h2 id="recruiter-heading" className="text-lg font-bold">{pdf ? pdf.sku + ' agreement' : 'Choose supplier agreements'}</h2>
         </div>
         <button aria-label="Close document picker" className={button} onClick={close}><X size={20} /></button>
       </header>
       {pdf ? <>
         <iframe className="min-h-0 w-full flex-1" title="Sample agreement" src={pdf.url} />
-        <a className="p-4 text-center text-indigo-700 underline" href={pdf.url} download={pdf.sku + '.pdf'}>Download sample PDF</a>
+        <a className="p-4 text-center text-accent underline" href={pdf.url} download={pdf.sku + '.pdf'}>Download sample PDF</a>
       </> : <>
         <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
-          <p className="leading-6 text-slate-600">Preview the eight pre-indexed agreements. Activate individual PDFs or add all eight to compare delivery times with low stock.</p>
-          <p className="mt-2 text-xs text-slate-500">Verified Juniper products use synced stock. Other workspaces use fixed sample inventory.</p>
-          {selectedSkus.length > 0 && <p className="mt-2 text-xs text-indigo-800">Changing the selection starts a new demo chat.</p>}
+          <p className="leading-6 text-secondary">Preview the eight pre-indexed agreements. Activate individual PDFs or add all eight to compare delivery times with low stock.</p>
+          <p className="mt-2 text-xs text-muted">Verified Juniper products use synced stock. Other workspaces use fixed sample inventory.</p>
+          {selectedSkus.length > 0 && <p className="mt-2 text-xs text-accent">Changing the selection starts a new demo chat.</p>}
           <div className="mt-4 grid gap-3 sm:grid-cols-2">
             {catalog.map(row => {
               const added = selected.includes(row.sku);
-              return <article key={row.sku} className={'rounded-xl border p-4 ' +
-                (added ? 'border-indigo-400 bg-indigo-50/50' : 'border-slate-200')}>
-                <div className="flex items-center justify-between text-xs font-semibold text-indigo-700">
+              return <article key={row.sku} className={'rounded-panel border p-4 ' +
+                (added ? 'border-accent bg-selected' : 'border-edge')}>
+                <div className="flex items-center justify-between text-xs font-semibold text-accent">
                   <span className="flex items-center gap-1"><FileText size={15} />{row.sku}</span>
-                  <span className="text-slate-500">PDF · 5 pages · v{row.version}</span>
+                  <span className="text-muted">PDF · 5 pages · v{row.version}</span>
                 </div>
                 <h3 className="mt-3 font-bold">{row.supplier}</h3>
-                <p className="mt-1 text-xs text-slate-600">{row.name} · {row.sku}</p>
+                <p className="mt-1 text-xs text-secondary">{row.name} · {row.sku}</p>
                 <div className="mt-3 flex justify-between">
                   <button className={button} disabled={!!busy} aria-label={'Preview ' + row.sku} onClick={() => preview(row.sku)}>Preview</button>
-                  <button className={button + ' flex items-center gap-1 bg-indigo-50 text-indigo-800'}
+                  <button className={button + ' flex items-center gap-1 bg-selected text-accent'}
                     disabled={!!busy} aria-pressed={added} aria-label={'Select ' + row.sku}
                     onClick={() => { setError(''); setSelected(added ? selected.filter(s => s !== row.sku) : [...selected, row.sku]); }}>
                     {added && <Check size={14} />}{added ? 'Selected' : 'Select PDF'}</button>
@@ -117,18 +117,18 @@ export default function RecruiterDemo({ request, selectedSkus, onReady, onAccess
             })}
           </div>
         </div>
-        <footer className="flex items-center justify-between gap-2 border-t border-slate-200 p-4">
+        <footer className="flex items-center justify-between gap-2 border-t border-edge p-4">
           <button className={button} disabled={!!busy} onClick={() => prepare(all)}>Add all 8</button>
           <button className={primary} disabled={!selected.length || !!busy} onClick={() => prepare(selected)}>
             Activate ({selected.length}) <ArrowRight size={16} /></button>
         </footer>
       </>}
-      {attempt !== null ? <div className="px-5 pb-4"><ConnectionStatus vectorizing={busy === 'Activating agreements'} attempt={attempt} cancel={() => {
+      {attempt !== null ? <div className="px-5 pb-4"><ConnectionStatus preparing={busy === 'Opening PDF'} vectorizing={busy === 'Activating agreements'} attempt={attempt} cancel={() => {
         active.current?.abort();
         active.current = null;
         setAttempt(null);
         setBusy('');
-      }} /></div> : busy && <div role="status" className="flex items-center gap-2 px-5 pb-4 text-indigo-700"><LoaderCircle size={16} className="animate-spin" />{busy}…</div>}
+      }} /></div> : busy && <div role="status" className="flex items-center gap-2 px-5 pb-4 text-accent"><LoaderCircle size={16} className="animate-spin" />{busy}…</div>}
       <ConnectionError error={error} retry={() => retryAction.current?.()} />
     </div>
   </dialog>;
