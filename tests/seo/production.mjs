@@ -3,12 +3,17 @@ import { createServer } from 'node:http';
 import { resolve } from 'node:path';
 import { once } from 'node:events';
 import { existsSync } from 'node:fs';
+import { mock } from 'node:test';
+import { MongoClient } from 'mongodb';
 import next from 'next';
 import { serializeJsonLd } from '../../lib/structuredData.js';
 
 // Run against a disposable production build. Never contact an external origin.
 const dir = resolve(process.argv[2] || '');
 assert.ok(existsSync(resolve(dir, '.next/BUILD_ID')), 'Pass the isolated Next build directory');
+// Auth connects on import. This suite checks public HTML without a database.
+process.env.MONGODB_URI = 'mongodb://127.0.0.1:1/fixture';
+mock.method(MongoClient.prototype, 'connect', async function () { return this; });
 const app = next({ dir, dev: false });
 await app.prepare();
 const handle = app.getRequestHandler();
@@ -22,15 +27,22 @@ const origin = 'http://127.0.0.1:' + server.address().port;
 const canonical = 'https://inventrix.rizwi.in/';
 
 async function get(path, status = 200, type = 'text/html') {
-  const response = await fetch(origin + path, { redirect: 'manual' });
+  const response = await fetch(origin + path, {
+    redirect: 'manual',
+    headers: { cookie: 'seo_fixture=private-marker-7b2e' },
+  });
   assert.equal(response.status, status, path);
   assert.ok(response.headers.get('content-type')?.includes(type), path);
   const body = await response.text();
+  assert.ok(!body.includes('private-marker-7b2e'), 'Fixture marker reflected on ' + path);
   if (type === 'text/html') {
     const blocks = [...body.matchAll(/<script\b[^>]*type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/gi)];
     const home = new URL(path, origin).pathname === '/';
     assert.equal(blocks.length, home ? 1 : 0, path);
-    if (home) checkGraph(blocks[0][1]);
+    if (home) {
+      assert.doesNotMatch(response.headers.get('x-robots-tag') ?? '', /\b(?:noindex|none)\b/i);
+      checkGraph(blocks[0][1]);
+    }
   }
   return body.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '');
 }
@@ -126,6 +138,13 @@ try {
     assert.ok(faq.includes('href="https://github.com/rizzz-altamash/inventrix"'));
     const ids = [...html.matchAll(/\sid="([^"]+)"/g)].map(match => match[1]);
     const anchors = [...html.matchAll(/<a\b[^>]*\shref="([^"]+)"/g)].map(match => match[1]);
+    for (const target of ['/auth/signin', '/auth/signup', '/auth/signin#demo', 'https://rizwi.in']) {
+      assert.ok(anchors.includes(target), target);
+    }
+    const headings = [...html.matchAll(/<h([1-6])\b/g)].map(match => Number(match[1]));
+    assert.equal(headings[0], 1);
+    assert.ok(headings.every((level, index) => !index || level <= headings[index - 1] + 1));
+    for (const tag of html.match(/<img\b[^>]*>/g) ?? []) assert.match(tag, /\salt="/);
     for (const hash of ['#main', '#overview', '#offline', '#mira', '#faq']) {
       assert.ok(anchors.includes(hash), hash);
     }
@@ -170,6 +189,7 @@ try {
   const robots = await get('/robots.txt', 200, 'text/plain');
   assert.equal(robots.trim(), 'User-Agent: *\nAllow: /\n\nSitemap: ' + canonical + 'sitemap.xml');
   const xml = await get('/sitemap.xml', 200, 'application/xml');
+  assert.match(xml, /<urlset xmlns="http:\/\/www.sitemaps.org\/schemas\/sitemap\/0.9">/);
   assert.deepEqual(xml.match(/<loc>.*?<\/loc>/g), [`<loc>${canonical}</loc>`]);
   assert.doesNotMatch(xml, /<lastmod>/);
   console.log('Passed homepage, campaign URL, 17 gated pages, 404, redirect, robots and sitemap.');

@@ -1,5 +1,46 @@
 # Inventrix search discoverability
 
+## 3D.7 final acceptance
+
+Started on clean main at `f72271bca5885a95bcefb0880e3ff3323c20088c`. Phase 3D.0–7 local verification is complete. This is a technical acceptance record. Search Console ownership, Google indexing, Google-selected canonical, rankings, field performance and external rich-result eligibility remain unverified. No release, account action or new public pages.
+
+### Scope and open finding
+
+The final pass changed tests/seo/production.mjs, docs/IMPLEMENTATION_STATUS.md and this record. No runtime, design, package, schema or service changes. The HTTP suite now isolates MongoDB startup, checks for a reflected synthetic cookie marker, conflicting homepage HTTP indexing directives, heading jumps, missing image alt attributes, required destinations and the sitemap namespace. This marker check supplements the access tests and cannot prove absence of every possible leak.
+
+**Open content issue.** The owner is considering offline-first Reports. The current offline introduction says only MIRA needs connectivity. The FAQ and app/reports/ReportsClient.jsx still require an online no-store request to load financial reports. Retained the owner's wording pending a decision. Until offline reports are implemented, the accurate description is “Reports and MIRA need internet access.” Future work needs separate approval and checks for administrator permissions, workspace switching, freshness and sign-out. Do not interpret the landing copy as implementation evidence.
+
+### Evidence by environment
+
+| Check | Outcome |
+| --- | --- |
+| Local production | Next.js 15.5.31 matched manifest and lockfile. Isolated build generated 48 pages. Homepage 19.4 kB route, 134 kB first load, 103 kB shared. No new performance claims beyond 3D.5. |
+| Local HTTP suite | Root and campaign variant passed. One H1, five H2s, eight FAQ entries, valid fragment targets, 16 decorative carton references, canonical, title, description, social preview and favicon. All 17 other pages returned the access shell with noindex and unique metadata, without homepage social tags, canonical or JSON-LD. Genuine 404, 308, robots and single-entry sitemap passed. |
+| Structured data | One graph, four linked entities, both supplied developer profiles. Local domain and range checks passed for 29 values against the saved 3D.3 Schema.org vocabulary. No external validator submission. |
+| Public website | Anonymous requests to the canonical host and campaign variant returned 200 with the same root canonical, index/follow, H1, FAQ, X card marker and four graph nodes. Robots, sitemap, PNG, favicon, portfolio and GitHub returned 200. HTTP and sign-in trailing slash returned 308 to their expected targets. Missing route returned 404 with noindex. All 17 gated pages returned 200 shells with noindex and no homepage canonical, OG or JSON-LD. Search and notification settings passed on retry after initial timeouts. No authenticated production calls or API writes. |
+| Node | 174 passed across 27 files, zero failed, cancelled or skipped. Includes disposable replica credentials, six seeded demo accounts, tenant and role isolation, products and stock workflows, Chromium IndexedDB, recovery and gateway behavior. Both NextAuth workspace configurations passed. |
+| Python | 88 passed with warnings treated as errors across access, inventory, chat, guardrails and Gemini guardrail fixtures. This was a targeted backend run. No live Gemini, Qdrant or hosted cold-start measurements. |
+| Chromium | JavaScript-disabled DOM included the H1, offline, MIRA, FAQ and skip link. With scripting enabled, both themes at 320, 390, 768, 1024, 1280, 1920 and 3440 px passed single-H1 and overflow checks. Keyboard menu opening, tab focus, Escape and focus return passed after supplying the missing Enter text in the test driver. Reduced motion disabled carton animation. All three preview tabs, offline replay, FAQ jumps, hybrid MIRA simulation, Try demo, metadata removal, mock redirects and locked offline reload passed. No runtime or console errors in the final flow. |
+| Code quality | ESLint and Git whitespace checks passed. Existing Browserslist age, Node module-format and Git line-ending warnings remain. |
+
+### Visual comparison
+
+The 167 compared application, configuration and catalog files matched the optimized 3D.5 build byte for byte. Expanded FAQ screenshots matched at 390 px in both themes. Normal-motion 1280 px full-page captures differed only in the moving top carton region, including after a longer wait. Repeating both desktop comparisons with reduced motion yielded identical decoded pixels. These checks cover the sampled states only. Temporary PNGs are under the isolated build directories, outside Git.
+
+### Reviewer reproduction
+
+From Git Bash with a trusted disposable MongoDB binary and Chrome set via INVENTRIX_MONGOD and INVENTRIX_BROWSER, use the existing test environment. The production HTTP command uses the temporary local build while available.
+
+```bash
+node --test --test-concurrency=1 tests/{ai,browser,database,security}/*.test.mjs
+(cd ai-backend && .venv/Scripts/python.exe -m pytest -q -W error --tb=short --show-capture=no tests/test_{access,inventory,chat,guardrails,gemini_guardrails}.py)
+NODE_ENV=production NEXTAUTH_SECRET=local-test-only NEXTAUTH_URL=http://localhost:3128 node tests/seo/production.mjs .next/seo-final-x6G9Ab
+node node_modules/eslint/bin/eslint.js --ext .js,.jsx,.mjs app components hooks context lib models scripts tests --no-cache
+git diff --check
+```
+
+Manually check both themes on a phone, keyboard and screen-reader navigation, offline replay and sample questions. Use isolated accounts for workspace checks. Physical devices, Safari, Firefox and assistive technology were not verified in this pass. Follow the [Search Console runbook](SEARCH_CONSOLE.md) for owner verification, submission and the 28-day baseline. Phase 3E and offline Reports remain separate decisions. Suggested commit `test(seo): strengthen production checks and record final acceptance`.
+
 ## 3D.6 Search Console and external discovery
 
 Started on clean main at `7d65928`. Added [the owner runbook, baseline and external discovery plan](SEARCH_CONSOLE.md) and updated this register and docs/IMPLEMENTATION_STATUS.md. No source, configuration, dependency, DNS, account or publication changes. Earlier “not deployed” notes describe prior sessions. Public responses now exhibit the updated SEO features. The deployed revision and deployment date are unknown.
