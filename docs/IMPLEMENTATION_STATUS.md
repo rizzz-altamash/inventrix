@@ -1,8 +1,12 @@
 # Implementation status
 
+## Phase 3C.UI-10.1 | Landing page refinement
+
+The [refinement handover](PHASE_3C_UI_REDESIGN.md#ui-101-landing-refinement) includes 12 screenshots. The isolated build generated 46 pages. ESLint, 53 existing tests and Chromium checks across 13 widths in both themes passed. The interactive examples use only local state. No release action. UI-11 awaits explicit approval.
+
 ## Phase 3C.UI-10 | Public landing page
 
-The [landing handover](PHASE_3C_UI_REDESIGN.md#ui-10-landing-handover) covers the public home page, original SVG and illustrative previews. The isolated build generated 46 pages. All 53 focused tests, ESLint and local Chromium checks passed. No release action. Await approval for UI-11.
+The [landing handover](PHASE_3C_UI_REDESIGN.md#ui-10-landing-handover) covers the public home page, original SVG and illustrative previews. The isolated build generated 46 pages. All 53 focused tests, ESLint and local Chromium checks passed. No release action. UI-10.1 was subsequently approved.
 
 ## Phase 3C.UI-9 | Authentication and onboarding
 

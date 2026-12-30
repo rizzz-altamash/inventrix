@@ -34,6 +34,33 @@ UI-0 was a read-only audit. UI-1 was approved at `89f976b` on a clean main branc
 
 Explicit offline shells support reload of the access gate. Individual operations still depend on their existing authorization and connectivity requirements. Keep API responses network-only. Preserve warnings about stale snapshots and pending edits. The existing search results page only echoes the query. Functional search expansion needs separate approval.
 
+## UI-10.1 landing refinement
+
+The two static workflow cards are now separate sections. The stock simulation comes first. It shows a delivery of 12 units, a pending local change from 36 to 48, reconnection, acknowledgment and replay. The MIRA preview lets visitors select four fictional examples, see the matching route and expand sample document evidence. The demos use local React state and do not persist changes. Neither demo invokes the production workflow.
+
+- app/page.js preserves session routing, overview, CTA destinations and native FAQ behavior. Added four questions, updated the original project award, linked Altamash Rizwi's portfolio and added the current year.
+- app/StockIllustration.jsx and app/landing.module.css preserve geometry, animations and light palette. Dark mode uses navy surfaces and indigo faces. Theme transitions and step effects respect reduced motion.
+- app/OfflineShowcase.jsx and app/MiraShowcase.jsx use the existing shared Card and Lucide icons. No new dependencies, service, permission, database, offline or assistant changes.
+- Documentation changes are confined to this handover, IMPLEMENTATION_STATUS.md and the captures below.
+
+### Browser captures
+
+| View | Light | Dark | Mobile |
+| --- | --- | --- | --- |
+| Full page | [Light](screenshots/ui-10-1/landing-light.png) | [Dark](screenshots/ui-10-1/landing-dark.png) | |
+| Hero | [Light](screenshots/ui-10-1/hero-light.png) | [Dark](screenshots/ui-10-1/hero-dark.png) | |
+| Offline | [Light](screenshots/ui-10-1/offline-light.png) | [Dark](screenshots/ui-10-1/offline-dark.png) | [Pending](screenshots/ui-10-1/offline-mobile.png) |
+| MIRA | [Light](screenshots/ui-10-1/mira-light.png) | [Dark](screenshots/ui-10-1/mira-dark.png) | [Expanded evidence](screenshots/ui-10-1/mira-mobile.png) |
+| FAQ and footer | [FAQ](screenshots/ui-10-1/faq.png) and [attribution](screenshots/ui-10-1/achievement.png) | | |
+
+### Evidence and review
+
+- Final isolated Next.js build passed with 46 pages and 139 kB first load for /. ESLint and whitespace checks passed. All 53 existing theme, authorization, registration, membership, organization and onboarding navigation tests passed. Existing Browserslist age and Node module-format warnings remain.
+- Separate automated Chromium checks against built assets with synthetic sessions covered light and dark at 320, 360, 390, 430, 640, 768, 1024, 1280, 1440, 1536, 1920, 2560 and 3440 px. No horizontal overflow, console errors or hydration warnings observed. Fixed wrapping guardrail numbers after screenshot inspection and verified text height on rerun.
+- Checked all demo states, zero network requests during demo interactions, keyboard citation expansion, reduced motion, mobile anchors, Escape focus restoration, eight FAQ disclosures, signup, signin, Try demo and dashboard redirect. The portfolio opened a new browsing context with the expected URL and rel protections. External site loading was blocked for this check.
+- Manual follow-up: test touch interaction on a phone, keyboard navigation with a screen reader and the live portfolio destination. Other browser engines, physical devices and live integrations were not exercised.
+- Suggested commit `feat(ui): refine landing page with offline and MIRA demos`. No commit or deployment. Await explicit approval for UI-11.
+
 ## UI-10 landing handover
 
 - Replaced the public home in app/page.js. Added app/StockIllustration.jsx for the original isometric carton SVG and app/landing.module.css for typography and limited entrance motion. No new packages, runtime assets, backend changes or changes to session destinations, metadata or indexing.
@@ -41,7 +68,7 @@ Explicit offline shells support reload of the access gate. Individual operations
 - Passed the isolated 46-page production build (home route 10.5 kB, 134 kB first load), full ESLint and 53 existing theme, navigation, membership, registration, organization and authorization tests. Existing stale Browserslist and Node module format warnings remain.
 - Local Chromium with fixture sessions checked both themes at 320, 360, 390, 430, 640, 768, 1024, 1280 and 1440 px. No page overflow or runtime errors observed. Verified preview changes, four FAQ disclosures, mobile navigation and Escape focus, reduced motion on load, signup, signin, opening the demo panel and redirecting a signed-in member to the dashboard.
 - Manual follow-up: open / signed out, switch appearance, compare the three demo views, follow Try demo, then test keyboard and screen reader navigation on target devices. Physical devices, other browser engines, hosted sign-in and full regression were not exercised in UI-10.
-- Suggested commit `feat(ui): introduce Inventrix landing page and interactive inventory preview`. No commit or deployment. Await approval for UI-11 final polish and verification.
+- Suggested commit `feat(ui): introduce Inventrix landing page and interactive inventory preview`. No commit or deployment. UI-10.1 was subsequently approved.
 
 ## UI-9 authentication handover
 

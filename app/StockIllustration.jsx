@@ -9,17 +9,17 @@ function Carton({ x, y, level, blue, lifted }) {
   const tone = blue ? 'blue' : 'ice';
   return <g transform={'translate(' + (300 + (x - y) * 68) + ' ' + (222 + (x + y) * 36 - level * 81) + ')'}>
     <g className={lifted ? styles.lift : undefined} strokeLinejoin="round">
-      <g stroke={blue ? '#a4c5ff' : '#f6faff'} strokeWidth="1.4">
+      <g stroke={blue ? 'var(--blue-edge, #a4c5ff)' : 'var(--ice-edge, #f6faff)'} strokeWidth="1.4">
         <path d="M-64 0 0 34 0 110 -64 76Z" fill={'url(#' + tone + 'Left)'} />
         <path d="M64 0 0 34 0 110 64 76Z" fill={'url(#' + tone + 'Right)'} />
         <path d="M0-34 64 0 0 34 -64 0Z" fill={'url(#' + tone + 'Top)'} />
       </g>
-      <path d="M-39-13 25 21V41L39 34V13L-25-21Z" fill={blue ? '#cbdcff' : '#6991df'} opacity=".48" />
-      <g transform="translate(-54 41) skewY(28)" fill={blue ? '#fff' : '#4466af'}>
+      <path d="M-39-13 25 21V41L39 34V13L-25-21Z" fill={blue ? 'var(--blue-tape, #cbdcff)' : 'var(--ice-tape, #6991df)'} opacity=".48" />
+      <g transform="translate(-54 41) skewY(28)" fill={blue ? 'var(--blue-mark, #fff)' : 'var(--ice-mark, #4466af)'}>
         <rect width="29" height="18" rx="2" opacity=".2" />
         <path d="M4 4h2v10H4zm4 0h1v10H8zm3 0h3v10h-3zm5 0h1v10h-1zm3 0h2v10h-2zm4 0h1v10h-1z" opacity=".85" />
       </g>
-      <path d="M43 73v10m8-14v10" stroke="white" strokeWidth="3" opacity=".8" />
+      <path d="M43 73v10m8-14v10" stroke="var(--blue-mark, white)" strokeWidth="3" opacity=".8" />
     </g>
   </g>;
 }
@@ -31,7 +31,8 @@ export default function StockIllustration() {
         ['blueTop', '#8bbcff', '#275aff'], ['blueLeft', '#588dff', '#1640ed'], ['blueRight', '#234cff', '#071eaa'],
         ['iceTop', '#fff', '#dbe8ff'], ['iceLeft', '#f9fbff', '#afcaf5'], ['iceRight', '#b5d1ff', '#7799dc'],
       ].map(([id, start, end]) => <linearGradient key={id} id={id} x2="65%" y2="100%">
-        <stop stopColor={start} /><stop offset="1" stopColor={end} />
+        <stop stopColor={`var(--${id}-start, ${start})`} />
+        <stop offset="1" stopColor={`var(--${id}-end, ${end})`} />
       </linearGradient>)}
       <pattern id="stockGrid" width="136" height="72" patternUnits="userSpaceOnUse">
         <path d="M0 0 136 72M136 0 0 72" stroke="var(--accent)" opacity=".19" />

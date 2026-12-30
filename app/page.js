@@ -4,11 +4,13 @@ import { useEffect, useState } from 'react';
 import { useSession } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { ArrowRight, ArrowUpRight, Boxes, ChartColumn, Check, ChevronDown, CloudCheck, Menu, Package, Sparkles, Trophy, Users, WifiOff, X } from 'lucide-react';
+import { ArrowRight, ArrowUpRight, Boxes, ChartColumn, ChevronDown, Menu, Package, Trophy, Users, X } from 'lucide-react';
 import Brand from '@/components/Brand';
 import ThemeSelector from '@/components/theme/ThemeSelector';
 import AccessScreen from '@/components/auth/AccessScreen';
 import { destination } from '@/lib/authNavigation';
+import OfflineShowcase from './OfflineShowcase';
+import MiraShowcase from './MiraShowcase';
 import StockIllustration from './StockIllustration';
 import styles from './landing.module.css';
 
@@ -18,12 +20,16 @@ const secondary = 'ui-focus inline-flex min-h-control items-center justify-cente
 const heading = 'text-balance text-3xl font-semibold tracking-[-0.045em] text-heading sm:text-4xl lg:text-5xl';
 const eyebrow = 'mb-4 text-xs font-semibold uppercase tracking-[.14em] text-accent';
 const demo = '/auth/signin#demo';
-const links = [['Overview', '#overview'], ['MIRA', '#mira'], ['Offline', '#offline'], ['FAQ', '#faq']];
+const links = [['Overview', '#overview'], ['Offline', '#offline'], ['MIRA', '#mira'], ['FAQ', '#faq']];
 const questions = [
   ['Can I explore Inventrix without registering?', 'Yes. Choose Try demo, copy an email and password from the same row, then sign in. You can compare admin and staff access across two sample organizations. Demo data is shared, so use fictional information only.'],
   ['What works without an internet connection?', 'After an online sync, you can review saved inventory on that device. Stock managers can queue supported edits. Keep the same browser session open and reconnect to check sync results. Reports and MIRA require a connection.'],
   ['Can MIRA change my inventory?', 'MIRA is read-only. It can answer inventory questions and help you review supplier terms. Check the supporting details before making a stock adjustment yourself.'],
   ['How do staff join my organization?', 'Share your joining code privately. Staff use it to request access and verify their email. An administrator reviews the request and assigns permissions before they can enter the workspace.'],
+  ['How does Inventrix support multiple organizations?', 'One account can belong to multiple organizations. Each membership has its own role and permissions. Switching workspaces changes which inventory you can access.'],
+  ['How does Inventrix protect organization data and privacy?', 'The server checks your organization and permissions before granting access. Financial reports are restricted to admins. Offline snapshots and queued movements are encrypted, and MIRA limits retrieval to authorized data. Keep your device private and use fictional data in demos.'],
+  ['What happens if I lose my internet connection?', 'You need a connection to sign in and sync initially. If you go offline later, supported stock movements stay in a persistent queue on your device. On reconnect, sync retries automatically, checks for duplicates and flags conflicting adjustments. MIRA needs a connection for new questions.'],
+  ['How does MIRA choose the right source of information?', 'LangGraph routes inventory questions to MongoDB tools, document questions to Qdrant and hybrid questions to both. Multiple checks cover access, evidence and calculations. Document citations let you inspect the passages behind an answer.'],
 ];
 
 function Navigation() {
@@ -111,34 +117,6 @@ function Preview() {
   </section>;
 }
 
-function Workflows() {
-  return <div className={wrap + ' grid gap-6 py-16 sm:py-24 lg:grid-cols-2'}>
-    <section id="mira" className="flex flex-col rounded-dialog bg-selected p-5 sm:p-9">
-      <p className={eyebrow + ' flex items-center gap-2'}><Sparkles size={19} aria-hidden /> Ask MIRA</p>
-      <h2 className="text-3xl font-semibold tracking-tight text-heading">Which items need a reorder?</h2>
-      <p className="mb-7 mt-3 leading-7 text-secondary">Ask about synced stock or compare it with supplier terms in a PDF. MIRA respects your access and keeps inventory read-only.</p>
-      <div className="mt-auto rounded-panel border border-edge bg-surface p-4 text-sm leading-6 shadow-card sm:p-6">
-        <p className="mb-4 text-xs font-medium text-muted">Illustrative conversation</p>
-        <p className="ml-auto w-fit rounded-dialog rounded-br-sm bg-brand px-4 py-2 text-on-brand">How many gel pens are left?</p>
-        <p className="mb-1 mt-5 text-xs font-semibold text-accent">Inventory lookup</p>
-        <p>You have <strong>4 gel pens</strong> left. That&rsquo;s 6 below your minimum of 10.</p>
-      </div>
-    </section>
-    <section id="offline" className="flex flex-col rounded-dialog border border-edge bg-canvas p-5 sm:p-9">
-      <p className={eyebrow + ' flex items-center gap-2'}><WifiOff size={19} aria-hidden />Offline workflow</p>
-      <h2 className="text-3xl font-semibold tracking-tight text-heading">Keep counting offline.</h2>
-      <p className="mb-7 mt-3 leading-7 text-secondary">Sync before heading to the stockroom. With stock management access, you can record changes on the same device during a connection drop.</p>
-      <ol className="mt-auto space-y-4 rounded-panel border border-edge bg-surface p-4 shadow-card sm:p-6">
-        {[[CloudCheck, 'Sync online', 'Save the latest inventory on your device.'], [WifiOff, 'Record a movement', 'Offline changes wait in the local queue.'], [Check, 'Reconnect and review', 'Check sync results and resolve conflicts.']].map(([Icon, title, copy]) =>
-          <li key={title} className="flex items-center gap-3 text-sm">
-            <Icon aria-hidden className="size-9 shrink-0 rounded-full bg-selected p-2 text-accent" />
-            <div><h3 className="font-semibold">{title}</h3><p className="text-secondary">{copy}</p></div>
-          </li>)}
-      </ol>
-    </section>
-  </div>;
-}
-
 export default function Home() {
   const { data: session, status } = useSession();
   const router = useRouter();
@@ -168,7 +146,8 @@ export default function Home() {
         </div>
       </section>
       <Preview />
-      <Workflows />
+      <OfflineShowcase wrap={wrap} heading={heading} eyebrow={eyebrow} />
+      <MiraShowcase wrap={wrap} heading={heading} eyebrow={eyebrow} />
       <section id="faq" className="border-t border-divider">
         <div className={wrap + ' grid gap-8 py-16 sm:py-20 lg:grid-cols-[1fr_1.4fr]'}>
           <h2 className={heading}>Common questions</h2>
@@ -191,9 +170,21 @@ export default function Home() {
     </main>
     <footer className={wrap + ' flex flex-wrap items-center justify-between gap-5 py-8 text-sm text-secondary'}>
       <Brand />
-      <p className="flex max-w-md items-center gap-3 text-xs leading-5"><Trophy aria-hidden size={19} className="shrink-0 text-warning" />
-        The original inventory project won Gold at the Flipr National Hackathon 2025. MIRA was added later.</p>
-      <div className="flex gap-5"><a className="hover:text-accent" href="#faq">FAQ</a><Link className="hover:text-accent" href="/auth/signin">Sign in</Link></div>
+      <div className="flex max-w-md items-center gap-3 text-sm leading-6">
+        <Trophy aria-hidden size={22} className={'shrink-0 ' + styles.gold} />
+        <p>This inventory management system won <strong className={styles.gold}>GOLD</strong> at the Flipr National Hackathon 2025.</p>
+      </div>
+      <div>
+        <p className="font-medium text-heading">Built by Altamash Rizwi</p>
+        <a href="https://rizwi.in" target="_blank" rel="noopener noreferrer" aria-label="Visit my portfolio (opens in a new tab)"
+          className="ui-focus inline-flex min-h-control items-center gap-1 rounded-control font-medium text-accent hover:underline">
+          Visit my portfolio <ArrowUpRight size={16} aria-hidden />
+        </a>
+      </div>
+      <div className="flex w-full flex-wrap items-center justify-between gap-x-4 border-t border-divider pt-4">
+        <small className="text-xs text-muted">&copy; {new Date().getFullYear()} Inventrix. All rights reserved.</small>
+        <div className="flex gap-5 [&_a]:inline-flex [&_a]:min-h-control [&_a]:items-center"><a className="hover:text-accent" href="#faq">FAQ</a><Link className="hover:text-accent" href="/auth/signin">Sign in</Link></div>
+      </div>
     </footer>
   </div>;
 }
