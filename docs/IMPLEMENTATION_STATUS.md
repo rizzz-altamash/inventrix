@@ -1,5 +1,9 @@
 # Implementation status
 
+## Phase 3E.1 | Recruiter README
+
+[README handover](PHASE_3E_RECRUITER_READINESS.md) records four local Chromium captures, diagram rendering, focused checks and open verification items. Hosted AI acceptance remains pending. Phase 3E.2 requires owner approval.
+
 ## Phase 4D | Backup, export and search reliability
 
 [Phase 4D evidence](PHASE_4_OFFLINE_REPORTS.md#phase-4d--backup-export-and-search-reliability) covers four inventory downloads, the scoped search APIs, local filtering and workspace navigation. Isolated production Chromium, disposable MongoDB, Calc import, 26 focused tests, 22 tenancy tests, lint and build checks passed. JSON remains a readable inventory export without system restore. Workspace search and CSV downloads require connectivity. Categories has no separate search field. See the report for fixture boundaries and unverified scenarios. Phase 3D stays closed and Phase 3E awaits owner approval. No deployment.
