@@ -1,8 +1,16 @@
 # Implementation status
 
+## Phase 3C.UI-7 | Operational pages
+
+The [operational pages handover](PHASE_3C_UI_REDESIGN.md#ui-7-operational-pages-handover) covers eight routes. The isolated build generated 46 pages, 77 tests passed and final ESLint was clean. Chromium covered both themes, staff restrictions and offline reloads with synthetic data. No release action. Await approval for UI-8.
+
+## Phase 3C.UI-6 | Inventory management
+
+The [inventory handover](PHASE_3C_UI_REDESIGN.md#ui-6-inventory-handover) covers stock levels, movement history and update dialogs. All 77 runner cases, ESLint and the isolated 46-page build passed. The final Chromium rerun verified Update button sizing at 16 widths in both themes, movement previews, retry and offline persistence. UI-6 is complete locally. UI-7 was subsequently approved. No release action.
+
 ## Phase 3C.UI-5 | Products
 
-The [UI-5 handover](PHASE_3C_UI_REDESIGN.md#ui-5-products-handover) covers product cards, threshold display, filters, detail tabs, creation, editing, archive and restore. The isolated build generated 46 pages. All 55 focused tests and ESLint passed. Chromium used synthetic inventory and mock write endpoints. No release action. Await approval for UI-6.
+The [UI-5 handover](PHASE_3C_UI_REDESIGN.md#ui-5-products-handover) covers product cards, threshold display, filters, detail tabs, creation, editing, archive and restore. The isolated build generated 46 pages. All 55 focused tests and ESLint passed. Chromium used synthetic inventory and mock write endpoints. No release action. UI-6 was subsequently approved.
 
 ## Phase 3C.UI-4 | Dashboard
 

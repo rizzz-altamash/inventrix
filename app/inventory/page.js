@@ -3,26 +3,40 @@
 import { reasons, signedChange, stockAfter, stockValue } from '@/lib/stockRules';
 
 import LoadError from '@/components/LoadError';
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { useSession } from 'next-auth/react';
 import { useInventoryContext } from '../../context/InventoryContext';
-import { motion } from 'framer-motion';
-import { 
-  ArrowUpIcon,
-  ArrowDownIcon,
-  ArrowPathIcon,
-  AdjustmentsHorizontalIcon,
-  ClockIcon,
-  UserIcon
-} from '@heroicons/react/24/outline';
+import { ArrowDownLeft, ArrowUpRight, ArrowRightLeft, SlidersHorizontal, Boxes, History, TriangleAlert, Wallet } from 'lucide-react';
+import { Modal } from '@/components/ui/Overlays';
+import { StockLabel } from '@/components/ProductStock.jsx';
 import Layout from '../../components/Layout/Layout';
 import Button from '../../components/ui/Button';
-import Input, { SearchInput } from '../../components/ui/Input';
+import Input, { SearchInput, Select, Textarea } from '../../components/ui/Input';
 import { DataTable } from '@/components/ui/Data';
-import { Card, MetricCard, SectionHeader, StatusBadge } from '@/components/ui/Surface';
+import { Card, PageHeader, SectionHeader, Badge } from '@/components/ui/Surface';
 import { LoadingState } from '@/components/ui/Feedback';
 import { formatDate, formatStockMoney } from '../../lib/utils';
 import { toast } from 'react-hot-toast';
+
+const types = {
+  in: ['Stock in', ArrowDownLeft, 'bg-success-soft text-success'],
+  out: ['Stock out', ArrowUpRight, 'bg-danger-soft text-danger'],
+  adjustment: ['Adjustment', SlidersHorizontal, 'bg-selected text-accent'],
+  transfer: ['Transfer', ArrowRightLeft, 'bg-info-soft text-info'],
+};
+
+function Metric({ icon: Icon, label, value, warning }) {
+  return <Card as="div" flush className="flex flex-col justify-between gap-2 p-3 sm:p-4">
+    <dt className="flex items-center justify-between gap-1 text-xs font-medium text-secondary xl:text-sm">
+      {label}
+      <span className={'grid size-7 shrink-0 place-items-center rounded-control sm:size-8 ' +
+        (warning ? 'bg-warning-soft text-warning' : 'bg-selected text-accent')}>
+        <Icon size={17} aria-hidden />
+      </span>
+    </dt>
+    <dd className="numeric text-xl font-semibold tracking-tight text-heading sm:text-2xl xl:text-3xl">{value}</dd>
+  </Card>;
+}
 
 const StockUpdateModal = ({ product, isOpen, onClose }) => {
   const { saveMovement } = useInventoryContext();
@@ -67,249 +81,88 @@ const StockUpdateModal = ({ product, isOpen, onClose }) => {
     catch { return 'Invalid quantity'; }
   };
 
-  const getTypeIcon = () => {
-    switch (formData.type) {
-      case 'in': return <ArrowUpIcon className="h-5 w-5 text-green-600" />;
-      case 'out': return <ArrowDownIcon className="h-5 w-5 text-red-600" />;
-      case 'adjustment': return <AdjustmentsHorizontalIcon className="h-5 w-5 text-blue-600" />;
-      case 'transfer': return <ArrowPathIcon className="h-5 w-5 text-purple-600" />;
-      default: return null;
-    }
-  };
-
   if (!isOpen) return null;
 
-  return (
-    <div className="fixed inset-0 backdrop-blur-sm bg-opacity-50 flex items-center justify-center z-50 p-4">
-      <motion.div
-        initial={{ opacity: 0, scale: 0.95 }}
-        animate={{ opacity: 1, scale: 1 }}
-        exit={{ opacity: 0, scale: 0.95 }}
-        className="bg-white rounded-2xl shadow-2xl w-full max-w-md max-h-[90vh] overflow-y-auto"
-      >
-        <div className="p-6 border-b border-gray-200">
-          <h2 className="text-xl font-bold text-gray-900">Update Stock</h2>
-          <p className="text-gray-600 mt-1">{product.name}</p>
+  return <Modal open={isOpen} onClose={onClose} busy={loading} title="Update stock"
+    description={product.name + ' / ' + product.sku}>
+    <form onSubmit={handleSubmit} className="space-y-4">
+      <fieldset>
+        <legend className="mb-2 text-sm font-medium">Movement type</legend>
+        <div className="grid grid-cols-2 gap-2">
+          {Object.entries(types).map(([key, [label, Icon]]) => (
+            <Button key={key} type="button" aria-pressed={formData.type === key}
+              variant="outline" className="gap-1.5 px-1 text-sm aria-pressed:border-focus aria-pressed:bg-selected aria-pressed:text-accent"
+              onClick={() => setFormData({ ...formData, type: key, reason: key === 'adjustment' ? 'count_adjustment' : '' })}>
+              <Icon size={16} aria-hidden />{label}
+            </Button>
+          ))}
         </div>
+      </fieldset>
+      {formData.type === 'transfer' && <p className="text-sm text-secondary">
+        Records one direction here. The other warehouse is not updated automatically.
+      </p>}
+      {formData.type === 'adjustment' && <p className="text-sm text-secondary">
+        Enter the counted total, including zero. This replaces the current balance.
+      </p>}
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Input type="number" label={formData.type === 'adjustment' ? 'New stock count' : 'Quantity'}
+          min={formData.type === 'adjustment' ? 0 : 1} step="1" required value={formData.quantity}
+          onChange={e => setFormData({ ...formData, quantity: e.target.value })} />
+        <Select label="Reason" required value={formData.reason}
+          onChange={e => setFormData({ ...formData, reason: e.target.value })}>
+          <option value="">Select a reason</option>
+          {reasons[formData.type].map(reason => <option key={reason} value={reason}>
+            {reason.replaceAll('_', ' ').replace(/\b\w/g, c => c.toUpperCase())}
+          </option>)}
+        </Select>
+      </div>
+      <div className="numeric grid grid-cols-2 gap-3 rounded-control bg-surface-secondary p-3 text-sm text-secondary [overflow-wrap:anywhere]">
+        <div>Current stock<strong className="block text-lg text-heading">{product.currentStock}</strong></div>
+        <div>New stock<output className="block text-lg font-semibold text-accent">{calculateNewStock()}</output></div>
+      </div>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Input label="Warehouse (optional)" maxLength={100} value={formData.location}
+          onChange={e => setFormData({ ...formData, location: e.target.value })} />
+        <Input label="Reference" placeholder="PO or invoice number" maxLength={100} value={formData.reference}
+          onChange={e => setFormData({ ...formData, reference: e.target.value })} />
+      </div>
+      <Textarea label="Notes" maxLength={500} rows={2} value={formData.notes}
+        onChange={e => setFormData({ ...formData, notes: e.target.value })} />
+      <div className="sticky bottom-0 flex gap-2 border-t border-divider bg-elevated pt-3 after:absolute after:inset-x-0 after:top-full after:h-panel after:bg-elevated">
+        <Button type="button" variant="outline" disabled={loading} onClick={onClose}>Cancel</Button>
+        <Button type="submit" loading={loading} className="flex-1 text-sm">{loading ? 'Updating...' : 'Update stock'}</Button>
+      </div>
+    </form>
+  </Modal>;
+};
 
-        <form onSubmit={handleSubmit} className="p-6 space-y-4">
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">
-              Movement Type
-            </label>
-            <div className="grid grid-cols-2 gap-2">
-              {[
-                { value: 'in', label: 'Stock In', icon: ArrowUpIcon, color: 'green' },
-                { value: 'out', label: 'Stock Out', icon: ArrowDownIcon, color: 'red' },
-                { value: 'adjustment', label: 'Adjustment', icon: AdjustmentsHorizontalIcon, color: 'blue' },
-                { value: 'transfer', label: 'Transfer', icon: ArrowPathIcon, color: 'purple' }
-              ].map(type => {
-                const Icon = type.icon;
-                return (
-                  <button
-                    key={type.value}
-                    type="button"
-                    onClick={() => setFormData({ ...formData, type: type.value, reason: type.value === 'adjustment' ? 'count_adjustment' : '' })}
-                    className={`p-3 rounded-xl border-2 transition-all duration-200 ${
-                      formData.type === type.value 
-                        ? `border-${type.color}-500 bg-${type.color}-50` 
-                        : 'border-gray-200 hover:border-gray-300'
-                    }`}
-                  >
-                    <Icon className={`h-5 w-5 mx-auto mb-1 ${
-                      formData.type === type.value ? `text-${type.color}-600` : 'text-gray-400'
-                    }`} />
-                    <div className={`text-xs font-medium ${
-                      formData.type === type.value ? `text-${type.color}-700` : 'text-gray-600'
-                    }`}>
-                      {type.label}
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          <Input
-            label={formData.type === 'adjustment' ? 'New stock count' : 'Quantity'}
-            type="number"
-            min={formData.type === 'adjustment' ? 0 : 1} step="1"
-            value={formData.quantity}
-            onChange={(e) => setFormData({ ...formData, quantity: e.target.value })}
-            required
-          />
-
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">
-              Reason
-            </label>
-            <select
-              value={formData.reason}
-              onChange={(e) => setFormData({ ...formData, reason: e.target.value })}
-              className="w-full border border-gray-300 rounded-xl px-4 py-3 focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-              required
-            >
-              <option value="">Select a reason</option>
-              {reasons[formData.type].map(reason => <option key={reason} value={reason}>
-                {reason.replaceAll('_', ' ').replace(/\b\w/g, c => c.toUpperCase())}
-              </option>)}
-            </select>
-          </div>
-
-          {formData.type === 'transfer' && <p className="text-sm text-slate-600">
-            Records one direction here. The other warehouse is not updated automatically.
-          </p>}
-          <Input
-            label="Warehouse (optional)" maxLength={100}
-            value={formData.location}
-            onChange={e => setFormData({ ...formData, location: e.target.value })}
-          />
-          <Input
-            label="Reference" maxLength={100}
-            value={formData.reference}
-            onChange={(e) => setFormData({ ...formData, reference: e.target.value })}
-            placeholder="PO#, Invoice#, etc."
-          />
-
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">
-              Notes
-            </label>
-            <textarea
-              value={formData.notes} maxLength={500}
-              onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
-              rows={3}
-              className="w-full border border-gray-300 rounded-xl px-4 py-3 focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-              placeholder="Additional notes..."
-            />
-          </div>
-
-          <div className="bg-gray-50 rounded-xl p-4">
-            <div className="flex items-center justify-between text-sm">
-              <span className="text-gray-600">Current Stock:</span>
-              <span className="font-medium text-gray-900">{product.currentStock}</span>
-            </div>
-            <div className="flex items-center justify-between text-sm mt-1">
-              <span className="text-gray-600">New Stock:</span>
-              <span className="font-medium text-gray-900">{calculateNewStock()}</span>
-            </div>
-          </div>
-
-          <div className="flex space-x-3 pt-4">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={onClose}
-              className="flex-1"
-            >
-              Cancel
-            </Button>
-            <Button
-              type="submit"
-              disabled={loading}
-              className="flex-1 flex items-center justify-center"
-            >
-              {getTypeIcon()}
-              <span className="ml-2">
-                {loading ? 'Updating...' : 'Update Stock'}
-              </span>
-            </Button>
-          </div>
-        </form>
-      </motion.div>
+function MovementCard({ movement }) {
+  const [label, Icon, tone] = types[movement.type] ?? ['Movement', History, 'bg-surface-secondary text-secondary'];
+  return <li className="flex gap-3 py-4 text-sm">
+    <span className={'grid size-8 shrink-0 place-items-center rounded-full ' + tone}><Icon size={17} aria-hidden /></span>
+    <div className="min-w-0 flex-1 space-y-1">
+      <div className="flex items-start justify-between gap-2 font-semibold text-heading">
+        <span>{movement.productId?.name || 'Unknown product'}</span>
+        <span className="numeric max-w-[45%]">{signedChange(movement)}</span>
+      </div>
+      <div className="flex flex-wrap justify-between gap-1 text-xs text-secondary">
+        <span className="font-mono">{movement.productId?.sku || 'N/A'}</span>
+        <span className="numeric">{movement.previousStock} &rarr; {movement.newStock}</span>
+      </div>
+      <div className="flex flex-wrap items-center gap-2 pt-1 text-xs text-secondary">
+        <span className="font-medium text-heading">{label}</span>
+        {movement.reason && <span className="capitalize">&middot; {movement.reason.replaceAll('_', ' ')}</span>}
+        {movement.pending && <Badge tone="warning">Pending sync</Badge>}
+      </div>
+      {movement.reference && <p className="text-xs text-secondary">Reference: {movement.reference}</p>}
+      {movement.notes && <p className="whitespace-pre-wrap text-xs text-secondary">{movement.notes}</p>}
+      <div className="flex flex-wrap justify-between gap-1 pt-1 text-xs text-muted">
+        <span>{movement.userId?.name || 'Unknown'}</span>
+        <span>{formatDate(movement.timestamp)}</span>
+      </div>
     </div>
-  );
-};
-
-const MovementCard = ({ movement }) => {
-  const getTypeColor = () => {
-    switch (movement.type) {
-      case 'in': return 'text-green-600 bg-green-100';
-      case 'out': return 'text-red-600 bg-red-100';
-      case 'adjustment': return 'text-blue-600 bg-blue-100';
-      case 'transfer': return 'text-purple-600 bg-purple-100';
-      default: return 'text-gray-600 bg-gray-100';
-    }
-  };
-
-  const getTypeIcon = () => {
-    switch (movement.type) {
-      case 'in': return <ArrowUpIcon className="h-4 w-4" />;
-      case 'out': return <ArrowDownIcon className="h-4 w-4" />;
-      case 'adjustment': return <AdjustmentsHorizontalIcon className="h-4 w-4" />;
-      case 'transfer': return <ArrowPathIcon className="h-4 w-4" />;
-      default: return null;
-    }
-  };
-
-  return (
-    <motion.div
-      whileHover={{ x: 4 }}
-      className="bg-white rounded-xl border border-gray-200 p-4 hover:shadow-md transition-all duration-200"
-    >
-      <div className="flex items-center justify-between mb-3">
-        <div className="flex items-center">
-          <div className={`p-2 rounded-lg ${getTypeColor()}`}>
-            {getTypeIcon()}
-          </div>
-          <div className="ml-3">
-            <h4 className="font-medium text-gray-900">
-              {movement.productId?.name || 'Unknown Product'}
-            </h4>
-            <p className="text-sm text-gray-500">
-              SKU: {movement.productId?.sku || 'N/A'}
-              {movement.pending && <span className="ml-2 font-medium text-amber-700">Pending sync</span>}
-            </p>
-          </div>
-        </div>
-        <div className="text-right">
-          <div className={`font-bold ${
-            movement.type === 'in' ? 'text-green-600' : 
-            movement.type === 'out' ? 'text-red-600' : 'text-gray-600'
-          }`}>
-            {signedChange(movement)}
-          </div>
-          <div className="text-xs text-gray-500">
-            {movement.previousStock} → {movement.newStock}
-          </div>
-        </div>
-      </div>
-
-      <div className="space-y-2 text-sm">
-        {movement.reason && (
-          <div className="flex items-center justify-between">
-            <span className="text-gray-500">Reason:</span>
-            <span className="capitalize text-gray-700">{movement.reason}</span>
-          </div>
-        )}
-        
-        {movement.reference && (
-          <div className="flex items-center justify-between">
-            <span className="text-gray-500">Reference:</span>
-            <span className="text-gray-700">{movement.reference}</span>
-          </div>
-        )}
-
-        <div className="flex items-center justify-between pt-2 border-t border-gray-100">
-          <div className="flex items-center text-gray-500">
-            <UserIcon className="h-4 w-4 mr-1" />
-            <span>{movement.userId?.name || 'Unknown'}</span>
-          </div>
-          <div className="flex items-center text-gray-500">
-            <ClockIcon className="h-4 w-4 mr-1" />
-            <span>{formatDate(movement.timestamp)}</span>
-          </div>
-        </div>
-
-        {movement.notes && (
-          <div className="pt-2 border-t border-gray-100">
-            <p className="text-gray-600 text-xs italic">{movement.notes}</p>
-          </div>
-        )}
-      </div>
-    </motion.div>
-  );
-};
+  </li>;
+}
 
 export default function InventoryPage() {
   const { data } = useSession();
@@ -348,113 +201,81 @@ export default function InventoryPage() {
 
   return (
     <Layout>
-      <div className="space-y-6">
-        {/* Header */}
-        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between">
-          <div>
-            <h1 className="text-3xl font-bold text-gray-900">Inventory Management</h1>
-            <p className="text-gray-600 mt-1">
-              Track stock levels and manage inventory movements
-            </p>
-          </div>
-        </div>
-
-        {/* Quick Stats */}
-        <div className="grid grid-cols-2 gap-3 md:grid-cols-4 md:gap-4">
-          <MetricCard label="Total Products" value={totalProductsCount} />
-          <MetricCard label="Low stock incl. zero" value={lowStockProductsCount} />
-          <MetricCard label="Loaded movements" value={sortedMovements.length} />
-          <MetricCard label="Stock at selling price" value={formatStockMoney(totalValue, data?.user?.currency)} />
-        </div>
-
-        <div className="grid grid-cols-1 xl:grid-cols-2 gap-8">
-          {/* Products Table */}
-          <Card flush>
+      <div className="relative space-y-4 xl:space-y-5">
+        <PageHeader title="Inventory" description="Stock levels include pending changes until sync confirms them." />
+        <dl aria-label="Inventory overview" className="grid grid-cols-2 gap-3 md:grid-cols-4 xl:gap-4">
+          <Metric icon={Boxes} label="Total products" value={totalProductsCount.toLocaleString()} />
+          <Metric icon={TriangleAlert} warning label="Low stock incl. zero" value={lowStockProductsCount.toLocaleString()} />
+          <Metric icon={History} label="Loaded movements" value={sortedMovements.length.toLocaleString()} />
+          <Metric icon={Wallet} label="Stock at selling price" value={formatStockMoney(totalValue, data?.user?.currency)} />
+        </dl>
+        <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] xl:gap-5">
+          <Card flush className="[&_[role=region]]:relative [&_[role=region]]:max-h-[60dvh] sm:[&_thead]:sticky sm:[&_thead]:top-0 sm:[&_th]:px-3 sm:[&_td]:px-3 sm:[&_th]:whitespace-nowrap">
             <div className="space-y-3 p-panel">
-              <SectionHeader title="Stock Levels" />
-              <SearchInput aria-label="Search products" placeholder="Search products..."
-                value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} />
+              <SectionHeader title="Stock levels">
+                <span role="status" className="numeric text-xs text-secondary">{filteredProducts.length} of {totalProductsCount}</span>
+              </SectionHeader>
+              <SearchInput aria-label="Search products" placeholder="Search by name or SKU"
+                value={searchTerm} onChange={e => setSearchTerm(e.target.value)} />
             </div>
             <DataTable caption="Stock levels by product" compact>
               <thead>
                 <tr>
                   <th scope="col">Product</th>
-                  <th scope="col">Stock</th>
+                  <th scope="col" className="text-right">Stock</th>
                   <th scope="col">Status</th>
-                  <th scope="col">Action</th>
+                  {canManage && <th scope="col" className="text-right">Action</th>}
                 </tr>
               </thead>
               <tbody>
-                {filteredProducts.map((product) => {
-                  const isLowStock = product.currentStock <= product.minimumStock;
-                  const isOutOfStock = product.currentStock === 0;
-
-                  return (
-                    <tr key={product._id}>
-                      <td className="sm:min-w-36">
-                        <div>
-                          <div className="font-medium text-gray-900">{product.name}</div>
-                          <div className="text-sm text-gray-500">SKU: {product.sku}</div>
-                        </div>
-                      </td>
-                      <td className="numeric sm:min-w-20">
-                        <span className="text-xs text-secondary sm:hidden">Stock</span>
-                        <div className="text-sm text-gray-900">{product.currentStock}</div>
-                        <div className="text-xs text-gray-500">
-                          Min: {product.minimumStock}
-                        </div>
-                      </td>
-                      <td className="whitespace-nowrap">
-                        <StatusBadge tone={isOutOfStock ? 'danger' : isLowStock ? 'warning' : 'success'}>
-                          {isOutOfStock ? 'Out of Stock' : isLowStock ? 'Low Stock' : 'In Stock'}
-                        </StatusBadge>
-                      </td>
-                      <td>
-                        <Button
-                          aria-label={`Update stock for ${product.name}`}
-                          disabled={!canManage}
-                          size="sm"
-                          onClick={() => handleStockUpdate(product)}
-                        >
+                {filteredProducts.map(product => (
+                  <tr key={product._id}>
+                    <td className="sm:min-w-32">
+                      <div className="font-semibold text-heading">{product.name}</div>
+                      <div className="mt-1 font-mono text-xs text-secondary">{product.sku}</div>
+                    </td>
+                    <td className="numeric sm:min-w-20">
+                      <div className="text-right font-semibold text-heading"><span className="sr-only sm:hidden">Stock </span>{product.currentStock}</div>
+                      <div className="mt-1 text-right text-xs text-secondary">Min {product.minimumStock}</div>
+                    </td>
+                    <td className="whitespace-nowrap"><StockLabel product={product} /></td>
+                    {canManage && <td>
+                      <div className="flex justify-end">
+                        <Button aria-label={'Update stock for ' + product.name} aria-haspopup="dialog"
+                          variant="secondary" size="sm" className="shrink-0 whitespace-nowrap text-sm" onClick={() => handleStockUpdate(product)}>
                           Update
                         </Button>
-                      </td>
-                    </tr>
-                  );
-                })}
+                      </div>
+                    </td>}
+                  </tr>
+                ))}
                 {!filteredProducts.length && <tr>
-                  <td colSpan={4} className="text-center text-secondary">No products found</td>
+                  <td colSpan={canManage ? 4 : 3}>
+                    <div className="py-6 text-center text-secondary">
+                      {searchTerm ? 'No matching products' : 'No products loaded'}
+                      {searchTerm && <Button variant="ghost" className="mx-auto block text-sm text-accent" onClick={() => setSearchTerm('')}>Clear search</Button>}
+                    </div>
+                  </td>
                 </tr>}
               </tbody>
             </DataTable>
           </Card>
-
-          {/* Recent Movements */}
-          <div className="bg-white rounded-2xl shadow-sm border border-gray-100">
-            <div className="p-6 border-b border-gray-200">
-              <h2 className="text-xl font-bold text-gray-900">Loaded movements</h2>
-              <p className="text-gray-600 mt-1">Latest inventory transactions</p>
+          <Card flush>
+            <div className="border-b border-divider p-panel">
+              <SectionHeader title="Movement history" />
+              <p className="mt-1 text-sm text-secondary">Latest changes to loaded stock</p>
             </div>
-            
-            <div className="p-6 space-y-4 max-h-96 overflow-y-auto">
-              {sortedMovements.length > 0 ? (
-                sortedMovements.map((movement) => (
-                  <MovementCard key={movement._id} movement={movement} />
-                ))
-              ) : (
-                <div className="text-center py-8">
-                  <div className="text-gray-400 mb-2">No movements found</div>
-                  <div className="text-sm text-gray-500">
-                    Stock movements will appear here
-                  </div>
-                </div>
-              )}
-            </div>
-          </div>
+            {sortedMovements.length ? (
+              <ol aria-label="Stock movements" tabIndex={0}
+                className="ui-focus max-h-[60dvh] divide-y divide-divider overflow-y-auto px-panel focus-visible:-outline-offset-2">
+                {sortedMovements.map(movement => <MovementCard key={movement._id} movement={movement} />)}
+              </ol>
+            ) : <p className="p-panel text-center text-sm text-secondary">No stock movements loaded yet.</p>}
+          </Card>
         </div>
 
         {/* Stock Update Modal */}
-        {isModalOpen && selectedProduct && (
+        {canManage && isModalOpen && selectedProduct && (
           <StockUpdateModal
             product={selectedProduct}
             isOpen={isModalOpen}

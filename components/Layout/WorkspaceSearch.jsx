@@ -31,7 +31,7 @@ export default function WorkspaceSearch() {
   }
 
   return <>
-    <button type="button" aria-label="Search workspace" aria-haspopup="dialog" aria-keyshortcuts="Control+k Meta+k"
+    <button id="workspace-search-trigger" type="button" aria-label="Search workspace" aria-haspopup="dialog" aria-keyshortcuts="Control+k Meta+k"
       onClick={() => setOpen(true)}
       className="ui-focus flex size-control shrink-0 items-center justify-center gap-2 rounded-control text-secondary hover:bg-selected md:w-full md:justify-start md:border md:border-edge md:bg-surface-secondary md:px-3">
       <Search size={18} aria-hidden className="shrink-0" />

@@ -4,16 +4,36 @@ import { Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
 import Layout from '../../components/Layout/Layout';
 
+import { Search } from 'lucide-react';
+import { useSearch } from '@/context/SearchContext';
+import { useAuth } from '@/hooks/useAuth';
+import { canNavigate } from '@/components/Layout/navigation';
+import { PageHeader, Card } from '@/components/ui/Surface';
+import { EmptyState, LoadingState } from '@/components/ui/Feedback';
+import Button from '@/components/ui/Button';
+
 function SearchResults() {
   const searchParams = useSearchParams();
-  const query = searchParams.get('q');
+  const query = searchParams.get('q')?.trim() || '';
+  const { session } = useAuth(['view_inventory']);
+  const { handleSearchChange, setShowResults } = useSearch();
+  if (!canNavigate(session?.user, 'view_inventory')) return <LoadingState label="Checking access" />;
+
+  function openSearch() {
+    setShowResults(false);
+    handleSearchChange(query);
+    document.getElementById('workspace-search-trigger')?.click();
+  }
 
   return (
-    <div>
-      <h1 className="text-2xl font-bold">Search Results</h1>
-      <p className="mt-2">
-        Showing results for: <strong>{query}</strong>
-      </p>
+    <div className="space-y-5">
+      <PageHeader title="Search" />
+      <Card className="[overflow-wrap:anywhere]">
+        <EmptyState icon={Search} title={query || 'Search your workspace'}
+          description="Open workspace search to see matching products, categories and SKUs.">
+          <Button onClick={openSearch} aria-haspopup="dialog">Open workspace search</Button>
+        </EmptyState>
+      </Card>
     </div>
   );
 }
@@ -21,7 +41,7 @@ function SearchResults() {
 export default function SearchPage() {
   return (
     <Layout>
-      <Suspense fallback={<div>Loading...</div>}>
+      <Suspense fallback={<LoadingState label="Loading search" />}>
         <SearchResults />
       </Suspense>
     </Layout>

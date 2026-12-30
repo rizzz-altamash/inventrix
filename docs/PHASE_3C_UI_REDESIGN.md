@@ -22,7 +22,7 @@ UI-0 was a read-only audit. UI-1 was approved at `89f976b` on a clean main branc
 | UI-3 | Shell, branding, navigation, sync, workspace and profile controls | See application shell handover below. |
 | UI-4 | /dashboard | See dashboard handover below |
 | UI-5 | /products | See products handover below |
-| UI-6 | /inventory | Inventory readers, authorized stock updates, offline shell |
+| UI-6 | /inventory | See inventory handover below |
 | UI-7 | /activities, /settings/backup | Offline shells, restricted exports |
 | UI-7 | /categories, /team, /reports | Category permission, organization admin, admin respectively |
 | UI-7 | /search, /settings/notifications, /unauthorized | Workspace query display, personal preferences, restricted access |
@@ -33,6 +33,48 @@ UI-0 was a read-only audit. UI-1 was approved at `89f976b` on a clean main branc
 | UI-11 | All 18 routes and fallback states | Full acceptance and performance review |
 
 Explicit offline shells support reload of the access gate. Individual operations still depend on their existing authorization and connectivity requirements. Keep API responses network-only. Preserve warnings about stale snapshots and pending edits. The existing search results page only echoes the query. Functional search expansion needs separate approval.
+
+## UI-7 operational pages handover
+
+- Activities and Categories use shared controls, responsive summaries and dialogs. Movement details retain signed changes and sync status. Categories wait for access and offer retry on load failure.
+- Team and components/organizations/JoiningCode.jsx retain organization checks, read-only demo restrictions, membership confirmations and code rotation. ReportsClient.jsx keeps the existing financial definitions and admin guard. Wide charts scroll locally and the low-stock card opens a dialog.
+- Backup and notification settings retain export restrictions, privacy warnings and preference saving. Unauthorized links back to the dashboard. Search passes the displayed query to the existing dialog via the trigger in components/Layout/WorkspaceSearch.jsx. No new results API, role, route or dependency.
+- Review the page files for the eight UI-7 routes above alongside the two shared components. Keep earlier uncommitted UI-6 changes separate when staging.
+
+### UI-7 verification
+
+- Isolated Next.js production build generated 46 pages. Removed an unused Activities lint directive and trailing whitespace after the source copy. Final full ESLint and git diff --check passed. The build reported stale Browserslist data. No dependency updates.
+- 55 focused browser, recovery, authorization, reporting and stock tests passed. Another 22 passed with a disposable MongoDB replica.
+- Local Chromium with mock APIs checked 320, 390, 768, 1280 and 1440 px in both themes on all eight routes. No page overflow or runtime errors observed. Inspected activity filters and detail, category creation, team rejection confirmation, report chart and low-stock dialog, search prefill and match. Activities and Backup reloaded offline. Staff without export access saw no CSV action, disabled downloads and restricted Team and Reports.
+- Manual follow-up in a test workspace: verify category edits, code rotation and membership approval, CSV and JSON contents, preference persistence and chart touch scrolling. No live writes, real email delivery, physical devices or cross-browser verification.
+- Suggested commit `feat(ui): redesign operational pages and workspace settings`. No commit or deployment. Await approval for UI-8 to synchronize MIRA with workspace themes and tokens while preserving assistant behavior.
+
+## UI-6 inventory handover
+
+Approved on clean main at `2d9a7de`. Implementation is limited to `app/inventory/page.js`. Installed Next 15.5.31, Tailwind 4.1.11 and Lucide 0.525.0 match the lockfile. No dependency or configuration changes.
+
+- Four metrics retain the loaded totals and selling-price valuation. Stock levels use the shared compact table and product status component. Zero takes priority over the inclusive minimum. Search remains local to product names and SKUs. Read-only users have no update column. The panels stack below 1280px and scroll independently to keep movement history accessible with long catalogs.
+- The existing shared modal presents four movement types, allowed reasons, quantity, warehouse, reference, notes and a live balance preview. Transfers affect only the recorded direction. Adjustments accept an absolute count including zero and still submit the observed balance as expected stock. The existing stockAfter, saveMovement, receipt, replay and conflict handling paths are unchanged.
+- History retains the latest-first order, actor, timestamp, reason, reference and notes. Each row labels the movement and shows the signed delta, before and after counts and pending sync state. No changes to server permissions, databases, offline storage, worker, AI or other screens.
+
+### UI-6 verification
+
+Run from Git Bash with local Chromium, the Python test environment and a disposable MongoDB binary configured for the replica fixture.
+
+```bash
+node --test --test-concurrency=1 tests/browser/ui.test.mjs tests/browser/theme.test.mjs tests/browser/offline.test.mjs tests/ai/recovery.test.mjs tests/security/authorization.test.mjs tests/browser/chat.test.mjs tests/browser/navigation.test.mjs tests/browser/dashboard.test.mjs tests/security/stockRules.test.mjs tests/security/reporting.test.mjs tests/browser/products.test.mjs
+node --test tests/database/tenancy.test.mjs
+node node_modules/eslint/bin/eslint.js --ext .js,.jsx,.mjs app components hooks context lib models scripts tests --no-cache
+git diff --check
+```
+
+All 55 focused cases and 22 MongoDB replica runner cases passed. Coverage includes stale adjustments, competing sales, rollback, idempotent retries, transfers and tenant isolation. ESLint and the 46-page isolated Next production build passed. The build used a disposable local database, generated credentials and the existing Geist downloads. Node module-type and Browserslist age warnings remain.
+
+- Chromium used synthetic inventory and locally served production output. Both themes were checked at 16 viewport sizes from 320 to 3440px. The dialog was checked at 320, 390, 740 landscape, 768 and 1440px. Early inspection caught wrapping Update labels in the stock table. The fix prevents shrinking and wrapping and reduces table padding. The post-fix rerun on a fresh production build checked 14 Update buttons at each of 16 widths in both themes. All 448 labels occupied one line and stayed inside their table cells. The sampled first button measured 71 by 44 CSS pixels through 740px and 71 by 36 from 768px. No measured page overflow, console errors or hydration warnings. Empty inventory and retry after a simulated 503 also passed. Local screenshots in `.next/ui6-inventory/` are ignored build artifacts.
+- Checked SKU filtering, clearing an empty search, keyboard focus return and an unsaved zero adjustment across theme changes. From 18 units, the preview showed 21 for a purchase of three, 15 for a sale of three, invalid quantity for a sale of 20, 20 and 16 for transfers of two in each direction and zero for a count of zero.
+- A read-only fixture had no Update controls. A staff manager queued nine units on a zero-stock product while disconnected. Offline reload retained the new balance, pending marker, reference and notes. Appearance switching preserved the pending movement.
+- For manual review, use isolated accounts to compare read-only and management access. Check a long SKU, movement preview, transfer warning and adjustment to zero. Queue an offline update, reconnect and verify one confirmed movement. Browser testing did not replay this specific fixture against a live server. No physical device, Safari, screen reader or complete historical suite run. No real environment files, credentials, persistent databases, cloud resources or deployment settings changed.
+- No commit. Suggested commit `feat(ui): redesign inventory stock levels, movement history and update dialog`. UI-7 was subsequently approved.
 
 ## UI-5 products handover
 
@@ -60,7 +102,7 @@ Chromium inspected production output with temporary profiles, synthetic records 
 - Exercised name and SKU search, pagination, empty results, category filtering, reset, details, keyboard tab navigation, product editing and creation. Captured PUT, POST, DELETE and restore PATCH in the local fixture. Cancelling archive issued no request. An inventory manager's edit omitted both cost and stock. Neither staff role showed saved cost or margin. A read-only account saw view controls only. A worker-controlled offline reload allowed name search, appearance change and product viewing.
 - Manual review should use isolated accounts and a disposable database. Confirm keyboard and touch navigation, validate thresholds, create a unique SKU, change supplier details and verify persistence. Cancel then confirm archive, restore from Archived products and confirm the original SKU. Compare admin, inventory manager and read-only staff. Verify offline product viewing and reconnect before category requests or writes.
 - The visual fixture captured requests without persisting changes to a real database. No physical phone, Safari, screen reader, hosted service or full historical suite was exercised. No real credentials, environment files, persistent databases, cloud services or deployment settings changed. No commit.
-- Suggested commit `feat(ui): redesign product cards, details and management dialogs`. UI-6 inventory management requires approval.
+- Suggested commit `feat(ui): redesign product cards, details and management dialogs`. UI-6 was subsequently approved.
 
 ## UI-4 dashboard handover
 

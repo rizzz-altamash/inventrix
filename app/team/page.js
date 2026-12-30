@@ -2,7 +2,10 @@
 
 import { useEffect, useState } from 'react';
 import { useSession } from 'next-auth/react';
-import { UsersIcon } from '@heroicons/react/24/outline';
+import { Card, Avatar, PageHeader } from '@/components/ui/Surface';
+import { EmptyState, LoadingState } from '@/components/ui/Feedback';
+import { Textarea } from '@/components/ui/Input';
+import { Users, RefreshCw } from 'lucide-react';
 import Layout from '@/components/Layout/Layout';
 import JoiningCode from '@/components/organizations/JoiningCode';
 import LoadError from '@/components/LoadError';
@@ -15,8 +18,8 @@ const labels = {
   view_inventory: 'View inventory', manage_inventory: 'Manage inventory',
   manage_categories: 'Manage categories', export_data: 'Export data'
 };
-const button = 'rounded-lg border border-slate-300 px-4 py-2 font-semibold hover:border-indigo-500 disabled:opacity-50';
-const primary = 'rounded-lg bg-indigo-700 px-4 py-2 font-semibold text-white hover:bg-indigo-800 disabled:opacity-50';
+const button = 'ui-focus min-h-control rounded-control border border-edge-strong bg-surface px-3 text-sm font-medium hover:bg-selected disabled:opacity-50';
+const primary = 'ui-focus min-h-control rounded-control bg-brand px-3 text-sm font-semibold text-on-brand hover:bg-brand-hover disabled:opacity-50';
 
 function Member({ member, status, refresh, readOnly }) {
   const request = useWorkspaceFetch();
@@ -48,20 +51,25 @@ function Member({ member, status, refresh, readOnly }) {
   }
 
   return (
-    <article className="min-w-0 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-      <h2 className="break-words text-lg font-semibold text-slate-900">{member.name || 'Inactive account'}</h2>
-      <p className="break-all">{member.email}</p>
-      <p className="mt-1 text-slate-500">
+    <Card as="article">
+      <div className="flex items-center gap-3">
+        <Avatar name={member.name} />
+        <div className="min-w-0">
+          <h2 className="font-semibold text-heading">{member.name || 'Inactive account'}</h2>
+          <p className="text-secondary">{member.email}</p>
+        </div>
+      </div>
+      <p className="mt-3 text-xs text-secondary">
         {member.department && member.department + ' / '}Requested {new Date(member.requestedAt).toLocaleDateString()}
       </p>
       {member.reason && <p className="mt-3 break-words">Reason: {member.reason}</p>}
       {member.email && status !== 'rejected' && (
-        <fieldset disabled={busy || readOnly} className="mt-4 space-y-4">
+        <fieldset disabled={busy || readOnly} className="mt-4 min-w-0 space-y-4">
           {(pending || active) && !confirm && (
-            <div className="grid gap-3 rounded-xl bg-slate-50 p-4 sm:grid-cols-2">
+            <div className="grid gap-x-2 rounded-control bg-surface-secondary px-3 py-1 sm:grid-cols-2">
               {staffPermissions.map(value => (
-                <label key={value} className="flex items-center gap-2">
-                  <input type="checkbox" className="size-4 accent-indigo-700" disabled={value === 'view_inventory'}
+                <label key={value} className="flex min-h-control items-center gap-2">
+                  <input type="checkbox" className="ui-focus size-4 shrink-0 accent-brand" disabled={value === 'view_inventory'}
                     checked={permissions.includes(value)} onChange={event => setPermissions(event.target.checked
                       ? [...permissions, value] : permissions.filter(p => p !== value))} />
                   {labels[value]}
@@ -72,13 +80,11 @@ function Member({ member, status, refresh, readOnly }) {
           {confirm ? (
             <div className="space-y-3">
               {confirm === 'reject' ? (
-                <label className="block">Reason shared with applicant (optional)
-                  <textarea className="mt-1 block w-full rounded-lg border p-2" maxLength={300}
-                    value={reason} onChange={event => setReason(event.target.value)} />
-                </label>
+                <Textarea label="Reason shared with applicant (optional)" maxLength={300}
+                  value={reason} onChange={event => setReason(event.target.value)} />
               ) : <p>Suspend access to this organization? Other memberships will stay active.</p>}
               <div className="flex flex-wrap gap-2">
-                <button className={button + ' text-red-700'} onClick={() => submit(confirm)}>
+                <button className={button + ' text-danger'} onClick={() => submit(confirm)}>
                   {confirm === 'reject' ? 'Confirm rejection' : 'Confirm suspension'}
                 </button>
                 <button className={button} onClick={() => setConfirm('')}>Cancel</button>
@@ -89,15 +95,15 @@ function Member({ member, status, refresh, readOnly }) {
               {pending && <button className={primary} onClick={() => submit('approve')}>Approve</button>}
               {active && <button className={primary} onClick={() => submit('permissions')}>Save permissions</button>}
               {status === 'suspended' && <button className={primary} onClick={() => submit('reactivate')}>Reactivate</button>}
-              {(pending || active) && <button className={button + ' text-red-700'}
+              {(pending || active) && <button className={button + ' text-danger'}
                 onClick={() => setConfirm(pending ? 'reject' : 'suspend')}>{pending ? 'Reject' : 'Suspend'}</button>}
             </div>
           )}
           {busy && <p role="status">Saving...</p>}
-          {error && <p role="alert" className="text-red-700">{error}</p>}
+          {error && <p role="alert" className="text-danger">{error}</p>}
         </fieldset>
       )}
-    </article>
+    </Card>
   );
 }
 
@@ -137,16 +143,14 @@ function Team({ user }) {
   }, [request, status, page, revision]);
 
   return (
-    <div className="mx-auto max-w-5xl space-y-5 text-sm text-slate-700">
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <div className="min-w-0">
-          <h1 className="flex items-center gap-2 text-2xl font-bold text-slate-900"><UsersIcon className="size-7 text-indigo-700" />Team</h1>
-          <p className="break-words">Review staff access for {user.organizationName}.</p>
-        </div>
-        <button className={button} onClick={() => refresh()}>Refresh</button>
-      </header>
+    <div className="space-y-4 text-sm text-content">
+      <PageHeader title="Team" description={'Review staff access for ' + user.organizationName}>
+        <button className={button + ' inline-flex shrink-0 items-center justify-center gap-2'} onClick={() => refresh()}>
+          <RefreshCw size={16} aria-hidden />Refresh
+        </button>
+      </PageHeader>
       <JoiningCode user={user} manage />
-      <div className="flex flex-wrap gap-2">
+      <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
         {Object.entries(tabs).map(([key, text]) => (
           <button key={key} aria-pressed={key === status} className={key === status ? primary : button}
             onClick={() => { setPage(1); setStatus(key); refresh(); }}>
@@ -154,14 +158,14 @@ function Team({ user }) {
           </button>
         ))}
       </div>
-      {message && <p role="status" className="rounded-xl bg-indigo-50 p-3 text-indigo-900">{message}</p>}
-      {failed ? <LoadError label="team" retry={refresh} /> : !data ? <p role="status">Loading team...</p> :
+      {message && <p role="status" className="rounded-control bg-selected p-3 text-accent">{message}</p>}
+      {failed ? <LoadError label="team" retry={refresh} /> : !data ? <LoadingState label="Loading team" /> :
         data.members.length ? (
-          <div className="grid gap-4 lg:grid-cols-2">
+          <div className="grid gap-4 xl:grid-cols-2">
             {data.members.map(member => <Member readOnly={user.publicDemo} key={member.membershipId} member={member} status={status} refresh={refresh} />)}
           </div>
-        ) : <p className="rounded-xl bg-white p-8 text-center">No {tabs[status].toLowerCase()} staff requests.</p>}
-      {data?.pages > 1 && <div className="flex items-center justify-center gap-3">
+        ) : <EmptyState icon={Users} title={'No ' + tabs[status].toLowerCase() + ' members'} description="Staff matching this status will appear here." />}
+      {data?.pages > 1 && <div className="flex flex-wrap items-center justify-center gap-3">
         <button className={button} disabled={page === 1} onClick={() => { setPage(page - 1); refresh(); }}>Previous</button>
         {page} / {data.pages}
         <button className={button} disabled={page >= data.pages} onClick={() => { setPage(page + 1); refresh(); }}>Next</button>

@@ -3,16 +3,9 @@
 import useWorkspaceFetch from '@/hooks/useWorkspaceFetch';
 import { useState, useEffect, useCallback } from 'react';
 import { useAuth } from '../../hooks/useAuth';
-import { motion, AnimatePresence } from 'framer-motion';
-import { 
-  PlusIcon,
-  PencilIcon,
-  TrashIcon,
-  SwatchIcon,
-  TagIcon,
-  ChartBarIcon,
-  ExclamationTriangleIcon
-} from '@heroicons/react/24/outline';
+import { Pencil, Trash2, Plus, Palette } from 'lucide-react';
+import { Card, StatusBadge } from '@/components/ui/Surface';
+import LoadError from '@/components/LoadError';
 import Layout from '../../components/Layout/Layout';
 import Button from '../../components/ui/Button';
 import Input, { Checkbox, Textarea } from '../../components/ui/Input';
@@ -22,77 +15,27 @@ import { Modal } from '@/components/ui/Overlays';
 import { toast } from 'react-hot-toast';
 import { cn } from '../../lib/utils';
 
-const CategoryCard = ({ category, onEdit, onDelete }) => {
-  return (
-    <motion.div
-      whileHover={{ y: -4, scale: 1.02 }}
-      whileTap={{ scale: 0.98 }}
-      className="bg-white rounded-2xl shadow-lg border border-gray-100 p-6 hover:shadow-xl transition-all duration-300 cursor-pointer group"
-    >
-      <div className="flex items-center justify-between mb-4">
-        <div className="flex items-center">
-          <div 
-            className="w-12 h-12 rounded-xl flex items-center justify-center text-white text-xl font-bold shadow-md"
-            style={{ backgroundColor: category.color }}
-          >
-            {category.icon || '📦'}
-          </div>
-          <div className="ml-4">
-            <h3 className="text-xl font-bold text-gray-900 group-hover:text-gray-800 transition-colors">
-              {category.name}
-            </h3>
-            <p className="text-sm text-gray-600 group-hover:text-gray-700 transition-colors">
-              {category.description || 'No description'}
-            </p>
-          </div>
-        </div>
-        <div className="flex space-x-2">
-          <motion.button
-            whileHover={{ scale: 1.1 }}
-            whileTap={{ scale: 0.9 }}
-            onClick={() => onEdit(category)}
-            className="p-2 text-gray-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
-          >
-            <PencilIcon className="h-5 w-5" />
-          </motion.button>
-          <motion.button
-            whileHover={{ scale: 1.1 }}
-            whileTap={{ scale: 0.9 }}
-            onClick={() => onDelete(category)}
-            className="p-2 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"
-          >
-            <TrashIcon className="h-5 w-5" />
-          </motion.button>
-        </div>
+function CategoryCard({ category, onEdit, onDelete }) {
+  return <Card as="article" className="flex flex-col gap-3">
+    <div className="flex items-center gap-3">
+      <span className="grid size-10 shrink-0 place-items-center rounded-control text-xl" style={{ backgroundColor: category.color }}>
+        {category.icon || <Palette size={18} aria-hidden />}
+      </span>
+      <div className="min-w-0">
+        <h2 className="font-semibold text-heading">{category.name}</h2>
+        <p className="numeric text-xs text-secondary">{category.productCount || 0} products</p>
       </div>
-
-      <div className="grid grid-cols-2 gap-4">
-        <div className="bg-gray-50 rounded-lg p-3">
-          <div className="flex items-center mb-1">
-            <TagIcon className="h-4 w-4 text-gray-500 mr-1" />
-            <span className="text-xs text-gray-500">Products</span>
-          </div>
-          <p className="text-lg font-bold text-gray-900">
-            {category.productCount || 0}
-          </p>
-        </div>
-        <div className="bg-gray-50 rounded-lg p-3">
-          <div className="flex items-center mb-1">
-            <ChartBarIcon className="h-4 w-4 text-gray-500 mr-1" />
-            <span className="text-xs text-gray-500">Status</span>
-          </div>
-          <span className={`inline-flex px-2 py-1 text-xs font-medium rounded-full ${
-            category.isActive 
-              ? 'bg-green-100 text-green-800' 
-              : 'bg-red-100 text-red-800'
-          }`}>
-            {category.isActive ? 'Active' : 'Inactive'}
-          </span>
-        </div>
+    </div>
+    <p className="flex-1 text-sm text-secondary">{category.description || 'No description'}</p>
+    <div className="flex flex-wrap items-center justify-between border-t border-divider pt-2">
+      <StatusBadge tone={category.isActive ? 'success' : 'neutral'}>{category.isActive ? 'Active' : 'Inactive'}</StatusBadge>
+      <div className="flex">
+        <Button variant="ghost" className="px-3" aria-label={'Edit ' + category.name} onClick={() => onEdit(category)}><Pencil size={16} /></Button>
+        <Button variant="ghost" className="px-3 text-danger enabled:hover:bg-danger-soft" aria-label={'Delete ' + category.name} onClick={() => onDelete(category)}><Trash2 size={16} /></Button>
       </div>
-    </motion.div>
-  );
-};
+    </div>
+  </Card>;
+}
 
 const CategoryModal = ({ category, isOpen, onClose, onSave }) => {
   const workspaceFetch = useWorkspaceFetch();
@@ -168,7 +111,7 @@ const CategoryModal = ({ category, isOpen, onClose, onSave }) => {
   };
 
   return (
-    <Modal open={isOpen} onClose={onClose} title={category ? 'Edit Category' : 'Add New Category'}>
+    <Modal busy={loading} open={isOpen} onClose={onClose} title={category ? 'Edit Category' : 'Add New Category'}>
       <form onSubmit={handleSubmit} className="space-y-4">
         <Input
           label="Category Name"
@@ -252,31 +195,35 @@ const CategoryModal = ({ category, isOpen, onClose, onSave }) => {
 
 export default function CategoriesPage() {
   const workspaceFetch = useWorkspaceFetch();
-  const { session } = useAuth(['manage_categories']); // Categories manage करने के लिए permission
+  const { session } = useAuth(['manage_categories']);
+  const canManage = session?.user?.role === 'admin' || session?.user?.permissions?.includes('manage_categories');
   const [categories, setCategories] = useState([]);
   const [selectedCategory, setSelectedCategory] = useState(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [loading, setLoading] = useState(true);
 
+  const [failed, setFailed] = useState(false);
   const fetchCategories = useCallback(async () => {
+    setFailed(false);
+    setLoading(true);
     try {
       const response = await workspaceFetch('/api/categories');
       if (response.ok) {
         const data = await response.json();
         setCategories(data);
       } else {
-        toast.error('Failed to fetch categories');
+        setFailed(true);
       }
       setLoading(false);
     } catch (error) {
-      toast.error('Error loading categories');
+      setFailed(true);
       setLoading(false);
     }
   }, [workspaceFetch]);
 
   useEffect(() => {
-    fetchCategories();
-  }, [fetchCategories]);
+    if (canManage) fetchCategories();
+  }, [canManage, fetchCategories]);
 
   const handleAddCategory = () => {
     setSelectedCategory(null);
@@ -310,7 +257,8 @@ export default function CategoriesPage() {
     }
   };
 
-  if (loading) {
+  if (failed) return <Layout><LoadError label="categories" retry={fetchCategories} /></Layout>;
+  if (!canManage || loading) {
     return (
       <Layout>
         <LoadingState label="Loading categories" />
@@ -321,22 +269,15 @@ export default function CategoriesPage() {
   return (
     <Layout>
       <div className="space-y-6">
-        {/* Header */}
-        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between">
-          <div>
-            <h1 className="text-3xl font-bold text-gray-900">Categories</h1>
-            <p className="text-gray-600 mt-1">
-              Organize your products into meaningful categories
-            </p>
-          </div>
-          <Button onClick={handleAddCategory} className="mt-4 lg:mt-0">
-            <PlusIcon className="h-5 w-5 mr-2" />
-            Add Category
+        <header className="flex flex-wrap items-center justify-between gap-2">
+          <h1 className="text-page font-semibold tracking-tight text-heading">Categories</h1>
+          <Button onClick={handleAddCategory} className="gap-1 px-2 text-sm">
+            <Plus size={16} aria-hidden />Add category
           </Button>
-        </div>
+        </header>
 
         {/* Stats */}
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 max-sm:[&>div:last-child]:col-span-2">
           <MetricCard label="Total Categories" value={categories.length} />
           <MetricCard label="Active Categories" value={categories.filter(cat => cat.isActive).length} />
           <MetricCard label="Total Products" value={categories.reduce((sum, cat) => sum + (cat.productCount || 0), 0)} />
@@ -344,7 +285,7 @@ export default function CategoriesPage() {
 
         {/* Categories Grid */}
         {categories.length > 0 ? (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          <div className="grid sm:grid-cols-2 xl:grid-cols-3 gap-4">
             {categories.map((category) => (
               <CategoryCard
                 key={category._id}
@@ -355,24 +296,24 @@ export default function CategoriesPage() {
             ))}
           </div>
         ) : (
-          <EmptyState icon={SwatchIcon} title="No categories found"
+          <EmptyState icon={Palette} title="No categories found"
             description="Start organizing your products by creating your first category">
             <Button onClick={handleAddCategory}>
-              <PlusIcon className="h-5 w-5 mr-2" />
+              <Plus className="h-5 w-5 mr-2" />
               Create Your First Category
             </Button>
           </EmptyState>
         )}
 
         {/* Category Modal */}
-        <AnimatePresence>
+        {isModalOpen && (
           <CategoryModal
             category={selectedCategory}
             isOpen={isModalOpen}
             onClose={() => setIsModalOpen(false)}
             onSave={fetchCategories}
           />
-        </AnimatePresence>
+        )}
       </div>
     </Layout>
   );

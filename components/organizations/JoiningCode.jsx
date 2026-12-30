@@ -35,7 +35,7 @@ export default function JoiningCode({ user, manage = false }) {
     <p>Public demo accounts share this workspace. Team access is fixed. Use fictional data only.</p>
     <Link className="ui-focus inline-flex min-h-control items-center font-medium text-accent hover:underline" href="/team">View team</Link>
   </Card>;
-  if (user.publicDemo) return <section className="rounded-2xl border border-indigo-100 bg-white p-4 text-sm text-slate-700">
+  if (user.publicDemo) return <section className="rounded-panel border border-edge bg-surface p-panel text-sm text-secondary shadow-card [overflow-wrap:anywhere]">
     Public demo accounts share this workspace. Team access is fixed. Use fictional data only.
   </section>;
 
@@ -82,18 +82,18 @@ export default function JoiningCode({ user, manage = false }) {
   </Card>;
 
   return (
-    <section className="rounded-2xl border border-indigo-100 bg-white p-4 text-sm text-slate-700 space-y-3">
+    <section className="rounded-panel border border-edge bg-surface p-panel text-sm text-secondary shadow-card [overflow-wrap:anywhere] space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h2 className="font-semibold text-slate-900">Organization joining code</h2>
+          <h2 className="font-semibold text-heading">Organization joining code</h2>
           <p>Share privately with staff. Each request still needs approval.</p>
         </div>
-        <button aria-expanded={!!code} className={link} disabled={busy} onClick={() => reveal()}>
+        <button aria-expanded={!!code} className={link + ' ui-focus min-h-control px-2'} disabled={busy} onClick={() => reveal()}>
           {busy ? 'Loading...' : code ? 'Hide code' : 'Show code'}
         </button>
       </div>
       {code && <CodeCopy code={code} />}
-      <button type="button" disabled={busy} className="font-semibold text-red-700 hover:underline"
+      <button type="button" disabled={busy} className="ui-focus min-h-control rounded-control bg-danger-soft px-3 font-semibold text-danger hover:underline"
         onClick={() => reveal(true)}>Regenerate joining code</button>
       <Notice>{error}</Notice>
     </section>

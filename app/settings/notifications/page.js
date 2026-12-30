@@ -3,6 +3,7 @@
 import useWorkspaceFetch from '@/hooks/useWorkspaceFetch';
 import { useState, useEffect } from 'react';
 import { useSession } from 'next-auth/react';
+import { Bell } from 'lucide-react';
 import Button from '@/components/ui/Button';
 import { Switch } from '@/components/ui/Input';
 import { Card, PageHeader } from '@/components/ui/Surface';
@@ -46,19 +47,19 @@ export default function NotificationSettings() {
 
   return (
     <Layout>
-      <div className="space-y-5">
-        <PageHeader title="Notification Settings" />
+      <div className="mx-auto max-w-3xl space-y-5">
+        <PageHeader title="Notifications" description="Manage email preferences for your account." />
         <Card className="flex items-center justify-between gap-3">
-          <div>
-            <h2 className="font-semibold text-heading">Low Stock Alerts</h2>
+          <div className="min-w-0">
+            <h2 className="mb-1 flex items-center gap-2 font-semibold text-heading"><Bell size={17} aria-hidden />Low stock alerts</h2>
             <p id="stock-alert-help" className="text-sm text-secondary">
-              Receive an email when product stock drops below the threshold.
+              Request email alerts when stock reaches or falls below the minimum.
             </p>
           </div>
           <Switch label="Low Stock Alerts" aria-describedby="stock-alert-help" checked={receiveLowStockAlerts}
             onChange={(e) => setReceiveLowStockAlerts(e.target.checked)} />
         </Card>
-        <Button onClick={handleSave} loading={isLoading}>
+        <Button className="w-full sm:w-auto" onClick={handleSave} loading={isLoading}>
           {isLoading ? 'Saving...' : 'Save Preferences'}
         </Button>
       </div>
