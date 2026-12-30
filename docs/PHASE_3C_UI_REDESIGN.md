@@ -34,6 +34,15 @@ UI-0 was a read-only audit. UI-1 was approved at `89f976b` on a clean main branc
 
 Explicit offline shells support reload of the access gate. Individual operations still depend on their existing authorization and connectivity requirements. Keep API responses network-only. Preserve warnings about stale snapshots and pending edits. The existing search results page only echoes the query. Functional search expansion needs separate approval.
 
+## UI-10 landing handover
+
+- Replaced the public home in app/page.js. Added app/StockIllustration.jsx for the original isometric carton SVG and app/landing.module.css for typography and limited entrance motion. No new packages, runtime assets, backend changes or changes to session destinations, metadata or indexing.
+- Removed unsupported adoption, uptime and forecasting claims. Stock, activity, selling value and read-only MIRA examples use labeled fictional data. Offline guidance explains initial sync, session constraints and review after reconnecting. The award history comes from the owner brief and distinguishes later MIRA development.
+- Passed the isolated 46-page production build (home route 10.5 kB, 134 kB first load), full ESLint and 53 existing theme, navigation, membership, registration, organization and authorization tests. Existing stale Browserslist and Node module format warnings remain.
+- Local Chromium with fixture sessions checked both themes at 320, 360, 390, 430, 640, 768, 1024, 1280 and 1440 px. No page overflow or runtime errors observed. Verified preview changes, four FAQ disclosures, mobile navigation and Escape focus, reduced motion on load, signup, signin, opening the demo panel and redirecting a signed-in member to the dashboard.
+- Manual follow-up: open / signed out, switch appearance, compare the three demo views, follow Try demo, then test keyboard and screen reader navigation on target devices. Physical devices, other browser engines, hosted sign-in and full regression were not exercised in UI-10.
+- Suggested commit `feat(ui): introduce Inventrix landing page and interactive inventory preview`. No commit or deployment. Await approval for UI-11 final polish and verification.
+
 ## UI-9 authentication handover
 
 - Updated AuthLayout, DemoAccounts and RecoveryForm in components/auth plus the signin, signup, verify-email and select-organization pages. Both recovery routes use RecoveryForm. Shared fields now include labeled password visibility buttons, visible focus, semantic notices and larger controls. The organization picker identifies the current workspace and retains the reapplication form. Access denied was covered in UI-7.
@@ -42,7 +51,7 @@ Explicit offline shells support reload of the access gate. Individual operations
 - Chromium with synthetic responses covered all six routes, pending approval and reapplication at 320, 390, 768, 1280 and 1440 px in both themes. Desktop-to-mobile resizing exposed temporary overflow. Limited the sliding transition to desktop and rebuilt. Rechecked sign-in, signup, joining, both demo panels, Escape focus restoration and invalid recovery and verification links without horizontal overflow or console errors.
 - Final isolated build generated 46 pages. ESLint initially picked up a temporary test webpack runtime and passed after fixture cleanup. git diff --check passed. Existing Node module-format and Browserslist age warnings remain.
 - Manual follow-up in a test workspace: verify inbox links and resend timing, pending and rejected requests, switching memberships and mobile password autofill. No real mail delivery, physical devices or other browser engines were tested.
-- Suggested commit `feat(ui): refresh authentication, onboarding and demo account panels`. No commit or deployment. Await approval for UI-10 landing page.
+- Suggested commit `feat(ui): refresh authentication, onboarding and demo account panels`. No commit or deployment. UI-10 was subsequently approved.
 
 ## UI-8 MIRA handover
 

@@ -1,8 +1,12 @@
 # Implementation status
 
+## Phase 3C.UI-10 | Public landing page
+
+The [landing handover](PHASE_3C_UI_REDESIGN.md#ui-10-landing-handover) covers the public home page, original SVG and illustrative previews. The isolated build generated 46 pages. All 53 focused tests, ESLint and local Chromium checks passed. No release action. Await approval for UI-11.
+
 ## Phase 3C.UI-9 | Authentication and onboarding
 
-The [auth handover](PHASE_3C_UI_REDESIGN.md#ui-9-authentication-handover) covers all six auth routes and Try Demo. 55 tests passed, including both NextAuth integrations. Final ESLint and isolated production build passed. No release action. Await approval for UI-10.
+The [auth handover](PHASE_3C_UI_REDESIGN.md#ui-9-authentication-handover) covers all six auth routes and Try Demo. 55 tests passed, including both NextAuth integrations. Final ESLint and isolated production build passed. No release action. UI-10 was subsequently approved.
 
 ## Phase 3C.UI-8 | MIRA theme integration
 
