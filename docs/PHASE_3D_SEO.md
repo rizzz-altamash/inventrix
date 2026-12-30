@@ -1,5 +1,29 @@
 # Inventrix search discoverability
 
+## 3D.3 structured data and identity
+
+Started on clean main at `1bacc4e`. Previously no JSON-LD was present. The initial homepage now includes one static Schema.org graph. No visible UI, metadata title, authorization, runtime dependency, worker or service changes.
+
+- app/page.js emits the graph before the landing component. lib/structuredData.js links WebSite → WebApplication, both to Person, and SoftwareSourceCode → WebApplication via targetProduct. Stable IDs are independent of host and campaign parameters. Serialization escapes less-than characters per [Next.js guidance](https://nextjs.org/docs/15/app/guides/json-ld). No request or session inputs.
+- The [portfolio](https://rizwi.in/) returned 200 with the developer name and GitHub profile link. GitHub confirmed the [repository](https://github.com/rizzz-altamash/inventrix) is public. The README still uses the historical Stoqkify name, pending Phase 3E. The award follows the owner and visible footer, scoped to the original 2025 system before MIRA. No independent organizer verification.
+- The site image uses the existing brand favicon. The application image uses the social PNG. [Logo](https://schema.org/logo) does not list WebApplication as a domain. Browser requirements describe actual storage and sync constraints. The action opens the demo account selector. No claim of registration-free access to private data.
+- Omitted Organization without evidence, BreadcrumbList without visible breadcrumbs and FAQPage because the general product FAQ adds little to this identity graph. No invented price, review or rating. The [Google software app rich result](https://developers.google.com/search/docs/appearance/structured-data/software-app) requires additional evidence. No eligibility or ranking claim.
+- tests/seo/production.mjs checks JSON parsing, graph references, scope, exclusions and escaping. Documentation changes are docs/PHASE_3D_SEO.md and docs/IMPLEMENTATION_STATUS.md.
+
+### Local evidence
+
+Isolated Next.js 15.5.31 build passed with 48 pages, 134 kB homepage first load. Production HTTP suite passed for the homepage and campaign variant, 17 non-marketing pages, missing page, slash redirect, social metadata, assets, robots and sitemap. Only home contained JSON-LD. A disposable check compared 28 emitted property values, inherited domains and ranges against the [Schema.org vocabulary](https://schema.org/version/latest/schemaorg-current-https.jsonld). This was a local vocabulary check. No upload to external validators.
+
+Chromium with mock APIs confirmed one graph on home and removal at sign-in, both themes at seven widths from 320 to 3440 px, no horizontal overflow, delayed session, offline preview, MIRA sample, Try demo, destination redirects, offline lock and locked reload. No runtime or console errors in that flow. ESLint and whitespace checks passed. Existing Browserslist, Node module-format and line-ending warnings remain. No full historical suite, physical devices, live AI, production deployment, external rich results test or indexing check.
+
+Recheck from Git Bash while this isolated build is available
+
+```bash
+NODE_ENV=production MONGODB_URI=mongodb://127.0.0.1:1/fixture NEXTAUTH_SECRET=local-test-only NEXTAUTH_URL=http://localhost:3128 node tests/seo/production.mjs .next/seo-bKEqfw
+```
+
+After authorized release inspect source on / and /auth/signin. Check the public URL in Schema Markup Validator and Google Rich Results Test separately. Preserve the distinction between vocabulary validity and rich result eligibility. Suggested commit `feat(seo): link Inventrix, its developer and public source in homepage JSON-LD`. 3D.0–3 complete locally. 3D.4 content and internal linking awaits approval. 3D.5–7 pending.
+
 ## 3D.2 metadata and on-page SEO
 
 Started on clean main at `c211828`. Scope covers page titles, descriptions, social previews, icon review and accessible names. No package, session, authorization, database, service worker, theme or animation changes. No deployment. Older entries describe their respective starting points.

@@ -4,6 +4,7 @@ import { resolve } from 'node:path';
 import { once } from 'node:events';
 import { existsSync } from 'node:fs';
 import next from 'next';
+import { serializeJsonLd } from '../../lib/structuredData.js';
 
 // Run against a disposable production build. Never contact an external origin.
 const dir = resolve(process.argv[2] || '');
@@ -24,7 +25,43 @@ async function get(path, status = 200, type = 'text/html') {
   const response = await fetch(origin + path, { redirect: 'manual' });
   assert.equal(response.status, status, path);
   assert.ok(response.headers.get('content-type')?.includes(type), path);
-  return (await response.text()).replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '');
+  const body = await response.text();
+  if (type === 'text/html') {
+    const blocks = [...body.matchAll(/<script\b[^>]*type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/gi)];
+    const home = new URL(path, origin).pathname === '/';
+    assert.equal(blocks.length, home ? 1 : 0, path);
+    if (home) checkGraph(blocks[0][1]);
+  }
+  return body.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '');
+}
+
+function checkGraph(json) {
+  const graph = JSON.parse(json);
+  assert.equal(graph['@context'], 'https://schema.org');
+  const nodes = graph['@graph'];
+  assert.equal(nodes.length, 4);
+  assert.equal(new Set(nodes.map(node => new URL(node['@id']).href)).size, 4);
+  const byType = type => nodes.find(node => node['@type'] === type);
+  const site = byType('WebSite');
+  const software = byType('WebApplication');
+  const person = byType('Person');
+  const source = byType('SoftwareSourceCode');
+  for (const entity of [site, software]) {
+    assert.equal(entity.name, 'Inventrix');
+    assert.equal(entity.url, canonical);
+    assert.equal(entity.creator['@id'], person['@id']);
+  }
+  assert.equal(site.mainEntity['@id'], software['@id']);
+  assert.equal(source.targetProduct['@id'], software['@id']);
+  assert.equal(source.author['@id'], person['@id']);
+  assert.equal(source.codeRepository, 'https://github.com/rizzz-altamash/inventrix');
+  assert.equal(person.name, 'Altamash Rizwi');
+  assert.equal(person.url, 'https://rizwi.in/');
+  assert.deepEqual(person.sameAs, ['https://github.com/rizzz-altamash']);
+  assert.equal(software.image, canonical + 'inventrix-share.png');
+  assert.equal(software.potentialAction.target, canonical + 'auth/signin#demo');
+  assert.match(software.award, /2025 Gold.*before MIRA/);
+  assert.doesNotMatch(json, /<|utm_source|"offers"|"review"|"aggregateRating"|"Organization"|"FAQPage"|"BreadcrumbList"/);
 }
 
 function meta(html, key) {
@@ -36,6 +73,9 @@ function meta(html, key) {
 }
 
 try {
+  const sample = { name: '</script><script>example</script>' };
+  assert.doesNotMatch(serializeJsonLd(sample), /</);
+  assert.deepEqual(JSON.parse(serializeJsonLd(sample)), sample);
   const title = 'Inventrix | AI Inventory Management Software';
   const image = 'inventrix-share.png';
   const titles = new Set();

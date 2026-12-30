@@ -1,5 +1,9 @@
 # Implementation status
 
+## Phase 3D.3 | Structured data and identity
+
+The [structured data handover](PHASE_3D_SEO.md#3d3-structured-data-and-identity) records the homepage graph, repository verification and award scope. The 48-page isolated build, vocabulary checks, production HTTP suite, Chromium fixture checks, ESLint and whitespace checks passed. No release or Google eligibility claim. Phase 3D.4 requires approval.
+
 ## Phase 3D.2 | Metadata and on-page SEO
 
 The [metadata handover](PHASE_3D_SEO.md#3d2-metadata-and-on-page-seo) records 18 distinct page titles and descriptions, homepage social metadata, the static preview and two accessible name refinements. Isolated build (48 pages), production HTTP assertions, 15 browser tests, 14 Chromium viewport checks, mocked navigation and offline checks, lint and whitespace checks passed. External previews and indexing are unverified. No release. Phase 3D.3 awaits approval.

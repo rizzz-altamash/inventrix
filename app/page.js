@@ -1,5 +1,6 @@
 import LandingPage from './LandingPage';
 import { publicUrl } from '@/lib/seo';
+import { homepageGraph, serializeJsonLd } from '@/lib/structuredData';
 
 const title = 'Inventrix | AI Inventory Management Software';
 const description = 'Track stock, queue movements offline and ask MIRA to compare inventory with supplier agreements. Explore Inventrix with a sample workspace.';
@@ -25,5 +26,11 @@ export const metadata = {
 };
 
 export default function Home() {
-  return <LandingPage />;
+  return (
+    <>
+      <script type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: serializeJsonLd(homepageGraph(image.url)) }} />
+      <LandingPage />
+    </>
+  );
 }
