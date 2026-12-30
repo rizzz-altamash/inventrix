@@ -1,5 +1,13 @@
 # Implementation status
 
+## Sign-in and signup background
+
+Security Scanner is now the default. Set `AUTH_BACKGROUND` in `components/auth/AuthLayout.jsx` to `'network'` to restore Hexagonal Network or `'scanner'` for the static SVG in `AuthScannerBackground.jsx`. Its CSS module places the arcs above and below the form at widths up to 640px. The original network files remain unchanged. Both variants passed isolated render checks for both forms and the inbox fallback. Scanner previews passed the same Chrome checks described below. Focused ESLint passed. No new dependencies.
+
+### Earlier Hexagonal Network implementation
+
+`AuthLayout` selects the static SVG in `AuthNetworkBackground.jsx` and its CSS module for the sign-in and signup forms. Other views retain the shared background. No new dependencies. Isolated Chrome previews covered both forms at 1280×800 and 390×844 in both themes with the theme selector and external actions mocked. The inbox fallback render, focused ESLint and diff checks passed. Full build and live authentication were not tested. Next review the forms with Try Demo expanded in the running app.
+
 ## Phase 5 | Access and authentication backgrounds
 
 [Visual polish report](PHASE_5_VISUAL_POLISH.md) includes 14 captures, local Chromium verification and bundle comparisons. Access screens use a reduced-motion-aware pulse. Authentication forms use a static grid. Production builds, project lint, focused checks and SEO HTML checks passed. The four-second performance probe failed on both builds. Ten-second samples completed with zero layout shift and variable mobile script time. Pending visual review on a physical phone. No deployment.

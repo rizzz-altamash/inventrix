@@ -5,9 +5,14 @@ import Link from 'next/link';
 import { useState, useEffect, useRef } from 'react';
 import { CircleAlert, Eye, EyeOff, Sparkles } from 'lucide-react';
 import DemoAccounts from './DemoAccounts';
+import AuthNetworkBackground from './AuthNetworkBackground';
+import AuthScannerBackground from './AuthScannerBackground';
 import GeometricBackground from './GeometricBackground';
 import Brand from '../Brand';
 import { postJSON, requestError } from '@/lib/authNavigation';
+
+const AUTH_BACKGROUND = 'scanner'; // 'scanner' or 'network'
+const FormBackground = AUTH_BACKGROUND === 'network' ? AuthNetworkBackground : AuthScannerBackground;
 
 export const primary = 'ui-focus flex min-h-control w-full items-center justify-center rounded-control bg-brand px-4 py-3 text-center font-semibold text-on-brand hover:bg-brand-hover active:bg-brand-pressed disabled:cursor-wait disabled:opacity-60';
 export const link = 'font-semibold text-accent hover:underline disabled:opacity-60';
@@ -26,7 +31,7 @@ export default function AuthLayout({ title, subtitle, children, demo }) {
   return (
     <main className="relative isolate min-h-dvh bg-canvas flex items-center justify-center p-3 sm:p-8 [overflow-wrap:anywhere] [&_a]:focus-visible:outline-focus [&_button]:focus-visible:outline-focus [&_button]:min-h-control"
       onKeyDown={event => { if (visible && event.key === 'Escape') close(); }}>
-      <GeometricBackground />
+      {demo === 'signin' || demo === 'signup' ? <FormBackground /> : <GeometricBackground />}
       <div className={'grid w-full min-w-0 items-center gap-6 ' + (demo ? 'max-w-md lg:max-w-[64.5rem] lg:grid-cols-2' : 'max-w-md')}>
         <section className={'mx-auto w-full min-w-0 max-w-md rounded-dialog bg-surface border border-edge p-4 sm:p-8 shadow-popover text-sm text-content space-y-5 lg:motion-safe:transition-transform lg:motion-safe:duration-500 lg:ease-out ' +
           (demo && !visible ? 'lg:translate-x-[calc(50%+0.75rem)]' : '')}>

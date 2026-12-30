@@ -1,0 +1,25 @@
+.network {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  color: #1749ff;
+  background: radial-gradient(ellipse, transparent 38%, color-mix(in srgb, currentColor 23%, transparent));
+  mask-image: radial-gradient(ellipse, transparent 24%, #0005 58%, #000c);
+}
+
+:global([data-theme="dark"]) .network {
+  color: #818cf8;
+  opacity: .75;
+}
+
+/* Fade the cropped inner edges where the two SVG viewports meet. */
+.network > svg {
+  mask-image: linear-gradient(to right, #000 70%, transparent);
+}
+
+.network > svg:last-child {
+  mask-image: linear-gradient(to left, #000 70%, transparent);
+}

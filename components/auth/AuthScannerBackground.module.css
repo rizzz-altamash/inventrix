@@ -1,0 +1,44 @@
+.scanner {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+  color: #1749ff;
+  opacity: .8;
+  background: radial-gradient(ellipse, transparent 40%, color-mix(in srgb, currentColor 19%, transparent));
+}
+
+.scanner svg {
+  position: absolute;
+  top: 50%;
+  /* Keep the full 520 × 1200 viewBox visible on wide screens. */
+  width: min(28%, 43svh);
+  transform: translateY(-50%);
+  mask-image: linear-gradient(to right, #000b, #0009 58%, transparent);
+}
+
+.scanner svg:last-child {
+  right: 0;
+  scale: -1 1;
+}
+
+:global([data-theme="dark"]) .scanner {
+  color: #818cf8;
+  opacity: .75;
+}
+
+@media (max-width: 640px) {
+  .scanner svg {
+    top: 0;
+    left: 50%;
+    width: 43%;
+    transform: translate(-50%, -50%) rotate(90deg) translateX(50%);
+  }
+
+  .scanner svg:last-child {
+    top: 100%;
+    scale: none;
+    transform: translate(-50%, -50%) rotate(-90deg) translateX(50%);
+  }
+}
