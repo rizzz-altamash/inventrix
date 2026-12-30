@@ -129,7 +129,7 @@ function Boot({ paint, x, y }) {
 
 function MiraRobot({ paint }) {
   return <g>
-    <ellipse cx="392" cy="439" rx="31" ry="24" fill={paint('porcelain')} />
+    <path fill={paint('porcelain')} d="M368 410L411 416C413 425 420 441 407 452Q398 459 378 455Z" />
     {/* The raised arm folds behind the forearm and the near edge of the torso. */}
     <circle cx="340" cy="376" r="18" fill={paint('joint')} />
     <path fill={paint('limb')} d="M324 374Q315 391 297 400L307 418Q327 411 343 386Q338 374 324 374Z" />
@@ -139,8 +139,8 @@ function MiraRobot({ paint }) {
       <path d="M-6 5.5V-5.5L0 2 6-5.5V5.5" fill="none" stroke="white" strokeWidth="3" />
     </g>
     <ellipse cx="365" cy="358" rx="17" ry="10" fill={paint('side')} />
-    <Boot paint={paint} x="300" y="454" />
-    <Boot paint={paint} x="350" y="468" />
+    <Boot paint={paint} x="294" y="454" />
+    <Boot paint={paint} x="344" y="468" />
     <circle cx="397" cy="386" r="18" fill={paint('joint')} />
     <path fill={paint('porcelain')} d="M374 418 384 390C390 378 409 387 405 400L396 427Z" />
     <circle cx="385" cy="424" r="13" fill={paint('joint')} />
