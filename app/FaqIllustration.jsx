@@ -1,4 +1,4 @@
-import { memo, useEffect, useId, useRef, useState } from 'react';
+import { memo, useEffect, useId, useRef } from 'react';
 import styles from './faqIllustration.module.css';
 
 const ramps = {
@@ -142,9 +142,9 @@ function MiraRobot({ paint }) {
     <Boot paint={paint} x="300" y="454" />
     <Boot paint={paint} x="350" y="468" />
     <circle cx="397" cy="386" r="18" fill={paint('joint')} />
-    <path fill={paint('porcelain')} d="M366 407 384 386C393 377 410 390 401 401L382 421Z" />
-    <circle cx="375" cy="413" r="12" fill={paint('joint')} />
-    <path fill={paint('porcelain')} d="M330 416Q346 408 365 404C375 403 380 422 371 426Q354 432 339 433Z" />
+    <path fill={paint('porcelain')} d="M374 418 384 390C390 378 409 387 405 400L396 427Z" />
+    <circle cx="385" cy="424" r="13" fill={paint('joint')} />
+    <path fill={paint('porcelain')} d="M330 416Q350 410 377 413C388 415 389 435 377 436Q355 437 337 433Z" />
     <g fill={paint('porcelain')} stroke="var(--silver)" strokeWidth=".5">
       <path d="M325 419Q306 427 305 443Q307 449 311 445L327 431Z" />
       <path d="M330 421Q310 428 310 449Q312 455 317 451L332 435Z" />
@@ -163,16 +163,6 @@ function MiraRobot({ paint }) {
     </g>
     <ellipse cx="309" cy="355" rx="10" ry="12" fill={paint('joint')} />
   </g>;
-}
-
-function MotionControl() {
-  const [paused, setPaused] = useState(false);
-  return <button type="button" className={styles.control} aria-label="Pause MIRA animation"
-    aria-pressed={paused} onClick={() => setPaused(value => !value)}>
-    <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true" fill="currentColor">
-      <path d={paused ? 'M4 2L14 8 4 14Z' : 'M3 2H6V14H3ZM10 2H13V14H10Z'} />
-    </svg>
-  </button>;
 }
 
 function FaqIllustration() {
@@ -196,22 +186,19 @@ function FaqIllustration() {
   const prefix = useId();
   const id = name => prefix + '-' + name;
   const paint = name => 'url(#' + id(name) + ')';
-  return <div className={styles.frame}>
-    <svg viewBox="16 96 464 430" preserveAspectRatio="xMidYMid meet"
-      ref={scene} className={styles.scene} aria-hidden="true" focusable="false" strokeLinejoin="round">
-      <Paints id={id} />
-      <Ground paint={paint} />
-      <InventoryBox paint={paint} />
-      <QuestionMark paint={paint} />
-      <MiraRobot paint={paint} />
-      {[[98, 222, 1], [272, 128, 1.1], [271, 247, .8], [360, 192, .55]].map(([x, y, scale], i) =>
-        <g key={x} transform={`translate(${x} ${y}) scale(${scale})`}>
-          <path className={styles.star} style={{ animationDelay: i * .32 + 's' }}
-            fill="var(--light)" d="M0-11Q1-1 10 0Q1 1 0 11Q-1 1-10 0Q-1-1 0-11Z" />
-        </g>)}
-    </svg>
-    <MotionControl />
-  </div>;
+  return <svg viewBox="16 96 464 430" preserveAspectRatio="xMidYMid meet"
+    ref={scene} className={styles.scene} aria-hidden="true" focusable="false" strokeLinejoin="round">
+    <Paints id={id} />
+    <Ground paint={paint} />
+    <InventoryBox paint={paint} />
+    <QuestionMark paint={paint} />
+    <MiraRobot paint={paint} />
+    {[[98, 222, 1], [272, 128, 1.1], [271, 247, .8], [360, 192, .55]].map(([x, y, scale], i) =>
+      <g key={x} transform={`translate(${x} ${y}) scale(${scale})`}>
+        <path className={styles.star} style={{ animationDelay: i * .32 + 's' }}
+          fill="var(--light)" d="M0-11Q1-1 10 0Q1 1 0 11Q-1 1-10 0Q-1-1 0-11Z" />
+      </g>)}
+  </svg>;
 }
 
 export default memo(FaqIllustration);
