@@ -1,5 +1,9 @@
 # Implementation status
 
+## Phase 3D.5 | Performance and Core Web Vitals
+
+The [performance handover](PHASE_3D_SEO.md#3d5-performance-and-core-web-vitals) records 12 local lab navigations and a reduction from 212 to 88 hero SVG descendants. Both 48-page builds, production HTTP checks, 15 browser cases, responsive and motion checks, ESLint and whitespace checks passed. Timing varied, especially on mobile. Field metrics and external validation remain pending. The offline introduction conflicts with the network requirement for financial reports. Phase 3D.6 requires separate approval.
+
 ## Phase 3D.4 | Landing content and internal links
 
 The [content handover](PHASE_3D_SEO.md#3d4-content-and-internal-linking) covers the landing examples, FAQ links, owner-supplied LinkedIn assertion and six proposed routes. No public pages added. Isolated build, production SEO suite, 15 browser tests, 14 Chromium viewport checks, ESLint and whitespace checks passed. No deployment. Phase 3D.5 requires approval.

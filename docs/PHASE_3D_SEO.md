@@ -1,5 +1,62 @@
 # Inventrix search discoverability
 
+## 3D.5 performance and Core Web Vitals
+
+Started on clean main at `b8d1c42`. Built both variants from the current source because the earlier artifact used different hero copy, offline copy and homepage title. Preserved the owner's current wording and adjusted the stale title expectation in tests/seo/production.mjs to “Inventrix | AI Inventory Management Platform”. One content issue remains outside this performance change. The offline introduction says only MIRA requires internet. The FAQ and app/reports/ReportsClient.jsx show that loading financial reports also needs a network request with no-store. Recommend “Reports and MIRA need internet access.”
+
+### Scope and result
+
+app/StockIllustration.jsx now defines two carton drawings in SVG defs and references them at all 16 original positions. This removes repeated markup and React hydration nodes. Browsers still paint all 16 cartons. The animated carton retains its dedicated transform and reduced-motion CSS. tests/seo/production.mjs checks the decorative SVG, definitions and references. tests/seo/performance.mjs is a standalone local measurement harness. Documentation changes cover this file and docs/IMPLEMENTATION_STATUS.md. No packages, instrumentation in the app, session logic, service worker, storage, theme, font settings, demo timings or assets changed.
+
+| Production build evidence | Baseline | Optimized |
+| --- | ---: | ---: |
+| Hero SVG descendants in document DOM | 212 | 88 |
+| Inline SVG characters | 14,444 | 4,906 |
+| Initial HTML bytes on disk | 81,999 | 72,461 |
+| HTML encoded response bytes | 15,176 | 15,009 |
+| JS encoded body bytes over 4 s | 206,651 | 206,700 |
+| Next route size / first load | 19.3 / 134 kB | 19.4 / 134 kB |
+
+Three blocking resources, 14,988 encoded CSS bytes and two WOFF2 font requests totaling 52,396 encoded bytes in both builds. JS resource totals include browser requests during the observation period and differ from Next's first-load estimate. The HTML transfer saving was 167 bytes. Keep the change for the smaller document tree. The timing sample cannot establish causality.
+
+### Local lab measurements
+
+Chrome 159.0.8154.113 against isolated Next.js 15.5.31 production builds on loopback. Three paired viewport rounds per build, baseline first. Mobile used 390 × 844, 4× CPU slowdown, 80 ms latency and 500,000 bytes/s download. Desktop used 1280 × 900, native CPU, 20 ms and 2,500,000 bytes/s. Both used DPR 1, disabled HTTP cache, cleared origin storage and bypassed worker interception through DevTools. API calls and MongoClient.connect were mocked only in the test process. An initial collector error and exploratory run with a refused local MongoDB connection were excluded. Both final runs used the same corrected harness.
+
+Next's bundled web-vitals collector ran only in the test browser. Four seconds of page load preceded pointer interactions with the inventory preview, offline demo and FAQ. INP describes these three scripted interactions. Session request start is an observable client startup marker, not an isolated React hydration duration. Values below are medians in milliseconds except unitless CLS.
+
+| Metric | Mobile before | Mobile after | Desktop before | Desktop after |
+| --- | ---: | ---: | ---: | ---: |
+| TTFB | 84.3 | 83.8 | 23.6 | 22.8 |
+| FCP | 776 | 628 | 332 | 312 |
+| LCP | 1492 | 1232 | 816 | 776 |
+| INP | 64 | 48 | 32 | 32 |
+| CLS | 0 | 0 | 0.00087 | 0.00087 |
+| Last font response | 944 | 863 | 228 | 200 |
+| Script execution | 786 | 704 | 162 | 160 |
+| Longest startup task | 473 | 434 | 89 | 70 |
+| Session request start | 2804 | 2403 | 559 | 521 |
+
+LCP was the H1 throughout. Mobile LCP samples were 2236 / 1300 / 1492 before and 2488 / 1176 / 1232 after. Desktop samples were 816 / 800 / 828 before and 796 / 776 / 764 after. The slowest mobile run worsened and approached 2.5 s. A 434 ms median longest task still deserves profiling on physical hardware. Do not infer a field pass or a percentage speedup. No field data, Lighthouse score, production latency or indexing result was measured.
+
+Local cache headers showed one year immutable caching for sampled hashed JS, CSS and font files, s-maxage=31536000 on public HTML and max-age=0 on the share PNG. Hosted CDN behavior remains unverified.
+
+### Verification and reproduction
+
+Both builds generated 48 pages. Production HTTP regression suite and ESLint passed. Chromium fixture checks passed for both themes at 320, 390, 768, 1024, 1280, 1920 and 3440 px, one H1, no horizontal overflow, rendered carton bounds, reduced motion, expanded FAQs, fragment links, hybrid MIRA preview, Try demo, redirects and offline lock/reload. No runtime or console errors in that flow. Compared four settled first-view PNG pairs at 390 and 1280 px. Both desktop themes and mobile dark matched exactly. Mobile light differed in 7,055 pixels by at most one level per RGB channel. No full animation comparison, physical-device, screen-reader, live login or live AI test.
+
+Git Bash commands while the isolated builds remain available. Run serially with other workloads idle. The harness writes perf.json, screenshots and a disposable browser profile inside each build directory. It uses the installed Next web-vitals bundle and Chrome DevTools, which should be rechecked after upgrades.
+
+```bash
+export NODE_ENV=production NEXT_TELEMETRY_DISABLED=1
+export MONGODB_URI=mongodb://127.0.0.1:1/fixture NEXTAUTH_SECRET=local-test-only NEXTAUTH_URL=http://localhost:3128
+node tests/seo/performance.mjs .next/perf-Mnqdve
+node tests/seo/performance.mjs .next/perf-45brIV
+node tests/seo/production.mjs .next/perf-45brIV
+```
+
+All 15 browser suite cases passed. Git whitespace checks passed with existing line-ending warnings. Existing Node module-format and Browserslist warnings remain. Review both themes, the moving carton and reduced motion on a phone. After authorized deployment compare field data when available. Suggested commit `perf(landing): reuse SVG carton drawings and measure homepage performance`. Phase 3D.6 Search Console preparation requires approval. No account, DNS or deployment actions taken.
+
 ## 3D.4 content and internal linking
 
 Started on clean main at `a868216`. The owner had added LinkedIn to the Person identity. Preserved lib/structuredData.js unchanged. tests/seo/production.mjs now expects both supplied profiles regardless of order and checks landing content, all eight disclosures, repository destination and unique fragment targets. The LinkedIn URL is owner-provided. Link ownership and external reachability were not independently retested.

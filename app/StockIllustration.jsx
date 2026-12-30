@@ -6,9 +6,16 @@ const cartons = [
 ];
 
 function Carton({ x, y, level, blue, lifted }) {
-  const tone = blue ? 'blue' : 'ice';
   return <g transform={'translate(' + (300 + (x - y) * 68) + ' ' + (222 + (x + y) * 36 - level * 81) + ')'}>
-    <g className={lifted ? styles.lift : undefined} strokeLinejoin="round">
+    <use href={blue ? '#blueCarton' : '#iceCarton'} className={lifted ? styles.lift : undefined} />
+  </g>;
+}
+
+// Share the two drawings across all sixteen positions, including the animated carton.
+function CartonDrawing({ blue }) {
+  const tone = blue ? 'blue' : 'ice';
+  return (
+    <g id={tone + 'Carton'} strokeLinejoin="round">
       <g stroke={blue ? 'var(--blue-edge, #a4c5ff)' : 'var(--ice-edge, #f6faff)'} strokeWidth="1.4">
         <path d="M-64 0 0 34 0 110 -64 76Z" fill={'url(#' + tone + 'Left)'} />
         <path d="M64 0 0 34 0 110 64 76Z" fill={'url(#' + tone + 'Right)'} />
@@ -21,12 +28,14 @@ function Carton({ x, y, level, blue, lifted }) {
       </g>
       <path d="M43 73v10m8-14v10" stroke="var(--blue-mark, white)" strokeWidth="3" opacity=".8" />
     </g>
-  </g>;
+  );
 }
 
 export default function StockIllustration() {
   return <svg viewBox="0 0 600 520" className={styles.art} aria-hidden="true">
     <defs>
+      <CartonDrawing blue />
+      <CartonDrawing />
       {[
         ['blueTop', '#8bbcff', '#275aff'], ['blueLeft', '#588dff', '#1640ed'], ['blueRight', '#234cff', '#071eaa'],
         ['iceTop', '#fff', '#dbe8ff'], ['iceLeft', '#f9fbff', '#afcaf5'], ['iceRight', '#b5d1ff', '#7799dc'],

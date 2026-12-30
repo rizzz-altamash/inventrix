@@ -79,7 +79,7 @@ try {
   const sample = { name: '</script><script>example</script>' };
   assert.doesNotMatch(serializeJsonLd(sample), /</);
   assert.deepEqual(JSON.parse(serializeJsonLd(sample)), sample);
-  const title = 'Inventrix | AI Inventory Management Software';
+  const title = 'Inventrix | AI Inventory Management Platform';
   const image = 'inventrix-share.png';
   const titles = new Set();
   const descriptions = new Set();
@@ -107,6 +107,13 @@ try {
     assert.match(html, /aria-label="Inventory preview"/);
     assert.match(html, /aria-label="Developer Portfolio of Altamash Rizwi/);
     assert.equal(html.match(/<h2\b/g)?.length, 5);
+    const hero = html.match(/<svg viewBox="0 0 600 520"[^>]*>[\s\S]*?<\/svg>/)?.[0];
+    assert.match(hero, /aria-hidden="true"/);
+    const cartons = [...hero.matchAll(/<use href="#([^"]+)"/g)];
+    assert.equal(cartons.length, 16);
+    const drawings = new Set(cartons.map(match => match[1]));
+    assert.equal(drawings.size, 2);
+    for (const id of drawings) assert.ok(hero.includes(`id="${id}"`));
     const links = [...html.matchAll(/<link rel="canonical" href="([^"]+)"/g)];
     assert.equal(links.length, 1);
     assert.equal(new URL(links[0][1]).href, canonical);
