@@ -134,9 +134,9 @@ function MiraRobot({ paint }) {
     <circle cx="340" cy="376" r="18" fill={paint('joint')} />
     <path fill={paint('limb')} d="M324 374Q315 391 297 400L307 418Q327 411 343 386Q338 374 324 374Z" />
     <path fill={paint('limb')} d="M330 405Q328 348 360 349Q414 350 411 422L370 440Z" />
-    <g transform="rotate(13 351 388)">
-      <rect x="333" y="370" width="36" height="35" rx="9" fill={paint('joint')} />
-      <path d="M344 395V382L351 391 358 382V395" fill="none" stroke="white" strokeWidth="3.4" />
+    <g transform="translate(356 388) rotate(13)">
+      <rect x="-15" y="-15" width="30" height="30" rx="7.5" fill={paint('joint')} />
+      <path d="M-6 5.5V-5.5L0 2 6-5.5V5.5" fill="none" stroke="white" strokeWidth="3" />
     </g>
     <ellipse cx="365" cy="358" rx="17" ry="10" fill={paint('side')} />
     <Boot paint={paint} x="300" y="454" />
@@ -145,21 +145,23 @@ function MiraRobot({ paint }) {
     <path fill={paint('porcelain')} d="M374 418 384 390C390 378 409 387 405 400L396 427Z" />
     <circle cx="385" cy="424" r="13" fill={paint('joint')} />
     <path fill={paint('porcelain')} d="M330 416Q350 410 377 413C388 415 389 435 377 436Q355 437 337 433Z" />
-    <g fill={paint('porcelain')} stroke="var(--silver)" strokeWidth=".5">
-      <path d="M325 419Q306 427 305 443Q307 449 311 445L327 431Z" />
-      <path d="M330 421Q310 428 310 449Q312 455 317 451L332 435Z" />
-      <path d="M335 424Q316 431 316 452Q319 458 323 453L335 438Z" />
-      <path d="M340 428Q322 434 322 453Q326 458 329 454Q330 445 338 441Q344 437 340 428Z" />
-    </g>
-    <path fill={paint('joint')} d="M320 420Q327 410 338 415Q347 420 342 436Q339 428 332 427Q325 426 320 420Z" />
+    <path fill={paint('joint')} d="M321 421C327 410 341 410 344 422Q347 431 337 436Z" />
+    <path fill={paint('porcelain')} stroke="var(--silver)" strokeWidth=".5"
+      d="M323 419Q334 420 339 432Q338 438 332 441Q328 443 327 449
+         C326 453 321 453 320 450C319 455 313 454 313 450
+         C310 453 306 450 307 446C303 448 300 445 302 440
+         Q306 426 323 419Z" />
+    <path fill="none" stroke="var(--silver)" strokeWidth=".85" strokeLinecap="round"
+      d="M307 446Q308 437 315 432M313 450Q313 440 321 435M320 450Q320 443 326 439" />
     <circle cx="299" cy="406" r="18" fill={paint('joint')} />
     <path fill={paint('limb')} d="M284 399Q285 380 298 361L319 367Q318 388 311 403C307 414 282 408 284 399Z" />
     <Head paint={paint} />
     <circle cx="308" cy="363" r="11" fill={paint('side')} />
     <g fill={paint('porcelain')} stroke="var(--silver)" strokeWidth=".6">
       <path d="M301 351Q308 334 328 331C336 330 337 338 330 339L314 346Z" />
-      <path d="M308 344Q330 336 333 350Q334 357 327 355L320 350 310 356Z" />
-      <path d="M311 352Q327 344 328 356Q327 362 321 359L314 365Z" />
+      <path d="M308 344Q328 335 333 346C335 352 330 354 327 350Q322 345 311 353Z" />
+      <path d="M311 350Q325 342 329 353C331 359 325 360 323 356Q320 352 312 359Z" />
+      <path d="M313 356Q324 350 325 361C325 366 320 367 319 363Q317 361 314 365Z" />
     </g>
     <ellipse cx="309" cy="355" rx="10" ry="12" fill={paint('joint')} />
   </g>;
