@@ -34,6 +34,44 @@ UI-0 was a read-only audit. UI-1 was approved at `89f976b` on a clean main branc
 
 Explicit offline shells support reload of the access gate. Individual operations still depend on their existing authorization and connectivity requirements. Keep API responses network-only. Preserve warnings about stale snapshots and pending edits. The existing search results page only echoes the query. Functional search expansion needs separate approval.
 
+## UI-11 final verification
+
+Started from clean main at `94f8bd1`. The approved objective was final local acceptance of the UI redesign. The audit found no visual defect requiring an application change. Preserved the landing simulation timing of 2700, 3500 and 2000 ms. No new dependency, styling, runtime, API, authentication, database schema or infrastructure changes. Extended tests/ai/chat-next.test.mjs with an independent non-demo administrator sign-in and explicit role, workspace and demo checks. Documentation changes cover this handover and IMPLEMENTATION_STATUS.md.
+
+### Route and visual evidence
+
+Chromium used isolated production assets, synthetic sessions and local mock APIs. Checked all 18 routes and the generated 404 in light and dark at 320, 390, 768, 1024, 1280, 1920 and 3440 px. No horizontal overflow detected on the inspected page containers, no unexpected redirects and no console or hydration warnings. These 266 viewport checks are separate from the runner totals. Short screens scroll vertically. The contact sheets show initial viewports, not every interaction.
+
+| Width | Light | Dark |
+| --- | --- | --- |
+| 390 | [Mobile](screenshots/ui-11/light390.png) | [Mobile](screenshots/ui-11/dark390.png) |
+| 768 | [Tablet](screenshots/ui-11/light768.png) | [Tablet](screenshots/ui-11/dark768.png) |
+| 1280 | [Desktop](screenshots/ui-11/light1280.png) | [Desktop](screenshots/ui-11/dark1280.png) |
+
+Read each row left to right. Landing, sign-in, signup. Forgot password, reset, verification. Organization selection, dashboard, products. Inventory, activities, categories. Team, reports, backup. Notifications, search, access denied. The 404 was checked separately.
+
+### Acceptance results
+
+- 172 cases across 26 Node test files plus both NextAuth integration cases passed, with zero failures or skips. The additional run of workspace=false verified the new admin assertion and is counted once. Tests used disposable MongoDB replicas, local Chromium and simulated providers. No live provider accuracy conclusions.
+- Real local credentials callbacks covered regular admin and staff plus all six seeded demo users. Database and browser fixtures covered tenant boundaries, approved switching, rejection, restricted staff, product changes, archival, restoration, movement history and transactions. Read-only staff had restricted Reports and Team, no inventory row controls and two disabled backup buttons.
+- Dashboard and Activities generated non-empty CSV blobs with .csv filenames. The browser intercepted downloads. Checked all three stock alert dialogs, mobile navigation, Escape focus return, workspace search and inventory filtering to one match. An unsaved quantity preview stayed at 23 after switching themes. A delayed snapshot finished in dark mode. Offline reload showed all 14 fixture products with the selected theme.
+- IndexedDB and browser suites covered pending persistence, reconnect, duplicate handling, cross-tab synchronization, cache behavior and session isolation. MIRA coverage included active theme changes, typed routes, structured, semantic and hybrid rendering, PDF selection and deletion, citations, cancellation, readiness retries, Try Again, simulated 120-second expiry, permission changes and workspace clearing. The local landing preview completed through a theme switch.
+- Isolated Next.js production build passed with 46 generated pages. First load for / was 144 kB, with 103 kB shared. Reports had the largest page-manifest JavaScript payload at approximately 285 KiB gzip excluding layout-only assets. Consider profiling charts on real low-end hardware before optimizing. No field performance or Core Web Vitals claims. ESLint and git diff --check passed. Existing Node module-format and Browserslist age warnings remain.
+
+Reproduce from Git Bash with INVENTRIX_BROWSER and INVENTRIX_MONGOD pointing at the installed test executables and the existing local Python environment available. Use only isolated fixtures.
+
+```bash
+node --test --test-concurrency=1 tests/{ai,browser,database,security}/*.test.mjs
+node node_modules/eslint/bin/eslint.js --ext .js,.jsx,.mjs app components hooks context lib models scripts tests --no-cache
+git diff --check
+```
+
+### Manual acceptance and boundaries
+
+On test accounts, review the mobile menu and dialogs with a hardware keyboard and screen reader. Switch organizations, verify inventory and MIRA history isolation, then queue a test movement offline and reconnect on an installed mobile PWA. Review report charts and saved CSV contents on the target devices. Physical devices, Safari, Firefox, assistive technology, hosted email, hosted AI and the historical live evaluation were not run. Chromium checks do not establish full accessibility compliance.
+
+No real environment files, credentials, production data or cloud configuration changed. No commit, push or deployment. Suggested commit `test(ui): verify administrator login and document Phase 3C acceptance`. Phase 3C ends here pending owner review. No next implementation phase is authorized.
+
 ## UI-10.2 interactive MIRA preview
 
 - app/MiraShowcase.jsx connects only the chat card and existing routing highlight. app/MiraDemo.jsx reuses Welcome, PromptIcon, Response and the existing composer, blink and sweep styles. app/landing.module.css scopes sizing to the preview. Production chat, session controls, guardrails and other landing sections are unchanged.
@@ -43,7 +81,7 @@ Explicit offline shells support reload of the access gate. Individual operations
 - Verified routing, Enter, send, edits, duplicate prevention, blink and sweep, reduced motion, switching theme mid-response, scrolling, citations, cancel, reset and timer cleanup on navigation. The fallback opened /auth/signin#demo. No requests were observed during the simulated exchanges, and no console or hydration errors were observed.
 - Manual review: select a suggestion, edit it, submit and cancel. Send a supplier question, expand the citation and reset with the plus button. On-screen keyboards on physical phones, other browser engines and screen readers were not tested. No live AI or real uploads were used.
 - Captures: [Light](screenshots/ui-10-2/welcome-light.png), [Dark](screenshots/ui-10-2/welcome-dark.png), [Thinking](screenshots/ui-10-2/thinking.png), [Stock](screenshots/ui-10-2/structured.png), [Agreement](screenshots/ui-10-2/semantic.png), [Hybrid](screenshots/ui-10-2/hybrid.png), [PDF](screenshots/ui-10-2/pdf.png), [Fallback](screenshots/ui-10-2/fallback.png), [Mobile](screenshots/ui-10-2/mobile.png).
-- Suggested commit `feat(ui): add editable MIRA landing demo with eight simulated questions`. No commit or deployment. Await explicit approval for UI-11.
+- Suggested commit `feat(ui): add editable MIRA landing demo with eight simulated questions`. No commit or deployment. UI-11 was subsequently approved.
 
 ## UI-10.1 landing refinement
 

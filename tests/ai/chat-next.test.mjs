@@ -216,6 +216,28 @@ for (const workspace of [false, true]) test('NextAuth through the chat route, wo
         }
       }
     }
+    // Verify a non-demo administrator independently of the staff session below.
+    if (!workspace) {
+      const adminEmail = 'admin@example.invalid';
+      const adminPassword = randomUUID();
+      const { insertedId: adminId } = await db.collection('users').insertOne({
+        name: 'Admin Fixture', email: adminEmail, password: await bcrypt.hash(adminPassword, 6),
+        organizationAccount: true, isActive: true, emailVerified: true
+      });
+      await db.collection('memberships').insertOne({
+        userId: adminId, organizationId, role: 'admin', status: 'approved', permissions: []
+      });
+      const { csrfToken } = await (await request('/api/auth/csrf')).json();
+      const result = await request('/api/auth/callback/credentials', {
+        method: 'POST', body: new URLSearchParams({ csrfToken, email: adminEmail, password: adminPassword, json: 'true' })
+      });
+      assert.equal(result.status, 200);
+      const { user: admin } = await (await request('/api/auth/session')).json();
+      assert.equal(admin?.role, 'admin');
+      assert.equal(admin.organizationId, String(organizationId));
+      assert.ok(!admin.publicDemo);
+      cookies.clear();
+    }
     const { csrfToken } = await (await request('/api/auth/csrf')).json();
     assert.ok(csrfToken);
     const login = await request('/api/auth/callback/credentials', {
