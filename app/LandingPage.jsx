@@ -8,6 +8,7 @@ import ThemeSelector from '@/components/theme/ThemeSelector';
 import OfflineShowcase from './OfflineShowcase';
 import MiraShowcase from './MiraShowcase';
 import StockIllustration from './StockIllustration';
+import FaqIllustration from './FaqIllustration';
 import styles from './landing.module.css';
 
 const wrap = 'mx-auto w-full max-w-7xl px-5 sm:px-8 lg:px-12';
@@ -138,7 +139,10 @@ export default function LandingPage() {
       <MiraShowcase wrap={wrap} heading={heading} eyebrow={eyebrow} />
       <section id="faq" className="border-t border-divider">
         <div className={wrap + ' grid gap-8 py-16 sm:py-20 lg:grid-cols-[1fr_1.4fr]'}>
-          <h2 className={heading}>Common questions</h2>
+          <div className="min-w-0 self-start">
+            <h2 className={heading}>Common questions</h2>
+            <FaqIllustration />
+          </div>
           <div className="divide-y divide-divider">
             {questions.map(([question, answer]) => <details key={question} className="group">
               <summary className="ui-focus flex cursor-pointer list-none items-center justify-between gap-4 py-5 font-semibold text-heading [&::-webkit-details-marker]:hidden">

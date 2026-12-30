@@ -1,0 +1,102 @@
+.scene {
+  --blue: var(--brand);
+  --deep: var(--accent);
+  --shade: #042790;
+  --mid: #4775ff;
+  --light: #8db1ff;
+  --ice: #b5ceff;
+  --rim: #edf5ff;
+  --white: #fff;
+  --shell: #d8e3fa;
+  --silver: #90abeb;
+  --night: #030b23;
+  --visor: #081a3a;
+  --eye: #58f9ff;
+  --shadow: #1749ff80;
+  --glass-light: #123980;
+  display: block;
+  pointer-events: none;
+  width: 100%;
+  height: auto;
+}
+
+.frame {
+  position: relative;
+  width: min(100%, 70vw, 18.75rem);
+  margin: 1rem auto 0;
+}
+
+.control {
+  display: none;
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 2rem;
+  height: 2rem;
+  place-items: center;
+  border-radius: 50%;
+  color: var(--accent);
+  cursor: pointer;
+}
+.control:hover { background: var(--selected); }
+.control:focus-visible { outline: 2px solid var(--accent); }
+
+:global([data-theme="dark"]) .scene {
+  --blue: #6366f1;
+  --deep: #4338ca;
+  --shade: #201958;
+  --mid: #818cf8;
+  --light: var(--accent);
+  --ice: #999cf9;
+  --rim: #dce2ff;
+  --white: #edf2ff;
+  --shell: #c7d2fe;
+  --silver: #7483ad;
+  --night: #020510;
+  --visor: #050b18;
+  --eye: #67e8f9;
+  --shadow: #6366f19c;
+}
+
+@media (min-width: 64rem) {
+  .frame {
+    width: min(100%, 30rem);
+    margin-top: 2rem;
+  }
+}
+
+/* Only the eyes repeat after the opening sequence. */
+@media (prefers-reduced-motion: no-preference) {
+  .question { animation: floatMark 4.8s ease-in-out; }
+  .shadow { animation: soften 4.8s ease-in-out; }
+  .head {
+    transform-origin: 313px 341px;
+    animation: ponder 4.6s ease-in-out;
+  }
+  .eye {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: blink 2.5s ease-in-out infinite;
+  }
+  .pulse { animation: lightUp 4s ease-in-out; }
+  .star {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: shimmer 3.6s ease-in-out;
+  }
+  .control { display: grid; }
+  .frame:has(.control[aria-pressed="true"]) .scene *,
+  .scene:not([data-playing]) * { animation-play-state: paused; }
+  :global(#faq:has(details[open])) .pulse { animation-name: respond; animation-duration: .7s; }
+}
+
+@keyframes floatMark { 50% { transform: translateY(-7px); } }
+@keyframes soften { 50% { opacity: .82; } }
+@keyframes ponder { 50% { transform: rotate(-1.6deg); } }
+@keyframes blink {
+  89%, 96% { transform: scaleY(1); }
+  92.5% { transform: scaleY(.06); }
+}
+@keyframes lightUp { 50% { opacity: .55; } }
+@keyframes respond { 50% { opacity: .8; } }
+@keyframes shimmer { 50% { opacity: .42; transform: scale(.76); } }
