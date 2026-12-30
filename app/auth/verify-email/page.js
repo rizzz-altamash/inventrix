@@ -42,14 +42,17 @@ export default function VerifyEmail() {
     <AuthLayout title="Email verified" subtitle={result.status === 'pending'
       ? 'Awaiting administrator approval. Sign in once your request is approved.'
       : 'Your organization is ready. Share the joining code only with your team.'}>
-      {result.status === 'approved' && <CodeCopy code={result.joinCode} />}
+      {result.status === 'approved' && <div className="space-y-2 rounded-panel border border-edge p-3">
+        <h2 className="font-medium text-heading">Organization joining code</h2>
+        <CodeCopy code={result.joinCode} />
+      </div>}
       <Link className={primary} href="/auth/signin">Go to sign in</Link>
     </AuthLayout>
   );
 
   return (
     <AuthLayout title="Verify your email" subtitle="Confirm the password you chose when signing up.">
-      {token === null ? <p role="status">Checking link...</p> : token ? (
+      {token === null ? <p role="status" className="text-secondary">Checking link...</p> : token ? (
         <form method="post" onSubmit={verify} className="space-y-4">
           <Field name="password" type="password" label="Registration password" autoComplete="current-password" />
           {needsCode && <Field name="joinCode" label="Current joining code" autoComplete="off" maxLength={64} />}

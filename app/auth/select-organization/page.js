@@ -6,6 +6,7 @@ import { useEffect, useState } from 'react';
 import { lockAndSignOut } from '@/components/auth/SessionProvider';
 import { invalidateTabs } from '@/lib/offlineSession';
 import { getSession, useSession } from 'next-auth/react';
+import { Building2, ChevronRight } from 'lucide-react';
 import Link from 'next/link';
 import AuthLayout, { JoinFields, Notice, primary, link } from '@/components/auth/AuthLayout';
 import { destination, postJSON, requestError } from '@/lib/authNavigation';
@@ -81,19 +82,23 @@ function Choices({ user }) {
     <AuthLayout title="Choose an organization" subtitle="Select an approved membership to open your dashboard.">
       <div className="space-y-2">
         {items === null && !error && <p role="status">Loading memberships...</p>}
-        {items?.length === 0 && <p>No approved memberships yet. If your request was declined, reapply after 24 hours or use a code for another organization.</p>}
+        {items?.length === 0 && <p className="rounded-control bg-surface-secondary p-3 text-secondary">No approved memberships yet. If your request was declined, reapply after 24 hours or use a code for another organization.</p>}
         {items?.map(org => (
           <button key={org._id} disabled={busy} onClick={() => submit('switch', { organizationId: org._id })}
-            className="block w-full break-words rounded-xl border border-indigo-200 p-3 text-left hover:bg-indigo-50 disabled:opacity-60">
-            <span className="font-semibold text-indigo-800">{org.name}</span>
-            {user.organizationId === org._id && ' (current)'}
-            <span className="block text-xs text-slate-500">{org.slug}</span>
+            className="ui-focus flex w-full items-center gap-3 rounded-panel border border-edge p-3 text-left hover:border-accent hover:bg-selected disabled:opacity-60">
+            <Building2 aria-hidden size={20} className="shrink-0 text-accent" />
+            <span className="min-w-0 flex-1">
+              <span className="font-semibold text-heading">{org.name}</span>
+              {user.organizationId === org._id && <span className="ml-2 rounded-control bg-selected px-2 py-1 text-xs text-accent">Current</span>}
+              <span className="mt-1 block text-xs text-muted">{org.slug}</span>
+            </span>
+            <ChevronRight size={18} className="shrink-0 text-secondary" aria-hidden />
           </button>
         ))}
       </div>
-      {user.publicDemo ? <p>Demo accounts are assigned to one organization.</p> : pending ? <p role="status">Request sent. An administrator must approve it before you can access that organization.</p> :
-        <details>
-          <summary className={link + ' cursor-pointer'}>Join or reapply with a code</summary>
+      {user.publicDemo ? <p>Demo accounts are assigned to one organization.</p> : pending ? <p role="status" className="rounded-control bg-success-soft p-3 text-success">Request sent. An administrator must approve it before you can access that organization.</p> :
+        <details className="rounded-panel border border-edge px-3 pb-1 open:pb-4">
+          <summary className={link + ' ui-focus cursor-pointer py-3'}>Join or reapply with a code</summary>
           <form method="post" className="mt-3 space-y-3" onSubmit={event => {
             event.preventDefault();
             submit('join', Object.fromEntries(new FormData(event.currentTarget)));
@@ -104,9 +109,9 @@ function Choices({ user }) {
         </details>}
       <Notice>{error}</Notice>
       {error && <button className={link} onClick={() => window.location.reload()}>Refresh memberships</button>}
-      <div className="flex justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-divider pt-3">
         {user.organizationId && <Link href="/dashboard" className={link}>Back to dashboard</Link>}
-        <button disabled={busy} onClick={lockAndSignOut}>Sign out</button>
+        <button className="ui-focus font-medium text-secondary hover:text-heading" disabled={busy} onClick={lockAndSignOut}>Sign out</button>
       </div>
     </AuthLayout>
   );

@@ -1,8 +1,12 @@
 # Implementation status
 
+## Phase 3C.UI-9 | Authentication and onboarding
+
+The [auth handover](PHASE_3C_UI_REDESIGN.md#ui-9-authentication-handover) covers all six auth routes and Try Demo. 55 tests passed, including both NextAuth integrations. Final ESLint and isolated production build passed. No release action. Await approval for UI-10.
+
 ## Phase 3C.UI-8 | MIRA theme integration
 
-The [MIRA handover](PHASE_3C_UI_REDESIGN.md#ui-8-mira-handover) covers shared theme tokens and the browser regression test. All 15 focused tests, ESLint and the isolated production build passed. Chromium verified two themes across five viewport sizes. No release action. Await approval for UI-9.
+The [MIRA handover](PHASE_3C_UI_REDESIGN.md#ui-8-mira-handover) covers shared theme tokens and the browser regression test. All 15 focused tests, ESLint and the isolated production build passed. Chromium verified two themes across five viewport sizes. No release action. UI-9 was subsequently approved.
 
 ## Phase 3C.UI-7 | Operational pages
 

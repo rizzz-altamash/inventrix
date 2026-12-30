@@ -51,12 +51,12 @@ export default function RecoveryForm({ reset = false }) {
 
   return <AuthLayout title={reset ? 'Reset password' : 'Forgot password?'}
     subtitle={reset ? 'Choose a new password for your account.' : 'Enter your account email to request a reset link.'}>
-    {done ? <p role="status">{reset ? 'Password updated. Sign in again on each device.' :
+    {done ? <p role="status" className="rounded-control bg-success-soft p-3 text-success">{reset ? 'Password updated. Sign in again on each device.' :
       'If your account is eligible, check your inbox for a reset link. Only the latest link works for 30 minutes.'}</p>
-      : invalid ? <p role="alert">This link is invalid or expired. <Link className={link} href="/auth/forgot-password">Request a new link</Link></p>
+      : invalid ? <p role="alert" className="rounded-control bg-warning-soft p-3 text-warning">This link is invalid or expired. <Link className={link} href="/auth/forgot-password">Request a new link</Link></p>
       : <form method="post" onSubmit={submit} className="space-y-4">
         {reset ? <>
-          <p>Use at least 12 characters, including a letter and a number.</p>
+          <p className="text-secondary">Use at least 12 characters, including a letter and a number.</p>
           <Field name="password" type="password" label="New password" minLength={12} maxLength={72} autoComplete="new-password" />
           <Field name="confirm" type="password" label="Confirm password" minLength={12} maxLength={72} autoComplete="new-password" />
         </> : <Field name="email" type="email" label="Email" autoComplete="email" maxLength={254} />}

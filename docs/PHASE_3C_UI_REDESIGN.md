@@ -34,6 +34,16 @@ UI-0 was a read-only audit. UI-1 was approved at `89f976b` on a clean main branc
 
 Explicit offline shells support reload of the access gate. Individual operations still depend on their existing authorization and connectivity requirements. Keep API responses network-only. Preserve warnings about stale snapshots and pending edits. The existing search results page only echoes the query. Functional search expansion needs separate approval.
 
+## UI-9 authentication handover
+
+- Updated AuthLayout, DemoAccounts and RecoveryForm in components/auth plus the signin, signup, verify-email and select-organization pages. Both recovery routes use RecoveryForm. Shared fields now include labeled password visibility buttons, visible focus, semantic notices and larger controls. The organization picker identifies the current workspace and retains the reapplication form. Access denied was covered in UI-7.
+- Preserved authentication, validation, token handling, membership requests, resend limits, demo disclosures and clipboard behavior. No new dependencies, roles, routes or backend changes.
+- Extended tests/ai/demo.html with password visibility and create/join switching checks. Passed 53 registration, organization, membership, navigation, authorization and theme tests plus both tests/ai/chat-next.test.mjs integrations using local NextAuth, Chromium and disposable MongoDB. The walkthrough checked 12 copy buttons on each demo panel, sign-in, dashboard access and password recovery.
+- Chromium with synthetic responses covered all six routes, pending approval and reapplication at 320, 390, 768, 1280 and 1440 px in both themes. Desktop-to-mobile resizing exposed temporary overflow. Limited the sliding transition to desktop and rebuilt. Rechecked sign-in, signup, joining, both demo panels, Escape focus restoration and invalid recovery and verification links without horizontal overflow or console errors.
+- Final isolated build generated 46 pages. ESLint initially picked up a temporary test webpack runtime and passed after fixture cleanup. git diff --check passed. Existing Node module-format and Browserslist age warnings remain.
+- Manual follow-up in a test workspace: verify inbox links and resend timing, pending and rejected requests, switching memberships and mobile password autofill. No real mail delivery, physical devices or other browser engines were tested.
+- Suggested commit `feat(ui): refresh authentication, onboarding and demo account panels`. No commit or deployment. Await approval for UI-10 landing page.
+
 ## UI-8 MIRA handover
 
 - Updated Conversation.jsx, Mira.jsx, Response.jsx, Connection.jsx, PdfUpload.jsx, RecruiterDemo.jsx and mira.css under components/assistant. The workspace theme already propagated to MIRA. Replaced local palette overrides with shared semantic surfaces, text, borders, focus, actions, notices and shadows. Button targets use the shared control height.
@@ -42,7 +52,7 @@ Explicit offline shells support reload of the access gate. Individual operations
 - Passed all 15 cases in tests/browser/chat.test.mjs, tests/browser/theme.test.mjs and tests/ai/recovery.test.mjs. Full ESLint, git diff --check and isolated Next.js build passed (46 pages). Existing Browserslist age and Node module-format warnings remain.
 - Headless Chromium with a simulated workspace checked welcome and three queued PDF selections in both themes at 320x640, 390x844, 768x1024, 1280x800 and 740x360. No horizontal overflow or console errors observed. Escape returned focus to Ask MIRA. Short screens use internal scrolling for the header and upload dialog.
 - Manual follow-up: on a phone, check keyboard resizing, scroll to the PDF controls, then verify focus, citations and reduced motion with fictional test data. Physical devices, other browser engines and hosted AI services were not exercised.
-- Suggested commit `feat(ui): integrate MIRA with workspace design tokens`. No commit or deployment. Await approval for UI-9 authentication and onboarding.
+- Suggested commit `feat(ui): integrate MIRA with workspace design tokens`. No commit or deployment. UI-9 was subsequently approved.
 
 ## UI-7 operational pages handover
 

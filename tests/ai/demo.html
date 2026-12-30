@@ -29,6 +29,19 @@
         return page()?.location.pathname === path && button &&
           Object.keys(button).some(k => k.startsWith('__reactProps')) && button;
       });
+      const password = select('input[name=password]');
+      const reveal = select('button[aria-label^="Show Password"]');
+      reveal.click();
+      await until('Show password', () => password.type === 'text');
+      reveal.click();
+      await until('Hide password', () => password.type === 'password');
+      if (path.endsWith('signup')) {
+        const modes = page().querySelectorAll('fieldset button[aria-pressed]');
+        modes[1].click();
+        await until('Join organization', () => select('input[name=joinCode]') && !select('input[name=organizationName]'));
+        modes[0].click();
+        await until('Create organization', () => select('input[name=organizationName]') && !select('input[name=joinCode]'));
+      }
       const card = trigger.closest('section');
       const center = card.getBoundingClientRect().left;
       trigger.click();
