@@ -20,7 +20,7 @@ const geistMono = Geist_Mono({
 export const metadata = {
   metadataBase: new URL(publicUrl),
   robots: { index: false },
-  title: "Inventrix | Inventory management",
+  title: { default: 'Inventrix', template: '%s | Inventrix' },
   description: "Track products, stock movements and inventory reports with Inventrix.",
 };
 

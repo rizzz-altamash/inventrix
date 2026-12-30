@@ -92,7 +92,7 @@ function Preview() {
           <span className="text-xs text-muted">Illustrative demo</span>
         </div>
         <div className="p-3 sm:p-6">
-          <div role="group" aria-label="Preview view" className="grid grid-cols-3 gap-1 rounded-panel bg-canvas p-1 text-xs sm:text-sm">
+          <div role="group" aria-label="Inventory preview" className="grid grid-cols-3 gap-1 rounded-panel bg-canvas p-1 text-xs sm:text-sm">
             {examples.map(({ name }, i) => <button key={name} aria-pressed={i === active} onClick={() => setActive(i)}
               className="ui-focus min-h-control cursor-pointer rounded-control px-1 font-medium text-secondary aria-pressed:bg-surface aria-pressed:text-accent aria-pressed:shadow-card">{name}</button>)}
           </div>
@@ -163,7 +163,7 @@ export default function LandingPage() {
       </div>
       <div>
         <p className="font-medium text-heading">Built by Altamash Rizwi</p>
-        <a href="https://rizwi.in" target="_blank" rel="noopener noreferrer" aria-label="Visit developer portfolio (opens in a new tab)"
+        <a href="https://rizwi.in" target="_blank" rel="noopener noreferrer" aria-label="Developer Portfolio of Altamash Rizwi (opens in a new tab)"
           className="ui-focus inline-flex min-h-control items-center gap-1 rounded-control font-medium text-accent hover:underline">
           Developer Portfolio <ArrowUpRight size={16} aria-hidden />
         </a>

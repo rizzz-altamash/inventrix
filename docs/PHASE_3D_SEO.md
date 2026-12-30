@@ -1,5 +1,41 @@
 # Inventrix search discoverability
 
+## 3D.2 metadata and on-page SEO
+
+Started on clean main at `c211828`. Scope covers page titles, descriptions, social previews, icon review and accessible names. No package, session, authorization, database, service worker, theme or animation changes. No deployment. Older entries describe their respective starting points.
+
+| Area | Previous | Current |
+| --- | --- | --- |
+| Homepage title | Inventrix &#124; Inventory management | Inventrix &#124; AI Inventory Management Software |
+| Description | Generic inventory summary | Track stock, queue movements offline and ask MIRA to compare inventory with supplier agreements. Explore Inventrix with a sample workspace. |
+| Social metadata | Absent | Homepage Open Graph website and X large image card share one absolute PNG URL and descriptive alternative text |
+| Other pages | Generic except Reports | Static route descriptions and titles with the Inventrix suffix. Existing noindex retained |
+| Accessibility | Generic preview and portfolio labels | Inventory preview group and developer portfolio link name identify their subjects |
+
+### Implementation and assets
+
+- app/page.js sets the absolute homepage title, summary, Open Graph site identity and X metadata. app/layout.js supplies a title template. The existing app/reports/page.jsx already defines its own title and description. The other client pages use server layouts that return children unchanged. Titles never include query strings, session values or private data.
+- Added layout.js under app/activities, app/categories, app/dashboard, app/inventory, app/products, app/search, app/team, app/unauthorized, app/settings/backup, app/settings/notifications and app/auth/{forgot-password,reset-password,select-organization,signin,signup,verify-email}.
+- app/LandingPage.jsx changes only two accessible names. The primary headline, supporting copy, heading structure, navigation and decorative SVG remain intact.
+- [public/inventrix-share.png](../public/inventrix-share.png) is a static 1200 × 630 rendering using the existing brand mark, stock illustration, Geist fonts and cobalt palette. It uses fictional illustration labels. Refresh manually if branding changes. The existing app/favicon.ico contains branded 16, 32, 48, 64 and 256 pixel entries. No new PWA manifest or installation icons.
+- tests/seo/production.mjs extends the production response checks. Documentation covers this file and docs/IMPLEMENTATION_STATUS.md.
+
+### Verification and next steps
+
+3D.0–2 complete locally. Next.js 15.5.31 generated 48 pages. Homepage first load remained 134 kB. The static card is 246,152 bytes. Chrome logged an unrelated default web app installation error during card capture. Verified the saved image visually and checked its PNG signature, dimensions and HTTP content type independently. No CWV or external preview measurements.
+
+Production HTTP assertions passed for 18 unique titles and descriptions, homepage and campaign social tags, icon, canonical, single H1, five H2s, accessible labels, private route exclusions, 404, slash redirect, robots and sitemap. ESLint, git diff --check and all 15 browser suite cases passed. Existing Browserslist, module-format and Git line-ending warnings remain.
+
+Disposable Chromium checks covered both themes at 320, 390, 768, 1024, 1280, 1920 and 3440 px for one H1 and no horizontal overflow. Delayed session, offline preview, MIRA sample, demo dialog, sign-in title and removal of homepage Open Graph tags after navigation, authenticated and anonymous redirects, organization selection, offline lock and locked reload passed with mocked APIs. No runtime or console errors in that flow. No physical device, pixel comparison, live login, live AI, social crawler or Google indexing validation.
+
+Recheck in Git Bash while the local build remains available
+
+```bash
+NODE_ENV=production MONGODB_URI=mongodb://127.0.0.1:1/fixture NEXTAUTH_SECRET=local-test-only NEXTAUTH_URL=http://localhost:3128 node tests/seo/production.mjs .next/seo-L5oNuz
+```
+
+Review the linked PNG and inspect source on / and /auth/signin. After authorized deployment check the public image URL and actual link previews. Suggested commit `feat(seo): add route metadata and branded Inventrix social previews`. Phase 3D.3 structured data and identity requires approval. 3D.4–7 pending.
+
 ## 3D.1 local verification
 
 Approved after 3D.0. Started at `c790fd0506d26e5acc69270d1ec4148f1517347a` on main with this untracked audit document preserved. 3D.0 and 3D.1 are complete locally. 3D.2–7 remain pending. Earlier findings below describe the pre-change baseline.

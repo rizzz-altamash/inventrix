@@ -1,5 +1,9 @@
 # Implementation status
 
+## Phase 3D.2 | Metadata and on-page SEO
+
+The [metadata handover](PHASE_3D_SEO.md#3d2-metadata-and-on-page-seo) records 18 distinct page titles and descriptions, homepage social metadata, the static preview and two accessible name refinements. Isolated build (48 pages), production HTTP assertions, 15 browser tests, 14 Chromium viewport checks, mocked navigation and offline checks, lint and whitespace checks passed. External previews and indexing are unverified. No release. Phase 3D.3 awaits approval.
+
 ## Phase 3D.1 | Technical SEO and crawlability
 
 The [SEO handover](PHASE_3D_SEO.md#3d1-local-verification) records the public homepage rendering change, canonical, default noindex, robots and sitemap. Isolated Next.js build generated 48 pages. Production HTTP checks, 15 browser suite cases, Chromium fixture checks, ESLint and whitespace checks passed. A signed-in visitor can briefly see the public homepage before session resolution. No deployment or indexing claim. Phase 3D.2 requires approval.
