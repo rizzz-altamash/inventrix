@@ -34,6 +34,17 @@ UI-0 was a read-only audit. UI-1 was approved at `89f976b` on a clean main branc
 
 Explicit offline shells support reload of the access gate. Individual operations still depend on their existing authorization and connectivity requirements. Keep API responses network-only. Preserve warnings about stale snapshots and pending edits. The existing search results page only echoes the query. Functional search expansion needs separate approval.
 
+## UI-10.2 interactive MIRA preview
+
+- app/MiraShowcase.jsx connects only the chat card and existing routing highlight. app/MiraDemo.jsx reuses Welcome, PromptIcon, Response and the existing composer, blink and sweep styles. app/landing.module.css scopes sizing to the preview. Production chat, session controls, guardrails and other landing sections are unchanged.
+- app/miraDemoData.js uses the synthetic recruiter catalog and page-specific excerpts checked against its agreements. The eight prompts cover two structured English queries, two semantic queries, one hybrid comparison, one PDF summary, one help question and one structured Hinglish question. The sample has 319 units across eight products. Four are at or below minimum. The 5-10 day printer delivery range cannot establish a definite delay over seven days.
+- Selecting a prompt fills the editable input. Send or Enter starts simulated processing. Help and fallback have no active retrieval path. Custom input stays in React memory. The preview supports only predefined matches and variants. It does not upload files, call inference services or run readiness checks. No new dependencies.
+- Isolated build generated 46 pages (144 kB first load for /). Full ESLint and 15 existing chat, recovery and theme cases passed. Browser checks used temporary Chromium fixtures and local production assets. Tested 320, 360, 390, 430, 640, 768, 1024, 1280, 1440, 1920, 2560 and 3440 px in both themes without observed overflow or composer overlap.
+- Verified routing, Enter, send, edits, duplicate prevention, blink and sweep, reduced motion, switching theme mid-response, scrolling, citations, cancel, reset and timer cleanup on navigation. The fallback opened /auth/signin#demo. No requests were observed during the simulated exchanges, and no console or hydration errors were observed.
+- Manual review: select a suggestion, edit it, submit and cancel. Send a supplier question, expand the citation and reset with the plus button. On-screen keyboards on physical phones, other browser engines and screen readers were not tested. No live AI or real uploads were used.
+- Captures: [Light](screenshots/ui-10-2/welcome-light.png), [Dark](screenshots/ui-10-2/welcome-dark.png), [Thinking](screenshots/ui-10-2/thinking.png), [Stock](screenshots/ui-10-2/structured.png), [Agreement](screenshots/ui-10-2/semantic.png), [Hybrid](screenshots/ui-10-2/hybrid.png), [PDF](screenshots/ui-10-2/pdf.png), [Fallback](screenshots/ui-10-2/fallback.png), [Mobile](screenshots/ui-10-2/mobile.png).
+- Suggested commit `feat(ui): add editable MIRA landing demo with eight simulated questions`. No commit or deployment. Await explicit approval for UI-11.
+
 ## UI-10.1 landing refinement
 
 The two static workflow cards are now separate sections. The stock simulation comes first. It shows a delivery of 12 units, a pending local change from 36 to 48, reconnection, acknowledgment and replay. The MIRA preview lets visitors select four fictional examples, see the matching route and expand sample document evidence. The demos use local React state and do not persist changes. Neither demo invokes the production workflow.
@@ -59,7 +70,7 @@ The two static workflow cards are now separate sections. The stock simulation co
 - Separate automated Chromium checks against built assets with synthetic sessions covered light and dark at 320, 360, 390, 430, 640, 768, 1024, 1280, 1440, 1536, 1920, 2560 and 3440 px. No horizontal overflow, console errors or hydration warnings observed. Fixed wrapping guardrail numbers after screenshot inspection and verified text height on rerun.
 - Checked all demo states, zero network requests during demo interactions, keyboard citation expansion, reduced motion, mobile anchors, Escape focus restoration, eight FAQ disclosures, signup, signin, Try demo and dashboard redirect. The portfolio opened a new browsing context with the expected URL and rel protections. External site loading was blocked for this check.
 - Manual follow-up: test touch interaction on a phone, keyboard navigation with a screen reader and the live portfolio destination. Other browser engines, physical devices and live integrations were not exercised.
-- Suggested commit `feat(ui): refine landing page with offline and MIRA demos`. No commit or deployment. Await explicit approval for UI-11.
+- Suggested commit `feat(ui): refine landing page with offline and MIRA demos`. No commit or deployment. UI-10.2 was subsequently approved.
 
 ## UI-10 landing handover
 

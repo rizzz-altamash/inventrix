@@ -1,8 +1,12 @@
 # Implementation status
 
+## Phase 3C.UI-10.2 | MIRA landing demo
+
+The [interactive preview handover](PHASE_3C_UI_REDESIGN.md#ui-102-interactive-mira-preview) documents eight editable prompts, route highlighting and nine screenshots. The isolated 46-page build, ESLint and 15 existing tests passed. No commit or deployment. Await explicit approval for UI-11.
+
 ## Phase 3C.UI-10.1 | Landing page refinement
 
-The [refinement handover](PHASE_3C_UI_REDESIGN.md#ui-101-landing-refinement) includes 12 screenshots. The isolated build generated 46 pages. ESLint, 53 existing tests and Chromium checks across 13 widths in both themes passed. The interactive examples use only local state. No release action. UI-11 awaits explicit approval.
+The [refinement handover](PHASE_3C_UI_REDESIGN.md#ui-101-landing-refinement) includes 12 screenshots. The isolated build generated 46 pages. ESLint, 53 existing tests and Chromium checks across 13 widths in both themes passed. The interactive examples use only local state. No release action. UI-10.2 was subsequently approved.
 
 ## Phase 3C.UI-10 | Public landing page
 

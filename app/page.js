@@ -176,9 +176,9 @@ export default function Home() {
       </div>
       <div>
         <p className="font-medium text-heading">Built by Altamash Rizwi</p>
-        <a href="https://rizwi.in" target="_blank" rel="noopener noreferrer" aria-label="Visit my portfolio (opens in a new tab)"
+        <a href="https://rizwi.in" target="_blank" rel="noopener noreferrer" aria-label="Visit developer portfolio (opens in a new tab)"
           className="ui-focus inline-flex min-h-control items-center gap-1 rounded-control font-medium text-accent hover:underline">
-          Visit my portfolio <ArrowUpRight size={16} aria-hidden />
+          Developer Portfolio <ArrowUpRight size={16} aria-hidden />
         </a>
       </div>
       <div className="flex w-full flex-wrap items-center justify-between gap-x-4 border-t border-divider pt-4">

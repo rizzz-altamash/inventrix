@@ -1,3 +1,17 @@
+.miraDemo {
+  height: clamp(25rem, 85dvh, 46rem);
+  min-height: 0;
+}
+.miraDemo button { min-height: var(--control-height); cursor: pointer; }
+.miraDemo button:disabled { cursor: default; }
+.miraDemo :focus-visible:not(input) { outline-offset: -2px; }
+.miraDemo input { font-size: 16px; }
+.miraDemo input::placeholder { font-size: clamp(12px, 3.4vw, 14px); }
+@media (min-width: 64rem) {
+  .miraDemo { height: auto; }
+  .miraDemo [role="region"] { flex-basis: 0; height: 0; }
+}
+
 .hero {
   background: radial-gradient(ellipse 50% 70% at 74% 46%, var(--selected), transparent);
 }
