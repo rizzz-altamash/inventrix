@@ -1,0 +1,45 @@
+.background {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  z-index: -1;
+  pointer-events: none;
+  color: #1749ff;
+  background: radial-gradient(ellipse, transparent 36%, currentColor 450%);
+  mask-image: radial-gradient(ellipse farthest-corner, rgb(0 0 0 / 10%) 0% 32%, #000c 100%);
+}
+
+.background svg {
+  width: 100%;
+  height: 100%;
+}
+
+@media (max-width: 600px) {
+  .background svg {
+    width: 125%;
+    height: 125%;
+    transform-origin: top left;
+    transform: scale(.8);
+  }
+}
+
+:global([data-theme="dark"]) .background {
+  color: #818cf8;
+}
+
+.scan {
+  opacity: 0;
+  stroke-dasharray: 32 560;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .scan {
+    animation: scan 7s ease-in-out infinite;
+  }
+}
+
+@keyframes scan {
+  0% { stroke-dashoffset: 32; }
+  35%, 55% { opacity: .5; }
+  85%, 100% { stroke-dashoffset: -560; opacity: 0; }
+}
