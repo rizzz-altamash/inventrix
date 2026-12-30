@@ -61,7 +61,7 @@ Products can be archived and restored online. An archived SKU stays reserved and
 | What is the return window for SKU SCN-10? | Semantic | Applicable supplier clause in Qdrant, checked against the original text |
 | Which low-stock products have suppliers whose delivery time exceeds seven days? | Hybrid | Stock rows joined to verified product, supplier and agreement identities |
 
-![Scripted MIRA preview showing a delivery question, sample sources and route selection](docs/screenshots/ui-10-2/hybrid.png)
+![Scripted MIRA preview showing a delivery question, sample sources and route selection](docs/assets/readme/mira.png)
 
 *Landing-page simulation with sample answers. No provider call is made in this preview.*
 
@@ -127,7 +127,7 @@ These checks reduce unsupported claims. Review the cited agreement before orderi
 
 ## Offline inventory
 
-![Offline inventory showing one pending barcode scanner movement in Chromium](docs/assets/readme/inventory.png)
+![Offline inventory showing one pending barcode scanner movement in Chromium](docs/assets/readme/offline_inventory.png)
 
 *Isolated browser fixture · One queued stock-out is visible before server acknowledgement.*
 
