@@ -1,8 +1,12 @@
 # Implementation status
 
+## Phase 3E.2 | Architecture and workflow diagrams
+
+[Workflow handover](PHASE_3E_RECRUITER_READINESS.md#3e2-handover) records nine locally rendered diagrams and source links. Hosted acceptance remains open. Phase 3E.3 awaits approval.
+
 ## Phase 3E.1 | Recruiter README
 
-[README handover](PHASE_3E_RECRUITER_READINESS.md) records four local Chromium captures, diagram rendering, focused checks and open verification items. Hosted AI acceptance remains pending. Phase 3E.2 requires owner approval.
+[README handover](PHASE_3E_RECRUITER_READINESS.md) records four local Chromium captures, diagram rendering, focused checks and open verification items. Hosted AI acceptance remains pending. Phase 3E.2 was subsequently approved.
 
 ## Phase 4D | Backup, export and search reliability
 

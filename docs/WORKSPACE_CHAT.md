@@ -1,5 +1,111 @@
 # Ask MIRA | Workspace chat
 
+## Workspace request lifecycle
+
+[System boundaries](ARCHITECTURE.md#system-and-workflow-guide) · [Routing](#routing-and-grounding) · [Document lifecycle](#document-lifecycle)
+
+The sequence follows a normal workspace question. The browser talks to Next.js. Only the gateway contacts the configured FastAPI origin. The readiness probe carries no business payload.
+
+~~~mermaid
+sequenceDiagram
+    participant B as Browser
+    participant W as Next.js
+    participant F as FastAPI
+    participant G as Gemini
+    loop Initial probe and up to ten retries
+        B->>W: POST /api/ai/ready
+        W->>W: Check session, workspace and budget
+        W->>F: GET /ready
+        F-->>W: Readiness state
+        W-->>B: Ready or bounded failure
+    end
+    opt Ready before deadline
+        B->>W: POST /api/ai/chat
+        W->>W: Validate input, access and rate limits
+        W->>F: Signed POST /v1/plan
+        F->>F: Verify assertion and normalize question
+        F->>G: Request supported action
+        G-->>F: Proposed action
+        F-->>W: Checked action and optional typed call
+        W->>W: Check plan and reload access
+        W->>F: Signed POST /v1/assistant with grant if needed
+        F->>F: Verify grant, obtain evidence and run workflow
+        F-->>W: Answer status, products and sources
+        W->>W: Validate schema and recheck current access
+        W-->>B: Scoped response
+    end
+~~~
+
+[probeUntilReady](../components/assistant/recovery.js) exits on success, cancellation, terminal failure or the retry deadline. Only transient readiness failures qualify for retry. Exhaustion leaves the user a manual retry. Readiness says the service initialized. It cannot establish that a particular agreement is indexed.
+
+[workspaceChat](../lib/aiGateway.js) binds each service assertion to the request path and body digest. [AccessVerifier](../ai-backend/app/security/access.py) checks RS256 claims. [authenticate and consume](../ai-backend/app/workspace.py) enforce request binding, expiry and configured replay controls. Production requires separate shared state. A tool grant binds a specific call to the subject, membership, role and organization. Invalid authorization stops the request.
+
+### Routing and grounding
+
+~~~mermaid
+flowchart TD
+    R[route] -->|Structured or hybrid| I[read]
+    R -->|Semantic| D[retrieve]
+    R -->|Help, clarification or refusal| F[finish]
+    I -->|Structured| F
+    I -->|Hybrid| D
+    D -->|Missing clause and budget available| D
+    D -->|Complete or budget exhausted| F
+~~~
+
+These are the four nodes in [Agent.ask](../ai-backend/app/agents/workflow.py). The workspace adapter supplies the checked action and any preauthorized stock result. The graph validates the requested call against that result. In contrast, [Recruiter.respond](../ai-backend/app/recruiter.py) provides its own scoped planner and inventory callback.
+
+| Question | Execution and failure behavior |
+| --- | --- |
+| Stock for SKU SCN-10 | [Typed tools](../ai-backend/app/tools/inventory.py) project active products within the granted organization. Staff can request stock and low-stock lists. Administrator summaries require additional access. Missing stock records are distinct from a zero balance. |
+| What is the return window for SKU SCN-10? | Resolve the SKU to a verified supplier link and an applicable published agreement. Search eligible chunks and require a supported return clause. A name similarity alone cannot establish a link. |
+| Which low-stock products have suppliers whose delivery time exceeds seven days? | Read active rows at or below minimum, including zero. Resolve agreements per SKU, search the standard delivery clause first and refine with the original question only if evidence is missing and budget remains. |
+
+**Hybrid evidence path**
+
+~~~mermaid
+flowchart TD
+    S[Low-stock rows] --> P[Resolve canonical product and supplier IDs]
+    P --> V{Applicable version?}
+    V -->|No or conflicting| U[Record coverage gap]
+    V -->|Yes| Q[Search filtered Qdrant points]
+    Q --> E{Original eligible clause verified?}
+    E -->|No after bounded search| U
+    E -->|Yes| C[Extract calendar day range]
+    C --> A[Over, within or uncertain]
+    A --> F[Recheck evidence and report coverage]
+    U --> F
+~~~
+
+[Supplier resolution](../ai-backend/app/suppliers/resolution.py) checks verified links and effective versions. [Dense search](../ai-backend/app/retrieval/search.py) filters candidate identities and checks scores and returned payloads. The workspace uses a 0.70 cutoff and up to five hits per query. The ordinary search budget is six searches across the turn. The recruiter path supports batches of up to eight relationships per pass.
+
+[Clause extraction](../ai-backend/app/agents/evidence.py) binds the quote to SKU, supplier, document, version, page and chunk. A lower bound above seven confirms a match. An upper bound at most seven excludes it. A range spanning seven remains uncertain. Missing coverage can yield partial or insufficient evidence.
+
+[Input guards](../ai-backend/app/agents/guards.py) screen instructions and unsupported writes before planning. [Grounded rendering](../ai-backend/app/agents/grounded.py) checks displayed facts and source references against approved lines. [Workspace execution](../ai-backend/app/workspace.py) rechecks the agreement revision, product mapping and date before returning. A changed scope or failed validation can stop delivery even after retrieval.
+
+### Document lifecycle
+
+~~~mermaid
+flowchart TD
+    A[Reviewed catalog and text PDFs] --> B[Validate links and parse sections]
+    B --> C[Approve exact revision and verify product IDs]
+    C --> D[Publish and verify agreement vectors]
+    D --> E[Recheck products and store MongoDB snapshot]
+    E --> F[Load authorized revision for workspace questions]
+    T[Temporary attachment] --> U[Validate and extract text]
+    U --> V[Embed chunks and encrypt stored content]
+    V --> W[Login-scoped upload collection]
+    W --> X[Check visibility and answer]
+    W --> Y[Revoke or expire access]
+    Y --> Z[Remove expired points]
+~~~
+
+- **Reviewed agreements** use an [operator script](../ai-backend/scripts/agreements.py) with separate credentials. Publication spans two stores without a distributed transaction. [Runtime loading](../ai-backend/app/agreements.py) requires administrator access, enabled documents, verified products and a matching published snapshot.
+- **Recruiter mode** uses a separate signed request to `/v1/recruiter`. Selected bundled PDFs limit visible evidence. Published Juniper links require eight matching active products. Without those links the dedicated synthetic catalog is a separate source. A changed linked mapping fails verification.
+- **Temporary PDFs** use `/v1/upload` and `/v1/documents`. [Uploads](../ai-backend/app/uploads.py) bind ownership to organization, user, membership, role and login. Document requests can use semantic evidence or explicit item references with a separate stock grant. Access expires after 24 hours. Physical cleanup can follow later. These files never enter the reviewed catalog.
+
+[ChatHistory](../components/assistant/ChatHistory.jsx) keeps turns in memory. Reconnection within the two-minute grace period requires session verification and, where relevant, attachment or recruiter selection checks. Expiry clears the thread. New questions require connectivity.
+
 ## Phase 3C.UI-1 | Appearance
 
 MIRA inherits the application appearance selector. System follows the OS. Light and Dark override it until changed. The system-only appearance described in the historical Phase 3A notes has been superseded. [Theme verification](PHASE_3C_UI_REDESIGN.md) includes a change during an active chat.

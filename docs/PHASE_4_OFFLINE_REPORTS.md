@@ -1,6 +1,30 @@
 # Phase 4 | Offline financial reports
 
-**Local acceptance passed** on isolated fixtures starting from 2e2d4bd. Phase 3D stays closed. Phase 3E remains pending. No deployment or live database verification.
+## Report reconciliation
+
+An administrator sees two time horizons on one screen. Inventory reflects the latest usable stock projection. Sales describe the saved server window. Their refreshes can finish at different times.
+
+~~~mermaid
+flowchart TD
+    A[Authorized report request] --> B[Read products and 30 days of movements in one snapshot]
+    B --> C[Calculate confirmed report]
+    C --> D[Save encrypted admin snapshot]
+    D --> E[Read saved report offline]
+    E --> H{Complete inventory and all pending edits applied without issues?}
+    I[Local inventory projection] --> H
+    H -->|Yes, with pending edits| P[Replace stock values and charts only]
+    H -->|No pending edits or unsafe projection| K[Keep saved report values]
+    P --> S[Preserve confirmed window, sales and ratios]
+    K --> S
+~~~
+
+[The reports API](../app/api/reports/route.js) uses a half-open interval ending at request time. [financialReport](../lib/financialReport.js) uses unit prices and costs recorded on sales, including sales of subsequently archived products. Missing evidence can leave figures unavailable. Returns count physical units without inferring a refund.
+
+**Example** · A pending sale reduces four scanners to three. With a complete projection, [withPendingStock](../lib/financialReport.js) recomputes selling value, inventory cost, potential profit, stock counts and related charts. It cannot add revenue or COGS to the saved window. A blocked queue leaves the saved figures intact.
+
+On reconnect, [useInventory](../hooks/useInventory.js) attempts ordered replay and requests a fresh report independently, including after a failed sync attempt. A fresh report alone cannot confirm that every queued movement was accepted. [ReportsClient](../app/reports/ReportsClient.jsx) exposes stale, offline and provisional states. See [movement reconciliation](ARCHITECTURE.md#movement-commit-and-replay) for acknowledgement and conflict handling.
+
+**Local acceptance passed** on isolated fixtures starting from 2e2d4bd. Phase 3D stays closed. Phase 3E was pending at acceptance. No deployment or live database verification.
 
 ## 4A | Audit and accuracy
 

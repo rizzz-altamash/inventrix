@@ -1,5 +1,116 @@
 # Inventrix architecture
 
+## System and workflow guide
+
+Start with [workspace access](#workspace-access), follow a [stock movement](#movement-commit-and-replay), then compare [report reconciliation](PHASE_4_OFFLINE_REPORTS.md#report-reconciliation) with [MIRA execution](WORKSPACE_CHAT.md#workspace-request-lifecycle). The phase records below preserve earlier design decisions.
+
+~~~mermaid
+flowchart TD
+    subgraph Browser
+      UI[App Router screens] <--> H[Inventory provider]
+      H <--> D[Encrypted IndexedDB]
+      UI --> C[MIRA dialog]
+    end
+    H --> W[Next.js route handlers]
+    C --> W
+    W --> A[Session and membership checks]
+    A <-->|Scoped business operations| M[(MongoDB)]
+    A -->|Signed AI requests| F[FastAPI workspace]
+    F -->|Inventory reads| M
+    F --> S[(Security state)]
+    F --> G[Gemini]
+    F --> L[LangGraph]
+    L --> R[Agreement retrieval]
+    R --> G
+    R --> Q[(Qdrant)]
+    F -->|Temporary uploads| Q
+~~~
+
+The [inventory provider](../context/InventoryProvider.js) binds the client to the current selection. [Production caching](../next.config.mjs) keeps selected page shells available and sends API requests to the network. The [AI gateway](../lib/aiGateway.js) holds the signing key. [FastAPI](../ai-backend/app/workspace.py) separates read-only business access from security state and optional upload writes. The diagram shows enabled integrations. Hosted AI acceptance remains open.
+
+### Workspace access
+
+~~~mermaid
+flowchart TD
+    V[Verified registration] --> O{Onboarding choice}
+    O -->|Create| A[Approved administrator]
+    O -->|Join with valid code| P[Pending staff request]
+    P -->|Admin approves| S[Approved staff]
+    P -->|Admin rejects| X[No access to this organization]
+    A --> L[Credentials sign-in and workspace selection]
+    S --> L
+    L --> R{Active account, organization and approved membership?}
+    R -->|No| X
+    R -->|Yes| G{Required permission?}
+    G -->|No| X
+    G -->|Yes| T[Organization-scoped query and projection]
+~~~
+
+An existing user can also request a second membership. A rejected request leaves other approved memberships intact. [Provisioning](../lib/organizationOnboarding.js) and [team review](../lib/team.js) manage these transitions. [Session selection](../lib/membershipSession.js) records the chosen organization on the server. A recovery session without a selection cannot read inventory.
+
+On protected requests, [authorize](../lib/authorization.js) rejects stale workspace headers and checks the current membership ID. [resolveOrganizationAccess](../lib/organizationAccess.js) reloads grants. [inventoryScope](../lib/inventoryScope.js) binds queries, new records and references to the organization. Staff snapshots exclude product cost and movement cost fields.
+
+### Offline session and initial sync
+
+~~~mermaid
+sequenceDiagram
+    participant T as Active tab
+    participant W as Next.js
+    participant D as Dexie
+    T->>W: Request keys for the selected workspace
+    W->>W: Recheck membership and permissions
+    W-->>T: Role cache key and optional queue key
+    T->>T: Remember tab identity, epoch and expiry
+    T->>D: Open user and organization database
+    D-->>T: Existing role snapshot and permitted edits
+    T->>W: Request inventory after queue replay
+    W->>W: Read products and movements in one snapshot
+    W-->>T: Ordered frames and final counts
+    T->>T: Validate offsets, IDs, limits and totals
+    T->>D: Encrypt current snapshot and daily copy if due
+    D-->>T: Notify live query subscribers
+~~~
+
+This shows a successful online unlock. [readTab](../lib/offlineSession.js) can reuse a valid tab record. A matching epoch, unexpired session and absence of pending logout are required. [SessionProvider](../components/auth/SessionProvider.jsx) locks locally on sign-out and retries server sign-out after reconnection. A changed workspace remounts the provider. Pending edits remain in their owner's database. Offline access cannot discover a remote revocation until contact resumes.
+
+[Snapshot streaming](../app/api/inventory/snapshot/route.js) emits completion after transaction commit. [loadInventory](../lib/workspace.js) rejects interrupted or inconsistent frames before replacement. [openInventory](../lib/db.js) uses AES-GCM with owner and record labels, role-specific current and daily snapshots, and a separate encrypted queue for managers.
+
+### Movement commit and replay
+
+[Product creation](../app/api/products/route.js) checks category ownership, thresholds and reserved SKUs. One transaction inserts the product and its opening balance adjustment. [Catalog edits and archiving](../app/api/products/%5Bid%5D/route.js) use scoped updates. Subsequent quantity changes follow the movement path.
+
+~~~mermaid
+sequenceDiagram
+    participant T as Inventory tab
+    participant D as Dexie
+    participant W as Movement API
+    participant M as MongoDB
+    T->>D: Validate and append encrypted operation
+    D-->>T: Project valid queue prefix over cached stock
+    T->>T: Acquire Web Lock or database lease
+    T->>D: Read first sequence number
+    T->>W: Submit operation ID and expected workspace
+    W->>W: Authorize stock management
+    W->>M: Begin transaction and look up scoped receipt
+    alt Matching receipt
+        M-->>W: Return prior operation result
+    else New valid movement
+        W->>M: Read active product and validate balance
+        W->>M: Commit receipt, movement and guarded stock update
+    else Changed adjustment or mismatched receipt
+        W-->>T: Conflict
+        T->>D: Mark first edit for review and stop replay
+    end
+    opt Valid acknowledgement
+        W-->>T: Operation ID and resulting stock
+        T->>D: Update snapshot and remove entry atomically
+    end
+~~~
+
+[enqueue and drain](../lib/db.js) preserve FIFO order. Absolute counts carry expected stock. A matching retry after a lost response uses the receipt keyed by user, organization and operation ID. The [movement handler](../app/api/inventory/movement/route.js) compares the request digest and captures sale prices inside the transaction. Email delivery runs outside it.
+
+A 400, 404 or 409 marks the head for [review](../components/SyncManager.js). Archiving a reviewed entry retains it separately. A transient failure leaves the entry available for retry. The [sync hook](../hooks/useInventory.js) responds to connectivity and visibility changes. Cross-tab live queries update projections while the server receipt protects against duplicate commits even if a lease expires.
+
 ## Phase 3B | MIRA readiness
 
 The browser calls [the readiness route](../app/api/ai/ready/route.js) before initiating a chat, a PDF upload batch, a confirmed revocation or a recruiter preview or activation. The [gateway](../lib/aiGateway.js) checks origin, configuration, authenticated session, workspace, membership, permissions and the dedicated rate limit. It sends one private, uncached GET to the fixed AI origin at /ready. No browser cookies, user identifiers, service assertions or business inputs go to FastAPI on this path. The gateway validates a bounded JSON response and rechecks access before returning 204.

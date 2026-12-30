@@ -3,8 +3,8 @@
 | Milestone | Status |
 | --- | --- |
 | Read-only audit | Completed at 52dbf3d |
-| 3E.1 | README and assets ready for owner review |
-| 3E.2 | Architecture and workflow documentation awaiting approval |
+| 3E.1 | README and assets completed |
+| 3E.2 | Architecture and workflow documentation ready for review |
 | 3E.3 | Recruiter experience pending |
 | 3E.4 | Repository organization pending |
 | 3E.5 | Final audit pending |
@@ -28,4 +28,14 @@ Preview the README in both themes and a narrow viewport. Open the demo link, che
 
 Suggested commit: `docs: showcase Inventrix architecture, offline workflows and recruiter demo`
 
-Next proposed scope is detailed diagrams in existing architecture and workspace guides. Wait for approval.
+## 3E.2 handover
+
+Started from clean main at 8a32ac8. Added nine Mermaid diagrams across the [application guide](ARCHITECTURE.md#system-and-workflow-guide), [MIRA guide](WORKSPACE_CHAT.md#workspace-request-lifecycle) and [financial report guide](PHASE_4_OFFLINE_REPORTS.md#report-reconciliation). Preserved phase records and clarified the historical Phase 4 status. No application, README, asset or dependency changes.
+
+All nine rendered locally with Mermaid 11 in headless Chromium. New local paths and anchors resolved. Git whitespace checks passed. No hosted GitHub layout review, runtime tests, builds, live provider calls or deployment in this documentation phase.
+
+For manual review, follow the links above in both GitHub themes. Trace a lost movement acknowledgement, a delivery range spanning seven days and a pending sale across the diagrams.
+
+Suggested commit: `docs: trace workspace access, inventory replay and MIRA evidence flows`
+
+Phase 3E.3 awaits approval for the recruiter journey review.
