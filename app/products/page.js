@@ -4,7 +4,8 @@ import { productCreate, productPatch } from '@/lib/productRules';
 import LoadError from '@/components/LoadError';
 import useWorkspaceFetch from '@/hooks/useWorkspaceFetch';
 import { useSession } from 'next-auth/react';
-import { useState, useEffect, useCallback } from 'react';
+import { useSearchParams } from 'next/navigation';
+import { Suspense, useState, useEffect, useCallback } from 'react';
 import { useInventoryContext } from '../../context/InventoryContext';
 import { Archive, ArchiveRestore, Eye, Package, Pencil, Plus } from 'lucide-react';
 import { Prices, StockLevel } from '@/components/ProductStock.jsx';
@@ -274,6 +275,16 @@ const ProductModal = ({ product, isOpen, onClose, onSave, categories }) => {
 };
 
 export default function ProductsPage() {
+  return <Suspense fallback={<LoadingState label="Loading products" />}><ProductResults /></Suspense>;
+}
+
+function ProductResults() {
+  const params = useSearchParams();
+  return <Catalog key={params.toString()} highlight={params.get('highlight')} category={params.get('category')} />;
+}
+
+function Catalog({ highlight, category }) {
+  const [focusedId, setFocusedId] = useState(highlight);
   const { data } = useSession();
   const canManage = data?.user?.role === 'admin' || data?.user?.permissions?.includes('manage_inventory');
   const workspaceFetch = useWorkspaceFetch();
@@ -281,26 +292,28 @@ export default function ProductsPage() {
   const [archive, setArchive] = useState(null);
   const [categories, setCategories] = useState([]);
   const [searchTerm, setSearchTerm] = useState('');
-  const [selectedCategory, setSelectedCategory] = useState('');
+  const [selectedCategory, setSelectedCategory] = useState(category || '');
   const [selectedProduct, setSelectedProduct] = useState(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isDetailModalOpen, setIsDetailModalOpen] = useState(false);
   const [productToView, setProductToView] = useState(null);
   const [currentPage, setCurrentPage] = useState(1);
   const productsPerPage = 12;
-  const filtering = Boolean(searchTerm || selectedCategory);
+  const filtering = Boolean(focusedId || searchTerm.trim() || selectedCategory);
   function resetFilters() {
+    setFocusedId(null);
     setSearchTerm('');
     setSelectedCategory('');
     setCurrentPage(1);
   }
 
+  const searchTermLower = searchTerm.trim().toLowerCase();
   const filteredProducts = (products ?? []).filter(product => {
-    const searchTermLower = searchTerm.toLowerCase();
+    if (focusedId && product._id !== focusedId) return false;
     const nameMatch = product.name.toLowerCase().includes(searchTermLower);
     const skuMatch = product.sku.toLowerCase().includes(searchTermLower);
     const categoryMatch = !selectedCategory || product.category?._id === selectedCategory;
-    return (nameMatch || skuMatch) && categoryMatch;
+    return (nameMatch || skuMatch || product.category?.name?.toLowerCase().includes(searchTermLower)) && categoryMatch;
   }) || [];
 
   const totalPages = Math.ceil(filteredProducts.length / productsPerPage);
@@ -321,8 +334,13 @@ export default function ProductsPage() {
   }, [workspaceFetch]);
 
   useEffect(() => {
-    fetchCategories();
+    if (navigator.onLine) fetchCategories();
+    window.addEventListener('online', fetchCategories);
+    return () => window.removeEventListener('online', fetchCategories);
   }, [fetchCategories]);
+
+  const filterCategories = categories.length ? categories : [...new Map((products ?? [])
+    .filter(p => p.category?._id).map(p => [p.category._id, p.category])).values()];
 
   const handleAddProduct = () => {
     setSelectedProduct(null);
@@ -410,13 +428,13 @@ export default function ProductsPage() {
           </Button>}
         </header>
         <div className="flex flex-col gap-3 sm:flex-row">
-          <SearchInput aria-label="Search products" placeholder="Search by name or SKU"
-            value={searchTerm} onChange={e => { setSearchTerm(e.target.value); setCurrentPage(1); }} />
+          <SearchInput aria-label="Search products" placeholder="Search name, SKU or category"
+            value={searchTerm} onChange={e => { setFocusedId(null); setSearchTerm(e.target.value); setCurrentPage(1); }} />
           <div className="sm:w-52 sm:shrink-0 xl:w-64">
             <Select aria-label="Filter by category" value={selectedCategory}
-              onChange={e => { setSelectedCategory(e.target.value); setCurrentPage(1); }}>
+              onChange={e => { setFocusedId(null); setSelectedCategory(e.target.value); setCurrentPage(1); }}>
               <option value="">All categories</option>
-              {categories.map(category => (
+              {filterCategories.map(category => (
                 <option key={category._id} value={category._id}>{category.name}</option>
               ))}
             </Select>

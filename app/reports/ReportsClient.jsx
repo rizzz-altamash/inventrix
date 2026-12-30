@@ -1,9 +1,10 @@
 "use client";
 
 import AccessScreen from '@/components/auth/AccessScreen';
-import useWorkspaceFetch from '@/hooks/useWorkspaceFetch';
+import { useInventoryContext } from '@/context/InventoryContext';
+import { withPendingStock } from '@/lib/financialReport';
 import { useSession } from 'next-auth/react';
-import { useState, useEffect, useCallback } from 'react';
+import { useState } from 'react';
 import {
   ComposedChart, Bar, Line, Dot, LineChart, BarChart, Cell,
   XAxis, YAxis, CartesianGrid, Tooltip, Legend,
@@ -13,7 +14,6 @@ import { Modal } from '@/components/ui/Overlays';
 import { PageHeader, Card } from '@/components/ui/Surface';
 import { LoadingState, ErrorState } from '@/components/ui/Feedback';
 import { ChartColumn, TrendingUp, AlertTriangle, Percent, RotateCcw, ChevronRight } from 'lucide-react';
-import { toast } from 'react-hot-toast';
 
 const COLORS = ['#3b82f6', '#82ca9d', '#facc15', '#fb923c', '#8884d8', '#2dd4bf', '#ef4444', '#a855f7', '#14b8a6', '#64748b'];
 
@@ -112,42 +112,13 @@ export default function ReportsClient() {
 }
 
 function FinancialReports() {
-  const workspaceFetch = useWorkspaceFetch();
-  const [accessError, setAccessError] = useState('');
-  const [data, setData] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const inventory = useInventoryContext();
   const [showLowStockPopup, setShowLowStockPopup] = useState(false);
-
-  const fetchData = useCallback(async () => {
-    try {
-      setLoading(true);
-      setAccessError('');
-      setData(null);
-      const res = await workspaceFetch('/api/reports', { cache: 'no-store' });
-      if (res.status === 401 || res.status === 403) {
-        setAccessError(res.status === 401
-          ? 'Sign in to access reports.'
-          : 'Financial reports are available to administrators only.');
-        return;
-      }
-      if (!res.ok) throw new Error(`API Error: ${res.status}`);
-      const result = await res.json();
-      setData(result);
-    } catch (error) {
-      console.error("Failed to fetch report data:", error);
-      toast.error("Could not load report data.");
-    } finally {
-      setLoading(false);
-    }
-  }, [workspaceFetch]);
-
-  useEffect(() => {
-    fetchData();
-  }, [fetchData]);
-
-  if (loading) return <LoadingState label="Loading reports" />;
-  if (accessError) return <ErrorState title="Report access restricted" description={accessError} />;
-  if (!data) return <ErrorState title="Could not load reports" description="Check your connection and try again." retry={fetchData} />;
+  const { report, offline, reportFailed, reportLoading, syncing, pending, reportSaved } = inventory;
+  const data = withPendingStock(report, inventory);
+  if (!data && (inventory.loading || syncing || reportLoading || (inventory.reportReady && !offline && !reportFailed))) return <LoadingState label="Loading reports" />;
+  if (!data) return <ErrorState title={offline ? 'No offline report available' : 'Could not load reports'}
+    description="Connect and sync this workspace as an administrator to load reports." retry={inventory.refetch} />;
 
   const {
     keyMetrics,
@@ -169,6 +140,14 @@ function FinancialReports() {
       <PageHeader title="Inventory reports"
         description={'Active stock at current prices / ' + (data.currency || 'Currency unconfirmed') + '. Low stock includes zero.'} />
 
+      <div role="status" className="text-sm text-secondary space-y-1">
+        <p>{offline ? 'Offline' : syncing || reportLoading ? 'Refreshing' : reportFailed || inventory.stale ? 'Stale data' : 'Server report'}
+          {' | Last synced '}{new Date(report.end).toLocaleString()}</p>
+        {!reportSaved && !reportLoading && <p>This report is not saved for offline use.</p>}
+        {data.provisional && <p>Provisional stock and charts include {pending} pending movement(s). Recorded sales and ratios are unchanged.</p>}
+        {!!pending && !data.provisional && <p>Pending changes excluded. Review inventory sync before relying on these figures.</p>}
+        {data.activeCount === 0 && <p>No active products in this workspace.</p>}
+      </div>
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
         <StatCard icon={<ChartColumn />} title="Stock at selling price" value={amount(keyMetrics.totalValue)} />
         <StatCard icon={<ChartColumn />} title="Inventory cost" value={amount(keyMetrics.inventoryCost)} />
@@ -181,6 +160,8 @@ function FinancialReports() {
         <p className="text-sm text-secondary">{new Date(data.start).toLocaleString()} to {new Date(data.end).toLocaleString()} (exclusive).
           Includes archived products sold during this period. Sales use the selling price and unit cost recorded at the time.
           Returns ({keyMetrics.returnedUnits} units) restore stock. Amounts exclude refunds.</p>
+        {data.saleCount === 0 ? <p>No recorded sales in this period.</p> :
+          keyMetrics.revenue == null && <p>Sale prices, costs or currency could not be verified for this period.</p>}
         <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
           {[
             ['Sales revenue', amount(keyMetrics.revenue)], ['Cost of goods sold', amount(keyMetrics.cogs)],
@@ -196,7 +177,7 @@ function FinancialReports() {
       <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
         <Card className="p-4">
           <h2 className="text-lg font-semibold text-heading mb-4">Stock value and potential gross profit · top 10 by potential profit</h2>
-          <div className="overflow-x-auto"><ResponsiveContainer width="100%" minWidth={440} height={280}>
+          {profitabilityByProduct.length ? <div className="overflow-x-auto"><ResponsiveContainer width="100%" minWidth={440} height={280}>
             <ComposedChart data={profitabilityByProduct} margin={{ top: 5, right: 5, left: 20, bottom: 5 }}>
               <CartesianGrid strokeDasharray="3 3" strokeOpacity={0.4} stroke="var(--edge)"/>
               <XAxis tickFormatter={value => value.length > 14 ? value.slice(0, 13) + "..." : value} dataKey="name" stroke="var(--secondary)" fontSize={10} tick={{ angle: -25, textAnchor: 'end' }} height={50} />
@@ -216,11 +197,11 @@ function FinancialReports() {
               </Bar>
               <Line isAnimationActive={false} yAxisId="left" dataKey="totalProfit" stroke="var(--accent)" name="Potential gross profit" strokeWidth={2} dot={{r: 3}} activeDot={{r: 5}} />
             </ComposedChart>
-          </ResponsiveContainer></div>
+          </ResponsiveContainer></div> : <p className="text-secondary">No eligible product values to display.</p>}
         </Card>
         <Card className="p-4">
           <h2 className="text-lg font-semibold text-heading mb-4">Stock levels · top 10 by potential profit</h2>
-            <div className="overflow-x-auto"><ResponsiveContainer width="100%" minWidth={440} height={280}>
+            {profitabilityByProduct.length ? <div className="overflow-x-auto"><ResponsiveContainer width="100%" minWidth={440} height={280}>
               <LineChart data={profitabilityByProduct} margin={{ top: 5, right: 5, left: -10, bottom: 5 }}>
                   <CartesianGrid strokeDasharray="3 3" strokeOpacity={0.4} stroke="var(--edge)"/>
                   <XAxis tickFormatter={value => value.length > 14 ? value.slice(0, 13) + "..." : value} dataKey="name" stroke="var(--secondary)" fontSize={10} tick={{ angle: -25, textAnchor: 'end' }} height={50} />
@@ -229,14 +210,14 @@ function FinancialReports() {
                   <Legend wrapperStyle={{fontSize: "12px"}}/>
                   <Line isAnimationActive={false} dataKey="currentStock" name="Current Stock" stroke="var(--accent)" strokeWidth={2} dot={<CustomizedStockDot />} activeDot={{ r: 6 }} />
               </LineChart>
-            </ResponsiveContainer></div>
+            </ResponsiveContainer></div> : <p className="text-secondary">No eligible product values to display.</p>}
         </Card>
       </div>
 
       <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
         <Card className="p-4">
           <h2 className="text-lg font-semibold text-heading mb-4 text-center">Stock at selling price by product</h2>
-          <div className="overflow-x-auto"><ResponsiveContainer width="100%" height={250}>
+          {keyMetrics.totalValue > 0 ? <div className="overflow-x-auto"><ResponsiveContainer width="100%" height={250}>
             <PieChart>
               <Pie isAnimationActive={false} data={productValueDistribution} dataKey="value" nameKey="name" cx="50%" cy="50%" outerRadius={80} labelLine={false}>
                 {productValueDistribution.map((entry, index) => <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} /> )}
@@ -244,12 +225,12 @@ function FinancialReports() {
               <Tooltip content={<CustomTooltip currency={data.currency} />} />
               <Legend wrapperStyle={{fontSize: "12px"}} formatter={(value) => value.length > 20 ? `${value.substring(0, 20)}...` : value} />
             </PieChart>
-          </ResponsiveContainer></div>
+          </ResponsiveContainer></div> : <p className="text-secondary">No eligible product values to display.</p>}
         </Card>
         
         <Card className="p-4">
           <h2 className="text-lg font-semibold text-heading mb-4">Potential margin by product · positive prices only</h2>
-          <div className="overflow-x-auto"><ResponsiveContainer width="100%" height={250}>
+          {profitMarginDistribution.some(bucket => bucket.Products) ? <div className="overflow-x-auto"><ResponsiveContainer width="100%" height={250}>
             <BarChart data={profitMarginDistribution} margin={{ top: 5, right: 20, left: 15, bottom: 5 }}>
               <CartesianGrid strokeDasharray="3 3" strokeOpacity={0.4} stroke="var(--edge)" />
               <XAxis tickFormatter={value => value.length > 14 ? value.slice(0, 13) + "..." : value} dataKey="name" fontSize={10} stroke="var(--secondary)" />
@@ -261,12 +242,13 @@ function FinancialReports() {
                 ))}
               </Bar>
             </BarChart>
-          </ResponsiveContainer></div>
+          </ResponsiveContainer></div> : <p className="text-secondary">No eligible product values to display.</p>}
         </Card>
       </div>
 
       <Modal open={showLowStockPopup} onClose={() => setShowLowStockPopup(false)}
         title="Low stock" description={'Showing ' + lowStockProducts.length + ' of ' + keyMetrics.lowStockCount + ' products'}>
+        {!lowStockProducts.length && <p>No low-stock products.</p>}
         <ul className="divide-y divide-divider text-sm">
           {lowStockProducts.map((item, idx) => <li key={idx} className="flex flex-wrap items-center justify-between gap-2 py-3 [overflow-wrap:anywhere]">
             <span className="font-medium">{item.name}</span>

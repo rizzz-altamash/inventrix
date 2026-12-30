@@ -11,7 +11,7 @@ const pwaConfig = {
   // These routes render only the public session gate in static HTML.
   // No inventory, user profile or session response belongs in Cache Storage.
   manifestTransforms: [async (entries, compilation) => ({
-    manifest: [...entries, ...['/dashboard', '/inventory', '/products', '/activities', '/settings/backup']
+    manifest: [...entries, ...['/dashboard', '/inventory', '/products', '/activities', '/reports', '/settings/backup']
       .map(url => ({ url, revision: compilation.hash }))],
     warnings: []
   })],

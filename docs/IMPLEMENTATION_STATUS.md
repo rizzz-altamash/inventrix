@@ -1,5 +1,13 @@
 # Implementation status
 
+## Phase 4D | Backup, export and search reliability
+
+[Phase 4D evidence](PHASE_4_OFFLINE_REPORTS.md#phase-4d--backup-export-and-search-reliability) covers four inventory downloads, the scoped search APIs, local filtering and workspace navigation. Isolated production Chromium, disposable MongoDB, Calc import, 26 focused tests, 22 tenancy tests, lint and build checks passed. JSON remains a readable inventory export without system restore. Workspace search and CSV downloads require connectivity. Categories has no separate search field. See the report for fixture boundaries and unverified scenarios. Phase 3D stays closed and Phase 3E awaits owner approval. No deployment.
+
+## Phase 4 | Offline financial reports
+
+[Phase 4 acceptance](PHASE_4_OFFLINE_REPORTS.md) completed locally from clean main at 2e2d4bd. Admin reports now use encrypted snapshots and provisional stock derived from validated pending movements. Recorded sales retain their confirmed period. Local fixture, Chromium, build, SEO and lint checks passed. See [Search Console](SEARCH_CONSOLE.md) for owner-confirmed setup. Indexing and rankings remain unknown. No deployment. Phase 3D remains closed and Phase 3E awaits separate approval.
+
 ## Phase 3D.7 | Final SEO acceptance
 
 The [final handover](PHASE_3D_SEO.md#3d7-final-acceptance) closes local Phase 3D verification at starting revision f72271b. Both public and isolated checks covered 18 page routes. The 48-page production build, 174 Node cases, 88 targeted Python cases, SEO suite, Chromium checks, ESLint and whitespace checks passed. No application changes or deployment. The owner is considering offline-first Reports. The current introduction overstates offline coverage because financial reports still need a network request. Search Console ownership, indexing and rankings remain unverified. Use the [owner runbook](SEARCH_CONSOLE.md) for external setup. Phase 3E and offline Reports require separate approval.

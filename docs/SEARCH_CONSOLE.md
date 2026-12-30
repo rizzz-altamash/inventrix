@@ -2,6 +2,10 @@
 
 Use this runbook with the owner account. The public checks below are read-only. Verification, submissions, publication and DNS changes are owner actions. No change to an external account is implied by this guide.
 
+## Owner-confirmed status at Phase 4
+
+The owner created the Inventrix URL-prefix property. The domain name provider verified ownership automatically. Sitemap submission succeeded and Search Console discovered one public page. The Google Live URL Test passed with crawling and indexing allowed. Actual Google indexing and rankings remain unconfirmed. Use the existing property for follow-up. The instructions below remain available for recovery and future checks.
+
 ## 1. Choose the property
 
 First open [Search Console](https://search.google.com/search-console/) with the account that manages the portfolio. Check the property selector and **Settings → Ownership verification**. Reuse the existing Inventrix property if present. A public Google DNS marker at the parent is only a clue. It cannot identify the account, product or verification status.

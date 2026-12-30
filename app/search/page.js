@@ -1,6 +1,6 @@
 'use client';
 
-import { Suspense } from 'react';
+import { Suspense, useEffect } from 'react';
 import { useSearchParams } from 'next/navigation';
 import Layout from '../../components/Layout/Layout';
 
@@ -17,7 +17,14 @@ function SearchResults() {
   const query = searchParams.get('q')?.trim() || '';
   const { session } = useAuth(['view_inventory']);
   const { handleSearchChange, setShowResults } = useSearch();
-  if (!canNavigate(session?.user, 'view_inventory')) return <LoadingState label="Checking access" />;
+  const allowed = canNavigate(session?.user, 'view_inventory');
+  useEffect(() => {
+    if (allowed && query.length >= 2) {
+      handleSearchChange(query);
+      document.getElementById('workspace-search-trigger')?.click();
+    }
+  }, [allowed, query, handleSearchChange]);
+  if (!allowed) return <LoadingState label="Checking access" />;
 
   function openSearch() {
     setShowResults(false);

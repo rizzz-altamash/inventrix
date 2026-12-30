@@ -4,7 +4,7 @@ import { reasons, signedChange } from '@/lib/stockRules';
 
 import LoadError from '@/components/LoadError';
 import { useInventoryContext } from '@/context/InventoryContext';
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { useAuth } from '../../hooks/useAuth';
 import { ArrowDownLeft, ArrowUpRight, ArrowRightLeft, SlidersHorizontal, Clock, Download, ListFilter, ChevronRight } from 'lucide-react';
 import { Modal } from '@/components/ui/Overlays';
@@ -135,6 +135,9 @@ export default function ActivitiesPage() {
   const workspaceFetch = useWorkspaceFetch();
   const { session } = useAuth(['view_inventory']);
   const { movements: activities, loading, failed, refetch } = useInventoryContext();
+  const downloadRequest = useRef(null);
+  useEffect(() => () => downloadRequest.current?.abort(), []);
+  const [exporting, setExporting] = useState(false);
   const [filteredActivities, setFilteredActivities] = useState([]);
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedActivity, setSelectedActivity] = useState(null);
@@ -155,13 +158,11 @@ export default function ActivitiesPage() {
     let filtered = [...(activities || [])];
 
     // Search filter
-    if (searchTerm) {
-      filtered = filtered.filter(activity =>
-        activity.productId?.name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        activity.productId?.sku?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        activity.userId?.name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        activity.reference?.toLowerCase().includes(searchTerm.toLowerCase())
-      );
+    const query = searchTerm.trim().toLowerCase();
+    if (query) {
+      filtered = filtered.filter(row => [
+        row.productId?.name, row.productId?.sku, row.userId?.name, row.reference, row.type, row.notes
+      ].some(value => value?.toLowerCase().includes(query)));
     }
 
     // Type filter
@@ -176,13 +177,12 @@ export default function ActivitiesPage() {
 
     // Date range filter
     if (filters.dateFrom) {
-      const fromDate = new Date(filters.dateFrom);
+      const fromDate = new Date(filters.dateFrom + 'T00:00:00+05:30');
       filtered = filtered.filter(activity => new Date(activity.timestamp) >= fromDate);
     }
 
     if (filters.dateTo) {
-      const toDate = new Date(filters.dateTo);
-      toDate.setHours(23, 59, 59, 999); // End of day
+      const toDate = new Date(filters.dateTo + 'T23:59:59.999+05:30');
       filtered = filtered.filter(activity => new Date(activity.timestamp) <= toDate);
     }
 
@@ -200,14 +200,22 @@ export default function ActivitiesPage() {
   };
 
   const handleExport = async () => {
+    if (downloadRequest.current) return;
+    if (!navigator.onLine) return toast.error('Connect to verify export permission.');
+    const controller = new AbortController();
+    downloadRequest.current = controller;
+    setExporting(true);
     try {
-      const response = await workspaceFetch('/api/organizations/current', { cache: 'no-store' });
+      const response = await workspaceFetch('/api/organizations/current', { signal: controller.signal });
       if (!response.ok) throw new Error();
       const current = await response.json();
       if (current.organizationId !== session.user.organizationId ||
           current.membershipId !== session.user.membershipId ||
           !(current.role === 'admin' || current.permissions?.includes('export_data'))) throw new Error();
-      const csv = activitiesCsv(filteredActivities, formatDate);
+      if (controller.signal.aborted) return;
+      const confirmed = filteredActivities.filter(row => !row.pending);
+      if (!confirmed.length) return toast.error('No confirmed activities match these filters.');
+      const csv = activitiesCsv(confirmed, formatDate);
       const url = URL.createObjectURL(new Blob(['\uFEFF', csv], { type: 'text/csv;charset=utf-8;' }));
       const link = document.createElement('a');
       link.href = url;
@@ -215,10 +223,14 @@ export default function ActivitiesPage() {
       document.body.appendChild(link);
       link.click();
       link.remove();
-      URL.revokeObjectURL(url);
-      toast.success('Activities exported successfully');
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      toast.success('Confirmed activities CSV download started.');
     } catch (error) {
+      if (controller.signal.aborted) return;
       toast.error('Connect to the internet and check your export permission.');
+    } finally {
+      downloadRequest.current = null;
+      setExporting(false);
     }
   };
 
@@ -244,9 +256,9 @@ export default function ActivitiesPage() {
   return (
     <Layout>
       <div className="relative space-y-4">
-        <PageHeader title="Recent activities" description="Inventory movements loaded on this device">
+        <PageHeader title="Recent activities" description="Loaded movements. CSV requires internet and excludes pending edits. Dates use IST.">
             {(session?.user?.role === 'admin' ||
-              session?.user?.permissions?.includes('export_data')) && <Button onClick={handleExport} variant="outline" className="shrink-0">
+              session?.user?.permissions?.includes('export_data')) && <Button loading={exporting} onClick={handleExport} variant="outline" className="shrink-0">
               <Download className="h-5 w-5 mr-2" />
               Export CSV
             </Button>}
@@ -263,7 +275,7 @@ export default function ActivitiesPage() {
         <div className="rounded-panel border border-edge bg-surface p-3">
           <div className="flex flex-col lg:flex-row gap-4">
             <div className="min-w-0 flex-1">
-              <SearchInput aria-label="Search activities" placeholder="Search by product name, SKU, user, or reference..."
+              <SearchInput aria-label="Search activities" placeholder="Product, SKU, user, reference, type or notes"
                 value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} />
             </div>
             <div className="flex space-x-3">

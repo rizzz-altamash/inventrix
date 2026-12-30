@@ -59,6 +59,10 @@ const request = async (url, options) => {
     '\n{"complete":{"products":1,"movements":0}}\n');
 };
 let a = await openInventory(user, keys);
+check(!await a.readReport(), 'no initial report');
+await a.saveReport({ end: '2026-10-31T00:00:00Z', revenue: 123 });
+await a.saveReport({ end: '2026-10-30T00:00:00Z', revenue: 456 });
+check((await a.readReport()).revenue === 123, 'older response cannot overwrite report');
 await a.sync(request, signal);
 const original = await a.read();
 const frames = [];
@@ -109,21 +113,24 @@ sessionStorage.setItem('inventrix.tab.v1', JSON.stringify({
 check(!readTab(user), 'old rolling tab cannot restore');
 rememberTab(session, keys);
 a = await openInventory(user, readTab(user).keys);
+check((await a.readReport()).revenue === 123, 'encrypted report survives reopen');
 check((await a.read()).pending === 2, 'persisted offline writes');
 for (const change of [{ organizationId: 'b'.repeat(24) }, { id: '2'.repeat(24) }]) {
   const other = await openInventory({ ...user, ...change }, keys);
   const state = await other.read();
   check(!state.syncedAt && !state.pending, 'workspace isolation');
+  check(!await other.readReport(), 'report isolation');
   other.close();
 }
 const staff = await openInventory({ ...user, role: 'staff', permissions: ['view_inventory'] }, { cache: key() });
 check(!(await staff.read()).products && !(await staff.read()).pending, 'no admin snapshot or queue for reader');
 await staff.exportData().then(() => { throw new Error('unauthorized export'); }, () => {});
+check(!staff.readReport && !staff.saveReport, 'no staff report access');
 staff.close();
 const raw = new Dexie('inventrix.v2:' + user.id + ':' + user.organizationId);
 await raw.open();
 check((await raw.table('queue').toArray()).every(r => r.ciphertext && !r.body), 'queue encryption');
-check((await raw.table('snapshots').toArray()).every(r => r.ciphertext && !r.products), 'snapshot encryption');
+check((await raw.table('snapshots').toArray()).every(r => r.ciphertext && !r.products && !r.revenue), 'snapshot encryption');
 raw.close();
 for (mode of ['offline', 'denied', 'lost', 'missing']) {
   await a.sync(request, signal).then(() => { throw new Error('sync should stop'); }, () => {});

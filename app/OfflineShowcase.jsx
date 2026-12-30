@@ -26,7 +26,7 @@ export default function OfflineShowcase({ wrap, heading, eyebrow }) {
   return <section id="offline" className={wrap + ' py-14 sm:py-20'}>
     <p className={eyebrow}>Offline workflow</p>
     <h2 className={heading}>Keep counting offline.</h2>
-    <p className="mt-4 max-w-2xl leading-7 text-secondary">Sign in and sync online first. Stock managers can then record deliveries and movements offline on the same device. Only MIRA need internet access. <br></br>Try the demo below and see how it works.</p>
+    <p className="mt-4 max-w-2xl leading-7 text-secondary">Sign in and sync online first. Stock managers can then record deliveries and movements offline on the same device. Admins can review saved reports during a valid session. MIRA and syncing changes require internet access. <br></br>Try the demo below and see how it works.</p>
     <div className="mt-8 grid gap-5 md:grid-cols-2">
       <Card as="div" className="bg-canvas p-4 sm:p-8 md:col-span-2">
         <div className="flex flex-wrap items-center justify-between gap-3">

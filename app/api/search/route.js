@@ -12,8 +12,9 @@ export async function GET(request) {
     if (denied) return denied;
 
     const { searchParams } = new URL(request.url);
-    const query = searchParams.get('q');
-    const limit = parseInt(searchParams.get('limit')) || 10;
+    const query = searchParams.get('q')?.trim();
+    const limit = Math.min(50, Math.max(1, Number.parseInt(searchParams.get('limit'), 10) || 10));
+    if (query?.length > 200) return NextResponse.json({ message: 'Search is too long' }, { status: 400 });
 
     if (!query || query.trim().length < 2) {
       return NextResponse.json({ results: [] });
@@ -41,7 +42,7 @@ export async function GET(request) {
         type: 'product',
         title: product.name,
         subtitle: `SKU: ${product.sku}`,
-        description: product.description?.substring(0, 100) + (product.description?.length > 100 ? '...' : ''),
+        description: (product.description || '').substring(0, 100) + (product.description?.length > 100 ? '...' : ''),
         category: product.category?.name || 'Uncategorized',
         categoryColor: product.category?.color || '#6B7280',
         price: product.price,
@@ -104,8 +105,8 @@ export async function GET(request) {
 
     // Sort results by relevance (exact matches first)
     results.sort((a, b) => {
-      const aExact = a.title.toLowerCase().includes(query.toLowerCase());
-      const bExact = b.title.toLowerCase().includes(query.toLowerCase());
+      const aExact = a.title.toLowerCase() === query.toLowerCase();
+      const bExact = b.title.toLowerCase() === query.toLowerCase();
       
       if (aExact && !bExact) return -1;
       if (!aExact && bExact) return 1;

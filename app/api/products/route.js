@@ -14,9 +14,10 @@ export async function GET(request) {
     if (denied) return denied;
 
     const { searchParams } = new URL(request.url);
-    const page = parseInt(searchParams.get('page')) || 1;
-    const limit = parseInt(searchParams.get('limit')) || 20;
-    const search = searchParams.get('search') || '';
+    const page = Math.max(1, parseInt(searchParams.get('page')) || 1);
+    const limit = Math.min(1000, Math.max(1, parseInt(searchParams.get('limit')) || 20));
+    const search = searchParams.get('search')?.trim() || '';
+    if (search.length > 200) return NextResponse.json({ message: 'Search is too long' }, { status: 400 });
     const category = searchParams.get('category') || '';
     const status = searchParams.get('status') || 'active';
 

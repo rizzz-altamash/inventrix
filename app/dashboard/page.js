@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useMemo, useState, useRef, useEffect } from 'react';
 import { Download } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import { useInventoryContext } from '@/context/InventoryContext';
@@ -22,14 +22,20 @@ export default function Dashboard() {
   const summary = useMemo(() => dashboardSummary(products ?? []), [products]);
   const user = session?.user;
   const canExport = user?.role === 'admin' || user?.permissions?.includes('export_data');
+  const downloadRequest = useRef(null);
+  useEffect(() => () => downloadRequest.current?.abort(), []);
   const [exportLoading, setExportLoading] = useState(false);
 
   const handleExportReport = async () => {
+    if (downloadRequest.current) return;
+    if (!navigator.onLine) return toast.error('Connect to download a server report.');
+    const controller = new AbortController();
+    downloadRequest.current = controller;
+    setExportLoading(true);
     try {
-      setExportLoading(true);
       toast.loading('Preparing dashboard report...', { id: 'export-toast' });
 
-      const response = await workspaceFetch('/api/dashboard?export=1');
+      const response = await workspaceFetch('/api/dashboard?export=1', { signal: controller.signal });
 
       if (!response.ok) {
         throw new Error('Export failed');
@@ -38,6 +44,7 @@ export default function Dashboard() {
       const exportData = await response.json();
 
       // Generate CSV content
+      if (controller.signal.aborted) return;
       const csvContent = dashboardCsv(exportData, session.user);
 
       // Create and download file
@@ -52,13 +59,14 @@ export default function Dashboard() {
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
-      URL.revokeObjectURL(url);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
 
-      toast.success('Dashboard report exported successfully!', { id: 'export-toast' });
+      toast.success('Dashboard CSV download started.', { id: 'export-toast' });
     } catch (error) {
-      console.error('Export error:', error);
-      toast.error('Export failed. Please try again.', { id: 'export-toast' });
+      if (controller.signal.aborted) return toast.dismiss('export-toast');
+      toast.error('Check your connection and export access.', { id: 'export-toast' });
     } finally {
+      downloadRequest.current = null;
       setExportLoading(false);
     }
   };
@@ -74,7 +82,7 @@ export default function Dashboard() {
         <header className="grid grid-cols-[1fr_auto] items-center gap-x-2 gap-y-1">
           <h1 className="text-page font-semibold leading-tight tracking-tight text-heading">Dashboard</h1>
           <p className="col-span-2 row-start-2 text-sm text-secondary">
-            {canExport ? 'Loaded inventory includes pending edits. Exports use synced records.'
+            {canExport ? 'Loaded inventory includes pending edits. Online exports use synced records.'
               : 'Loaded inventory includes pending edits.'}
           </p>
           {canExport && <Button loading={exportLoading} onClick={handleExportReport}

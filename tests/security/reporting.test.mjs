@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { financialReport } from '../../lib/financialReport.js';
+import { financialReport, withPendingStock } from '../../lib/financialReport.js';
 import { activitiesCsv, dashboardCsv } from '../../lib/dashboardCsv.js';
 import { alertChange } from '../../lib/stockAlerter.js';
 import { stockValue, stockState, isLow } from '../../lib/stockRules.js';
@@ -99,5 +99,31 @@ test('activity CSV has eleven quoted fields, preserves dates and Unicode and exc
   assert.equal(csv.split('\r\n')[1], `"28 Dec, 12:00","out","चाय, ""Tea""\nLarge","T1","-2","","2","0","","'  =1+2","'@test"`);
   for (const prefix of ['+', '-', '=', '@', '\t', '\r']) {
     assert.ok(activitiesCsv([{ reference: prefix + 'x' }], String).includes('"' + "'" + prefix + 'x"'));
+  }
+});
+
+test('exact margin boundaries and empty reporting evidence', () => {
+  const result = financialReport([{ ...product, price: 0.30, costPrice: 0.27 }], [], 'INR', start, end);
+  assert.equal(result.profitMarginDistribution[2].Products, 1);
+  assert.equal(result.saleCount, 0);
+  const empty = financialReport([], [], 'INR', start, end);
+  assert.equal(empty.activeCount, 0);
+  assert.deepEqual(empty.productValueDistribution, []);
+  assert.deepEqual(empty.profitabilityByProduct, []);
+});
+
+test('pending changes replace stock only and blocked or reconciled edits never stack', () => {
+  const report = financialReport([product], [sale], 'INR', start, end);
+  const local = { complete: true, products: [{ ...product, currentStock: 5 }], pending: 1, applied: 1 };
+  const next = withPendingStock(report, local);
+  assert.equal(next.keyMetrics.totalValue, 50);
+  assert.equal(next.productValueDistribution[0].value, 50);
+  assert.equal(next.profitabilityByProduct[0].totalProfit, 30);
+  assert.equal(next.lowStockProducts[0].currentStock, 5);
+  for (const key of ['grossProfit', 'revenue', 'cogs', 'averageCost', 'gmroi', 'turnover']) {
+    assert.equal(next.keyMetrics[key], report.keyMetrics[key]);
+  }
+  for (const change of [{ complete: false }, { pending: 0 }, { issue: {} }, { applied: 0 }]) {
+    assert.equal(withPendingStock(report, { ...local, ...change }), report);
   }
 });

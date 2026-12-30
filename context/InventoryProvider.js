@@ -31,7 +31,7 @@ export default function InventoryProvider({ children }) {
       if (navigator.onLine || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
       const link = event.target.closest?.('a[href]');
       if (!link || link.origin !== location.origin) return;
-      if (!['/dashboard', '/inventory', '/products', '/activities', '/settings/backup'].includes(link.pathname)) return;
+      if (!['/dashboard', '/inventory', '/products', '/activities', '/reports', '/settings/backup'].includes(link.pathname)) return;
       // A full navigation can use the worker's precached shell without an RSC request.
       event.preventDefault();
       event.stopPropagation();

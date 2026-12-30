@@ -20,6 +20,12 @@ The [hook](../hooks/useInventory.js) checks the refresh deadline every five seco
 
 Catalog prices support at most two decimal places. Stock and sale calculations use integer minor units. Unexpected historical precision suppresses unsupported metrics. No records are rewritten. CSV movement columns distinguish signed stock change from an adjustment target. Failed recipients are deferred until the remaining eligible readers have had a turn. After a batch round, unsuccessful recipients become eligible again with bounded delay. Delivery still depends on inventory traffic.
 
+## Phase 4 offline financial reports
+
+The workspace inventory hook refreshes the admin-only reports endpoint after queue processing and inventory refresh. Report retrieval can also run when inventory storage or refresh fails. A report failure leaves inventory synchronization independent. Authorization failures lock access. The browser stores a separate AES-GCM snapshot under reports:admin using the owner label and admin cache key. The store rejects older report timestamps. Report data stays outside inventory backups and service worker API caches.
+
+A valid offline tab can reopen the Reports shell and decrypt the saved report. The original period and sales figures remain fixed. With a complete active catalog and a fully applied, unblocked queue, the UI recalculates only the stock section from the inventory projection. It never reapplies quantities. Blocked queues leave the server report unchanged. The next server response replaces the previous report. See [Phase 4](PHASE_4_OFFLINE_REPORTS.md) for evidence and limitations.
+
 ## Phase 2E alerts and financial reporting
 
 For active products, low stock means current quantity at or below minimum, including zero. Zero is the out-of-stock subset. Distinct badges prioritize zero. Use the same predicate in local inventory, MongoDB expressions, AI tools, CSV and reports. The dashboard describes loaded stock including pending edits. The dashboard export uses the synchronized server snapshot. Activities export covers the filtered loaded rows after an online membership and export permission check. The shared serializer allowlists columns, quotes each field, doubles quotes, guards formula prefixes and uses CRLF. Downloads add a UTF-8 BOM. Staff exports exclude financial costs.
@@ -396,7 +402,7 @@ Separate development and production credentials. Limit connection pools, request
 
 ## 0C.3 offline inventory
 
-- The [session gate](../components/auth/SessionProvider.jsx) registers the production worker. It precaches public page shells for dashboard, inventory, products, activities and backup. An installed worker and a successful initial online refresh are required. A cached shell does not make server-only features work offline.
+- The [session gate](../components/auth/SessionProvider.jsx) registers the production worker. It precaches public page shells for dashboard, inventory, products, activities, reports and backup. An installed worker and a successful initial online refresh are required. A cached shell does not make server-only features work offline.
 - [Offline unlock](../app/api/inventory/offline-key/route.js) requires a current inventory grant, the configured origin and a matching workspace header. MongoDB stores random per-user and per-organization material in offlinekeys. Unowned profiles cannot request keys. Admin and staff snapshots use distinct keys. Only stock managers receive the queue key.
 - Dexie databases use inventrix.v2 plus owner IDs. AES-GCM protects snapshot, queue and archive payloads. Database names, keys used for indexing and sequence numbers remain visible. [Tab storage](../lib/offlineSession.js) holds a minimal profile and unlock material until session expiry or invalidation. Logout locks access locally and retries server sign-out online. Offline revocation cannot be immediate. This design trusts the running origin and unlocked tab.
 - A queue transaction validates stock including pending edits. A live query redraws inventory and activity. On connection, manual refresh or pending retry, Web Locks or a short IndexedDB lease serialize replay. Each UUID is acknowledged before removal. A permanent validation failure blocks later entries until reviewed and archived. Temporary failures leave the queue intact.

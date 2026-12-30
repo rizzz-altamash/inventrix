@@ -178,9 +178,10 @@ export default function InventoryPage() {
   };
 
 
+  const query = searchTerm.trim().toLowerCase();
   const filteredProducts = products?.filter(product =>
-    product.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    product.sku.toLowerCase().includes(searchTerm.toLowerCase())
+    product.name.toLowerCase().includes(query) ||
+    product.sku.toLowerCase().includes(query)
   ) || [];
 
   const totalProductsCount = products?.length || 0;

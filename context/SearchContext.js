@@ -3,7 +3,6 @@
 import useWorkspaceFetch from '@/hooks/useWorkspaceFetch';
 import { createContext, useContext, useState, useCallback, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
-import { toast } from 'react-hot-toast';
 
 const SearchContext = createContext();
 
@@ -46,10 +45,13 @@ export const SearchProvider = ({ children }) => {
     setShowResults(true);
 
     try {
+      if (!navigator.onLine) throw new Error('Online search unavailable');
       const response = await workspaceFetch(`/api/search?q=${encodeURIComponent(query.trim())}&limit=10`, { signal: controller.signal, cache: 'no-store' });
       
+      if (controller.signal.aborted) return;
       if (response.ok) {
         const data = await response.json();
+        if (controller.signal.aborted) return;
         setSearchResults(data.results || []);
       } else {
         setSearchFailed(true);
@@ -67,16 +69,32 @@ export const SearchProvider = ({ children }) => {
   // Handle search input change with debouncing
   const handleSearchChange = useCallback((value) => {
     setSearchTerm(value);
+    setSearchResults([]);
+    setSearchFailed(false);
+    setShowResults(false);
     
     // Debounce search requests
     clearTimeout(timer.current);
     request.current?.abort();
     setIsSearching(false);
+    if (value.trim().length < 2) return;
     timer.current = setTimeout(() => {
       performSearch(value);
     }, 300);
 
   }, [performSearch]);
+
+  useEffect(() => {
+    function refresh() {
+      if (searchTerm.trim().length >= 2) handleSearchChange(searchTerm);
+    }
+    window.addEventListener('offline', refresh);
+    window.addEventListener('online', refresh);
+    return () => {
+      window.removeEventListener('offline', refresh);
+      window.removeEventListener('online', refresh);
+    };
+  }, [handleSearchChange, searchTerm]);
 
   // Navigate to detailed search results
   const goToSearchResults = (query) => {

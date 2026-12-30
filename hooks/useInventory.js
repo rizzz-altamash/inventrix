@@ -30,6 +30,7 @@ export default function useInventory() {
     const visible = () => !document.hidden && navigator.onLine && !session.offline;
     const storage = () => {
       blocked = true;
+      void refreshReport();
       runner.current = null;
       patch({ storageError: true, stale: true, loading: false, failed: !last?.syncedAt });
     };
@@ -42,7 +43,7 @@ export default function useInventory() {
         throw Object.assign(new Error('Workspace changed or expired. Reopen inventory.'), { workspaceChanged: true });
       }
     };
-    const offline = () => patch({ offline: true, stale: true, loading: false, failed: !last?.syncedAt });
+    const offline = () => patch({ reportFailed: true, offline: true, stale: true, loading: false, failed: !last?.syncedAt });
     function deny(status) {
       forgetTab();
       setState({ failed: true, loading: false });
@@ -57,11 +58,44 @@ export default function useInventory() {
       if (reason === 'authentication' || reason === 'permission') return deny(error.status);
       if (reason === 'workspace') return deny(409);
       if (reason === 'storage') return storage();
+      if (!store) void refreshReport();
       if (reason === 'capacity') clock.success();
       else clock.retry();
       patch({ offline: !navigator.onLine, problem: reason, stale: true,
         failed: !last?.syncedAt, loading: false });
     }
+    // Report requests run independently of inventory replay and its retry clock.
+    let reportRequest;
+    async function refreshReport() {
+      if (user.role !== 'admin' || !visible() || signal.aborted) return;
+      reportRequest?.abort();
+      const current = reportRequest = new AbortController();
+      patch({ reportLoading: true });
+      try {
+        assertActive();
+        const response = await request('/api/reports', {
+          signal: AbortSignal.any([signal, current.signal, AbortSignal.timeout(30000)])
+        });
+        if (current.signal.aborted || signal.aborted) return;
+        if ([401, 403].includes(response.status)) return deny(response.status);
+        if (!response.ok) throw new Error('Report unavailable');
+        const report = await response.json();
+        assertActive();
+        if (current.signal.aborted) return;
+        patch({ report, reportFailed: false, reportSaved: false });
+        if (store) {
+          await store.saveReport(report);
+          if (!current.signal.aborted) patch({ reportSaved: true });
+        }
+      } catch (error) {
+        if (current.signal.aborted || signal.aborted) return;
+        if (error.workspaceChanged) return deny(409);
+        patch({ reportFailed: true });
+      } finally {
+        if (!current.signal.aborted) patch({ reportLoading: false });
+      }
+    }
+
     async function sync() {
       if (signal.aborted || blocked || !store) return;
       if (running) { rerun = true; return; }
@@ -74,11 +108,13 @@ export default function useInventory() {
           assertActive();
           return request(...args);
         }, AbortSignal.any([signal, AbortSignal.timeout(45000)]));
-        if (!done) { clock.retry(); patch({ stale: true }); return; }
+        if (!done) { void refreshReport(); clock.retry(); patch({ stale: true }); return; }
         clock.success();
+        void refreshReport();
         patch({ offline: !navigator.onLine, failed: false, stale: !navigator.onLine, problem: null });
       } catch (error) {
         failure(error);
+        void refreshReport();
       } finally {
         running = false;
         patch({ syncing: false });
@@ -117,7 +153,13 @@ export default function useInventory() {
         return storage();
       }
       if (signal.aborted) return;
-      patch({ storageError: false });
+      if (store.readReport && (!navigator.onLine || session.offline)) {
+        try {
+          const cached = await store.readReport();
+          if (cached) patch({ report: cached, reportSaved: true, reportFailed: true });
+        } catch { patch({ reportSaved: false }); }
+      }
+      patch({ storageError: false, reportReady: true });
       subscription = liveQuery(store.read).subscribe({
         next: receive, error: storage
       });
