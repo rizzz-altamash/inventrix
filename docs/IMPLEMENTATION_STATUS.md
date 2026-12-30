@@ -1,5 +1,9 @@
 # Implementation status
 
+## Phase 3D.1 | Technical SEO and crawlability
+
+The [SEO handover](PHASE_3D_SEO.md#3d1-local-verification) records the public homepage rendering change, canonical, default noindex, robots and sitemap. Isolated Next.js build generated 48 pages. Production HTTP checks, 15 browser suite cases, Chromium fixture checks, ESLint and whitespace checks passed. A signed-in visitor can briefly see the public homepage before session resolution. No deployment or indexing claim. Phase 3D.2 requires approval.
+
 ## Phase 3C.UI-11 | Final local verification
 
 The [final handover](PHASE_3C_UI_REDESIGN.md#ui-11-final-verification) records the route matrix, Chromium screenshots and acceptance limits. All 174 distinct Node runner cases passed across 27 files. The isolated Next.js build generated 46 pages. ESLint and whitespace checks passed. Added a non-demo administrator login assertion. No application or service changes were needed. Phase 3C is complete locally. Owner review and physical device checks remain. No release or subsequent phase authorized.

@@ -1,6 +1,7 @@
 'use client';
 
 import AccessScreen from '@/components/auth/AccessScreen';
+import { usePathname } from 'next/navigation';
 import { SessionProvider, signOut, useSession } from 'next-auth/react';
 import { useEffect, useState } from 'react';
 import { epoch, forgetTab, invalidateTabs, logoutPending, readTab } from '@/lib/offlineSession';
@@ -51,7 +52,8 @@ function Lifetime({ children }) {
   return children;
 }
 
-export default function AuthSessionProvider({ children }) {
+export default function AuthSessionProvider({ children, landing }) {
+  const home = usePathname() === '/';
   const [initial, setInitial] = useState(null);
   const [locked, setLocked] = useState(false);
   const [online, setOnline] = useState(false);
@@ -114,10 +116,15 @@ export default function AuthSessionProvider({ children }) {
   }, [locked]);
 
   if (locked) return <main className="p-8 text-center">Inventory locked. Sign-out will finish when connected.</main>;
-  if (!initial) return <AccessScreen />;
+  // Keep the public page mounted while session and offline state resolve.
   return (
-    <SessionProvider session={initial.session} refetchOnWindowFocus={online && !initial.session?.offline} refetchWhenOffline={false}>
-      <Lifetime>{children}</Lifetime>
-    </SessionProvider>
+    <>
+      {home && landing}
+      {initial ? (
+        <SessionProvider session={initial.session} refetchOnWindowFocus={online && !initial.session?.offline} refetchWhenOffline={false}>
+          <Lifetime>{children}</Lifetime>
+        </SessionProvider>
+      ) : !home && <AccessScreen />}
+    </>
   );
 }

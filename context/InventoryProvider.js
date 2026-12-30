@@ -46,9 +46,12 @@ export default function InventoryProvider({ children }) {
   }, []);
 
   useEffect(() => {
+    if (pathname === '/' && status !== 'loading' && data) router.replace(target);
     if (!publicPage && navigator.onLine && status !== 'loading' && target !== '/dashboard') router.replace(target);
-  }, [publicPage, status, target, router]);
+  }, [pathname, data, publicPage, status, target, router]);
 
+  // The root layout already renders the landing page outside the session gate.
+  if (pathname === '/') return null;
   if (publicPage) return children;
   if (status !== 'loading' && target !== '/dashboard' && !navigator.onLine) {
     return <main className="p-8 text-center">Inventory locked. Reconnect and sign in to unlock this workspace.

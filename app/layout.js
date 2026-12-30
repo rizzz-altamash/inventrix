@@ -2,6 +2,7 @@ import ThemeProvider from '@/components/theme/ThemeProvider';
 import { themeScript } from '@/components/theme/theme';
 import AuthSessionProvider from '@/components/auth/SessionProvider';
 import InventoryProvider from '@/context/InventoryProvider';
+import { publicUrl } from '@/lib/seo';
 import { Toaster } from 'react-hot-toast';
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
@@ -17,6 +18,8 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata = {
+  metadataBase: new URL(publicUrl),
+  robots: { index: false },
   title: "Inventrix | Inventory management",
   description: "Track products, stock movements and inventory reports with Inventrix.",
 };
@@ -29,7 +32,7 @@ export default function RootLayout({ children }) {
         className={`${geistSans.variable} ${geistMono.variable} antialiased`}
       >
         <ThemeProvider>
-          <AuthSessionProvider>
+          <AuthSessionProvider landing={children}>
             <InventoryProvider>{children}</InventoryProvider>
             <Toaster position="top-center" containerStyle={{ zIndex: 'var(--layer-toast)' }}
               toastOptions={{
