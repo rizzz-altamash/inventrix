@@ -1,5 +1,9 @@
 # Implementation status
 
+## Phase 5 | Access and authentication backgrounds
+
+[Visual polish report](PHASE_5_VISUAL_POLISH.md) includes 14 captures, local Chromium verification and bundle comparisons. Access screens use a reduced-motion-aware pulse. Authentication forms use a static grid. Production builds, project lint, focused checks and SEO HTML checks passed. The four-second performance probe failed on both builds. Ten-second samples completed with zero layout shift and variable mobile script time. Pending visual review on a physical phone. No deployment.
+
 ## Phase 3E.2 | Architecture and workflow diagrams
 
 [Workflow handover](PHASE_3E_RECRUITER_READINESS.md#3e2-handover) records nine locally rendered diagrams and source links. Hosted acceptance remains open. Phase 3E.3 awaits approval.

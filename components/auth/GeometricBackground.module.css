@@ -1,0 +1,59 @@
+.access,
+.auth {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+  color: var(--brand);
+  background: radial-gradient(ellipse closest-side, color-mix(in srgb, currentColor 8%, transparent), transparent);
+}
+
+.auth {
+  background:
+    radial-gradient(ellipse at 32% 20%, var(--selected), transparent 55%),
+    radial-gradient(ellipse at 72% 82%, color-mix(in srgb, currentColor 7%, transparent), transparent 50%);
+}
+
+.grid {
+  --step: clamp(32px, 4vmin, 56px);
+  --line: #000 1px, transparent 1px;
+  position: absolute;
+  inset: 0;
+  mask:
+    linear-gradient(90deg, var(--line)) center / var(--step) var(--step),
+    linear-gradient(var(--line)) center / var(--step) var(--step);
+}
+
+.grid::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse closest-side, currentColor 15%, transparent 100%);
+  opacity: 0.13;
+}
+
+.auth .grid::before {
+  background: radial-gradient(ellipse, currentColor 25%, transparent 73%);
+  opacity: 0.09;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .access .grid::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: min(135vmin, 1200px);
+    aspect-ratio: 1;
+    translate: -50% -50%;
+    background: radial-gradient(closest-side, transparent 28%, currentColor 62%, transparent);
+    animation: illuminate 5s ease-out infinite;
+  }
+}
+
+@keyframes illuminate {
+  from { transform: scale(0.12); opacity: 0; }
+  25% { opacity: 0.22; }
+  to { transform: scale(1); opacity: 0; }
+}

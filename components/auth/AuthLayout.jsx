@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useState, useEffect, useRef } from 'react';
 import { CircleAlert, Eye, EyeOff, Sparkles } from 'lucide-react';
 import DemoAccounts from './DemoAccounts';
+import GeometricBackground from './GeometricBackground';
 import Brand from '../Brand';
 import { postJSON, requestError } from '@/lib/authNavigation';
 
@@ -23,8 +24,9 @@ export default function AuthLayout({ title, subtitle, children, demo }) {
     if (window.location.hash === '#demo') history.replaceState(history.state, '', location.pathname + location.search);
   }
   return (
-    <main className="min-h-dvh bg-canvas bg-[radial-gradient(ellipse_at_top,var(--selected),transparent_65%)] flex items-center justify-center p-3 sm:p-8 [overflow-wrap:anywhere] [&_a]:focus-visible:outline-focus [&_button]:focus-visible:outline-focus [&_button]:min-h-control"
+    <main className="relative isolate min-h-dvh bg-canvas flex items-center justify-center p-3 sm:p-8 [overflow-wrap:anywhere] [&_a]:focus-visible:outline-focus [&_button]:focus-visible:outline-focus [&_button]:min-h-control"
       onKeyDown={event => { if (visible && event.key === 'Escape') close(); }}>
+      <GeometricBackground />
       <div className={'grid w-full min-w-0 items-center gap-6 ' + (demo ? 'max-w-md lg:max-w-[57.5rem] lg:grid-cols-2' : 'max-w-md')}>
         <section className={'mx-auto w-full min-w-0 max-w-md rounded-dialog bg-surface border border-edge p-4 sm:p-8 shadow-popover text-sm text-content space-y-5 lg:motion-safe:transition-transform lg:motion-safe:duration-500 lg:ease-out ' +
           (demo && !visible ? 'lg:translate-x-[calc(50%+0.75rem)]' : '')}>
