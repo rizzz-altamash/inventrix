@@ -5,13 +5,13 @@ const cartons = [
   [0, 0], [1, 0], [0, 1], [2, 0], [1, 1], [0, 2], [2, 1], [1, 2], [2, 2],
 ];
 
-function Carton({ x, y, level, blue, lifted }) {
+function Carton({ x, y, level, blue, entry }) {
   return <g transform={'translate(' + (300 + (x - y) * 68) + ' ' + (222 + (x + y) * 36 - level * 81) + ')'}>
-    <use href={blue ? '#blueCarton' : '#iceCarton'} className={lifted ? styles.lift : undefined} />
+    <use href={blue ? '#blueCarton' : '#iceCarton'} className={entry} />
   </g>;
 }
 
-// Share the two drawings across all sixteen positions, including the animated carton.
+// Share the two drawings across all sixteen positions.
 function CartonDrawing({ blue }) {
   const tone = blue ? 'blue' : 'ice';
   return (
@@ -53,15 +53,22 @@ export default function StockIllustration() {
     <path d="M300 208 546 338 300 468 54 338Z" fill="var(--accent)" opacity=".09" />
     <path d="M300 187 560 325 300 463 40 325Z" fill="none" stroke="var(--accent)" strokeDasharray="5 6" opacity=".6" />
     {cartons.map(([x, y]) => <Carton key={x*3+y} x={x} y={y} level={0} blue={x === 2 && y !== 1} />)}
-    {cartons.slice(0, 6).map(([x, y]) => <Carton key={x*3+y} x={x} y={y} level={1} blue={x === 1 || y === 2} />)}
-    <Carton x={0} y={0} level={2.24} blue lifted />
+    {cartons.slice(0, 6).map(([x, y]) => <Carton key={x*3+y} x={x} y={y} level={1}
+      blue={x === 1 || y === 2} entry={y === 2 ? styles.slideIn : undefined} />)}
+    <Carton x={0} y={0} level={2.24} blue entry={styles.lift} />
     <g fill="none" stroke="var(--accent)" strokeWidth="1.5">
-      <path d="M334 82H428L458 52H567M139 216H76L42 182H14" />
-      <circle cx="334" cy="82" r="5" fill="var(--surface)" />
-      <circle cx="139" cy="216" r="5" fill="var(--surface)" />
+      <g className={styles.lift}>
+        <path d="M334 82H428L458 52H567" />
+        <circle cx="334" cy="82" r="5" fill="var(--surface)" />
+      </g>
+      <g className={styles.slideIn}>
+        <path d="M139 216H76L42 182H14" />
+        <circle cx="139" cy="216" r="5" fill="var(--surface)" />
+      </g>
     </g>
     <g fill="var(--accent)" fontFamily="var(--font-geist-mono), monospace" fontSize="16" fontWeight="600">
-      <text x="458" y="41">SKU 042</text><text x="14" y="170">+12 IN</text>
+      <text className={styles.lift} x="458" y="41">SKU 042</text>
+      <text className={styles.slideIn} x="14" y="170">+12 IN</text>
     </g>
   </svg>;
 }

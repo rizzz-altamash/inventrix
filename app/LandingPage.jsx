@@ -124,7 +124,7 @@ export default function LandingPage() {
         <div className={wrap + ' grid items-center gap-8 pb-8 pt-12 sm:pt-16 lg:grid-cols-2 lg:gap-0 lg:py-16 xl:py-20'}>
           <div className={styles.intro + ' max-lg:text-center'}>
             <p className={eyebrow + ' flex items-center gap-3 max-lg:justify-center'}><span className="h-px w-7 bg-accent" />Inventory management</p>
-            <h1 className={styles.title + ' font-semibold text-heading'}>Inventory,<br /><span className="text-accent">under control.</span></h1>
+            <h1 className={styles.title + ' font-semibold text-heading'}>Inventory,<br /><span className="text-accent">under control</span></h1>
             <p className="mt-6 max-w-[29rem] text-pretty leading-7 text-secondary max-lg:mx-auto sm:text-lg sm:leading-8">
               Track stock across your team, record movements offline and ask MIRA anything about your inventory.
             </p>
