@@ -2,7 +2,7 @@ import LandingPage from './LandingPage';
 import { publicUrl } from '@/lib/seo';
 import { homepageGraph, serializeJsonLd } from '@/lib/structuredData';
 
-const title = 'Inventrix | AI Inventory Management Software';
+const title = 'Inventrix | AI Inventory Management Platform';
 const description = 'Track stock, queue movements offline and ask MIRA to compare inventory with supplier agreements. Explore Inventrix with a sample workspace.';
 const image = {
   url: new URL('inventrix-share.png', publicUrl).href,

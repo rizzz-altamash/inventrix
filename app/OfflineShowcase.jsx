@@ -26,7 +26,7 @@ export default function OfflineShowcase({ wrap, heading, eyebrow }) {
   return <section id="offline" className={wrap + ' py-14 sm:py-20'}>
     <p className={eyebrow}>Offline workflow</p>
     <h2 className={heading}>Keep counting offline.</h2>
-    <p className="mt-4 max-w-2xl leading-7 text-secondary">Sign in and sync online first. Stock managers can then record supported movements on the same device during a connection drop. Reports and new MIRA questions need internet access.</p>
+    <p className="mt-4 max-w-2xl leading-7 text-secondary">Sign in and sync online first. Stock managers can then record deliveries and movements offline on the same device. Only MIRA need internet access. <br></br>Try the demo below and see how it works.</p>
     <div className="mt-8 grid gap-5 md:grid-cols-2">
       <Card as="div" className="bg-canvas p-4 sm:p-8 md:col-span-2">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -70,7 +70,7 @@ export default function OfflineShowcase({ wrap, heading, eyebrow }) {
       </Card>
       <Card as="article" className="sm:p-7">
         <h3 className="flex items-center gap-3 text-lg font-semibold text-heading"><Check size={21} className="shrink-0 text-accent" aria-hidden />Reliable synchronization</h3>
-        <p className="mt-3 leading-7 text-secondary">The persistent queue retries on reconnect. Unique movement IDs make retries idempotent, so a delivery counts once. The server updates stock in a transaction and flags stale adjustments for review.</p>
+        <p className="mt-3 leading-7 text-secondary">When you reconnect, Inventrix automatically retries queued stock movements. A unique ID keeps each delivery from counting twice. The server flags conflicting adjustments for review.</p>
       </Card>
     </div>
   </section>;

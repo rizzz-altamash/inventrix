@@ -57,7 +57,10 @@ function checkGraph(json) {
   assert.equal(source.codeRepository, 'https://github.com/rizzz-altamash/inventrix');
   assert.equal(person.name, 'Altamash Rizwi');
   assert.equal(person.url, 'https://rizwi.in/');
-  assert.deepEqual(person.sameAs, ['https://github.com/rizzz-altamash']);
+  assert.deepEqual([...person.sameAs].sort(), [
+    'https://github.com/rizzz-altamash',
+    'https://www.linkedin.com/in/md-altamash-rizwi',
+  ]);
   assert.equal(software.image, canonical + 'inventrix-share.png');
   assert.equal(software.potentialAction.target, canonical + 'auth/signin#demo');
   assert.match(software.award, /2025 Gold.*before MIRA/);
@@ -110,7 +113,22 @@ try {
     assert.match(html, /name="robots" content="index, follow"/);
     assert.doesNotMatch(html, /Checking access|noindex/);
     assert.equal(html.match(/<h1\b/g)?.length, 1);
+    const faq = html.match(/<section id="faq"[^>]*>([\s\S]*?)<\/section>/)?.[1];
+    assert.equal(faq?.match(/<summary\b/g)?.length, 8);
+    for (const id of ['offline', 'mira']) assert.ok(faq.includes(`href="#${id}"`));
+    assert.ok(faq.includes('href="https://github.com/rizzz-altamash/inventrix"'));
+    const ids = [...html.matchAll(/\sid="([^"]+)"/g)].map(match => match[1]);
+    const anchors = [...html.matchAll(/<a\b[^>]*\shref="([^"]+)"/g)].map(match => match[1]);
+    for (const hash of ['#main', '#overview', '#offline', '#mira', '#faq']) {
+      assert.ok(anchors.includes(hash), hash);
+    }
+    for (const href of anchors.filter(link => link.startsWith('#'))) {
+      assert.equal(ids.filter(id => id === href.slice(1)).length, 1, href);
+    }
     for (const phrase of ['under control.', 'Keep counting offline.', 'Ask MIRA', 'Common questions',
+      'Low stock alerts', 'Stock movement history', 'Inventory reports', 'AI inventory assistant',
+      'Can I track inventory offline?', 'What happens to queued stock movements when I reconnect?',
+      'Which low-stock products have delivery times over seven days?', 'supplier agreements',
       'MIRA is read-only', 'Altamash Rizwi', 'Flipr National Hackathon', 'href="/auth/signin#demo"']) {
       assert.ok(html.includes(phrase), phrase);
     }

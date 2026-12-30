@@ -1,5 +1,9 @@
 # Implementation status
 
+## Phase 3D.4 | Landing content and internal links
+
+The [content handover](PHASE_3D_SEO.md#3d4-content-and-internal-linking) covers the landing examples, FAQ links, owner-supplied LinkedIn assertion and six proposed routes. No public pages added. Isolated build, production SEO suite, 15 browser tests, 14 Chromium viewport checks, ESLint and whitespace checks passed. No deployment. Phase 3D.5 requires approval.
+
 ## Phase 3D.3 | Structured data and identity
 
 The [structured data handover](PHASE_3D_SEO.md#3d3-structured-data-and-identity) records the homepage graph, repository verification and award scope. The 48-page isolated build, vocabulary checks, production HTTP suite, Chromium fixture checks, ESLint and whitespace checks passed. No release or Google eligibility claim. Phase 3D.4 requires approval.

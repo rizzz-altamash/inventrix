@@ -1,5 +1,43 @@
 # Inventrix search discoverability
 
+## 3D.4 content and internal linking
+
+Started on clean main at `a868216`. The owner had added LinkedIn to the Person identity. Preserved lib/structuredData.js unchanged. tests/seo/production.mjs now expects both supplied profiles regardless of order and checks landing content, all eight disclosures, repository destination and unique fragment targets. The LinkedIn URL is owner-provided. Link ownership and external reachability were not independently retested.
+
+### Content decisions
+
+- app/LandingPage.jsx keeps “Inventory, under control.” and the section order. The hero now describes a concrete low-stock question. Overview copy covers inclusive low-stock thresholds, movement history and administrator reports. Inventory management remains the primary intent. General resource planning would suggest unsupported staff scheduling capabilities.
+- app/OfflineShowcase.jsx connects the initial online sync to a 12-notebook delivery and describes retry protection in everyday language. FAQ answers separate offline prerequisites from conflict handling on reconnect. Reports and MIRA still require connectivity.
+- app/MiraShowcase.jsx puts an actual seven-day delivery question above the simulation. This explains how the AI inventory assistant compares stock with supplier agreements without requiring interaction. Existing Agentic RAG and guardrail details remain visible.
+- FAQ answers link directly to #offline and #mira. The routing answer links to the public source repository. The existing footer portfolio, developer attribution and award remain unchanged. No added navigation items, CSS, timing, demo logic, account changes, dependencies, public routes or sitemap entries. Documentation changes cover this record and docs/IMPLEMENTATION_STATUS.md.
+
+### Local verification
+
+Next.js 15.5.31 generated 48 pages with 134 kB first load for the homepage. Production HTTP tests passed on the homepage, campaign variant, 17 gated routes, 404, redirect, discovery files and assets. Initial HTML included the new copy, eight FAQ summaries, both profile URLs in the graph and unique targets for every fragment link. ESLint, git diff --check and all 15 existing browser cases passed. Existing Node module, Browserslist and line-ending warnings remain.
+
+Disposable Chromium opened all eight answers and checked one H1 and no horizontal overflow across 320, 390, 768, 1024, 1280, 1920 and 3440 px in both themes. Inspected light 1280 and dark 390 screenshots. Both FAQ jumps, the simulated hybrid scanner answer, delayed session, offline preview, Try demo, sign-in metadata, redirects, offline lock and locked reload passed with mock APIs and no runtime or console errors. No pixel comparison, physical device, live AI, external ranking, field performance or deployment verification.
+
+Recheck from Git Bash while this build is available
+
+```bash
+NODE_ENV=production MONGODB_URI=mongodb://127.0.0.1:1/fixture NEXTAUTH_SECRET=local-test-only NEXTAUTH_URL=http://localhost:3128 node tests/seo/production.mjs .next/seo-ihtWLZ
+```
+
+Open both FAQ demo links using the keyboard and try the seven-day question in the sample chat. Suggested commit `feat(seo): clarify inventory workflows and link FAQs to interactive demos`. 3D.0–4 complete locally. 3D.5 performance measurement awaits approval. 3D.6–7 pending.
+
+### Public page assessment
+
+No new pages approved or created. Priorities are qualitative product-fit judgments. Start with the first two only if the owner approves original walkthroughs. Search Console data after deployment can help decide which to prioritize.
+
+| Proposed URL | Target and intent | Original content and expected value | Links and maintenance |
+| --- | --- | --- | --- |
+| /features/ai-inventory-assistant | AI inventory assistant, evaluate evidence | Compare a 12-day scanner lead time with a 5–10 day range. Show citations, uncertainty and why MIRA cannot place an order. High value for detailed product evaluation. | From Ask MIRA, back to the sample prompt and demo. Recheck when sample agreements, routing or permissions change. |
+| /features/offline-inventory-management | Offline inventory management software, learn recovery | Walk through initial sync, a delivery from 36 to 48 units, duplicate retries and a conflicting adjustment. High value for warehouse connectivity questions. | From Offline and reconnect FAQ, back to workflow. Retest against queue and session changes. |
+| /features/inventory-management | Stock management software, compare capabilities | Follow one item through receipt, sale, low-stock alert and administrator valuation. Moderate value only with a distinct worked example. | Link from Overview to the walkthrough and back to demo. Recheck reporting rules. |
+| /features/multi-tenant-workspaces | Multi-tenant inventory management system, assess access | Show fictional admin and staff invitations, independent permissions and workspace switching. Moderate value for team onboarding. | Link from membership FAQ to guide and back to account setup. Maintain with role and onboarding changes. |
+| /about | Inventrix by Altamash Rizwi, identify project | Original hackathon system, later MIRA milestones, verified credits and sources. Defer until a sourced timeline adds to the footer. | Footer to about, then portfolio, repository and home. Maintain milestone dates. |
+| /features | Inventory management features, navigate comparisons | Defer until several guides exist. Organize by stock, connectivity, access and evidence without repeating home. | Link from Overview and each guide. Maintain every destination as guides evolve. |
+
 ## 3D.3 structured data and identity
 
 Started on clean main at `1bacc4e`. Previously no JSON-LD was present. The initial homepage now includes one static Schema.org graph. No visible UI, metadata title, authorization, runtime dependency, worker or service changes.

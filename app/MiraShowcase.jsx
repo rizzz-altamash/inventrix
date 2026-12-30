@@ -18,7 +18,7 @@ export default function MiraShowcase({ wrap, heading, eyebrow }) {
     <div className={wrap}>
       <p className={eyebrow}>MIRA &mdash; Multi-source Inventory Retrieval Assistant</p>
       <h2 className={heading}>Ask MIRA</h2>
-      <p className="mt-4 max-w-2xl leading-7 text-secondary">Ask about stock, check a supplier agreement or compare both in one question. Select a sample prompt to see which sources MIRA uses.</p>
+      <p className="mt-4 max-w-2xl leading-7 text-secondary">Which low-stock products have delivery times over seven days? Try this sample question to see how MIRA, your AI inventory assistant, compares stock levels with supplier agreements.</p>
       <div className="mt-8 grid gap-5 lg:grid-cols-2">
         <MiraDemo onRoute={setRoute} />
         <Card as="article" className="sm:p-7">

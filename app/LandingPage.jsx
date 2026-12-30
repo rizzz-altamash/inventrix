@@ -17,15 +17,16 @@ const heading = 'text-balance text-3xl font-semibold tracking-[-0.045em] text-he
 const eyebrow = 'mb-4 text-xs font-semibold uppercase tracking-[.14em] text-accent';
 const demo = '/auth/signin#demo';
 const links = [['Overview', '#overview'], ['Offline', '#offline'], ['MIRA', '#mira'], ['FAQ', '#faq']];
+const answerLink = 'ui-focus font-medium text-accent underline underline-offset-4';
 const questions = [
   ['Can I explore Inventrix without registering?', 'Yes. Choose Try demo, copy an email and password from the same row, then sign in. You can compare admin and staff access across two sample organizations. Demo data is shared, so use fictional information only.'],
-  ['What works without an internet connection?', 'After an online sync, you can review saved inventory on that device. Stock managers can queue supported edits. Keep the same browser session open and reconnect to check sync results. Reports and MIRA require a connection.'],
-  ['Can MIRA change my inventory?', 'MIRA is read-only. It can answer inventory questions and help you review supplier terms. Check the supporting details before making a stock adjustment yourself.'],
+  ['Can I track inventory offline?', <>Yes. Sign in and sync online first. Keep the same browser session open to review saved stock on that device. Stock managers can queue supported movements. Reports and new MIRA questions need a connection. <a className={answerLink} href="#offline">Try the offline stock demo</a>.</>],
+  ['Can MIRA change my inventory?', <>MIRA is read-only. It can show which products are low on stock and check delivery times in supplier agreements. Review the cited terms before you adjust stock yourself. <a className={answerLink} href="#mira">Try a sample question in MIRA</a>.</>],
   ['How do staff join my organization?', 'Share your joining code privately. Staff use it to request access and verify their email. An administrator reviews the request and assigns permissions before they can enter the workspace.'],
-  ['How does Inventrix support multiple organizations?', 'One account can belong to multiple organizations. Each membership has its own role and permissions. Switching workspaces changes which inventory you can access.'],
+  ['Can I manage stock for multiple organizations?', 'Yes. One account can join several workspaces. Each organization sets your role and permissions independently. Switch workspaces to see the inventory you can access in that organization.'],
   ['How does Inventrix protect organization data and privacy?', 'The server checks your organization and permissions before granting access. Financial reports are restricted to admins. Offline snapshots and queued movements are encrypted, and MIRA limits retrieval to authorized data. Keep your device private and use fictional data in demos.'],
-  ['What happens if I lose my internet connection?', 'You need a connection to sign in and sync initially. If you go offline later, supported stock movements stay in a persistent queue on your device. On reconnect, sync retries automatically, checks for duplicates and flags conflicting adjustments. MIRA needs a connection for new questions.'],
-  ['How does MIRA choose the right source of information?', 'LangGraph routes inventory questions to MongoDB tools, document questions to Qdrant and hybrid questions to both. Multiple checks cover access, evidence and calculations. Document citations let you inspect the passages behind an answer.'],
+  ['What happens to queued stock movements when I reconnect?', 'Inventrix retries pending movements automatically. Each movement has a unique ID so a retry cannot count the same delivery twice. If the stock balance changed before an adjustment synced, check the flagged adjustment before trying again.'],
+  ['How does MIRA choose the right source of information?', <>LangGraph routes stock questions to MongoDB tools and supplier document searches to Qdrant. For questions that need both, MIRA compares inventory records with relevant passages and cites the documents. <a className={answerLink} href="https://github.com/rizzz-altamash/inventrix">Explore the Inventrix source code on GitHub</a>.</>],
 ];
 
 function Navigation() {
@@ -77,9 +78,9 @@ function Preview() {
         <p className={eyebrow}>Workspace overview</p>
         <h2 className={heading}>From shelf count to stock value.</h2>
         <div className="mt-8 space-y-6">
-          {[[Boxes, 'Stock alerts', 'Set minimums by product and see which items need attention.'],
-            [Users, 'Team activity', 'See who recorded each movement and how it changed the balance.'],
-            [ChartColumn, 'Admin reports', 'Review inventory cost, selling value and gross profit on recorded sales.']].map(([Icon, title, copy]) =>
+          {[[Boxes, 'Low stock alerts', 'Set a minimum for each product. See which items are at or below it.'],
+            [Users, 'Stock movement history', 'See who recorded each delivery or sale and how the stock count changed.'],
+            [ChartColumn, 'Inventory reports', 'Admins can review stock cost, selling value and gross profit on recorded sales.']].map(([Icon, title, copy]) =>
             <div className="flex gap-4" key={title}>
               <Icon className="mt-1 shrink-0 text-accent" size={21} aria-hidden />
               <div><h3 className="font-semibold text-heading">{title}</h3><p className="mt-1 text-sm leading-6 text-secondary">{copy}</p></div>
@@ -124,7 +125,7 @@ export default function LandingPage() {
             <p className={eyebrow + ' flex items-center gap-3 max-lg:justify-center'}><span className="h-px w-7 bg-accent" />Inventory management</p>
             <h1 className={styles.title + ' font-semibold text-heading'}>Inventory,<br /><span className="text-accent">under control.</span></h1>
             <p className="mt-6 max-w-[29rem] text-pretty leading-7 text-secondary max-lg:mx-auto sm:text-lg sm:leading-8">
-              Track stock across your team, record movements offline and ask MIRA what needs attention.
+              Track stock across your team, record movements offline and ask MIRA anything about your inventory.
             </p>
             <Actions />
             <p className="mt-5 text-sm text-muted">Explore the demo without creating an account.</p>
