@@ -1,5 +1,6 @@
 'use client';
 
+import { passwordGuidance } from '@/lib/passwordPolicy';
 import { useState } from 'react';
 import Link from 'next/link';
 import AuthLayout, { Field, JoinFields, Notice, Resend, primary, link } from '@/components/auth/AuthLayout';
@@ -60,8 +61,9 @@ export default function SignUp() {
             </label>
             {!reuse && <Field name="businessEmail" type="email" label="Business email" maxLength={254} />}
           </> : <><p className="rounded-control bg-selected p-3 text-accent">Ask your administrator for a joining code. They must approve your request after you verify your email.</p><JoinFields /></>}
-          <Field name="password" label="Password (8 or more characters)" type="password" autoComplete="new-password" minLength={8} />
-          <Field name="confirm" label="Confirm password" type="password" autoComplete="new-password" minLength={8} />
+          <p className="text-sm text-secondary">{passwordGuidance}</p>
+          <Field name="password" label="Password" type="password" autoComplete="new-password" minLength={12} />
+          <Field name="confirm" label="Confirm password" type="password" autoComplete="new-password" minLength={12} />
           <Notice>{error}</Notice>
           <button className={primary}>{busy ? 'Submitting...' : 'Send verification email'}</button>
         </fieldset>

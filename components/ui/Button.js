@@ -1,6 +1,6 @@
 import { forwardRef } from 'react';
 import { LoaderCircle } from 'lucide-react';
-import { cn } from '../../lib/utils';
+import { cn } from '../../lib/utils.js';
 
 const variants = {
   default: 'bg-brand text-on-brand enabled:hover:bg-brand-hover enabled:active:bg-brand-pressed',

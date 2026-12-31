@@ -2,11 +2,12 @@
   "name": "inventrix",
   "version": "1.0.0",
   "private": true,
+  "type": "module",
   "scripts": {
     "dev": "next dev --turbopack",
     "build": "next build",
     "start": "next start",
-    "lint": "next lint",
+    "lint": "eslint app components context hooks lib models",
     "test:offline": "node --test tests/browser/offline.test.mjs",
     "test:db": "node --test tests/database/*.test.mjs",
     "test:security": "node --test tests/security/*.test.mjs"

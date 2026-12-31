@@ -134,7 +134,7 @@ const FilterPanel = ({ isOpen, onClose, filters, onFiltersChange }) => {
 export default function ActivitiesPage() {
   const workspaceFetch = useWorkspaceFetch();
   const { session } = useAuth(['view_inventory']);
-  const { movements: activities, loading, failed, refetch } = useInventoryContext();
+  const { movements: activities, loading, failed, refetch, complete, problem } = useInventoryContext();
   const downloadRequest = useRef(null);
   useEffect(() => () => downloadRequest.current?.abort(), []);
   const [exporting, setExporting] = useState(false);
@@ -201,6 +201,7 @@ export default function ActivitiesPage() {
 
   const handleExport = async () => {
     if (downloadRequest.current) return;
+    if (!complete || problem === 'capacity') return toast.error('Refresh a complete inventory before exporting activity history.');
     if (!navigator.onLine) return toast.error('Connect to verify export permission.');
     const controller = new AbortController();
     downloadRequest.current = controller;

@@ -124,12 +124,18 @@ class Movement {
 
 // Only intercept imports of the application under test. Never initialize real clients.
 const root = new URL('../../', import.meta.url);
+let connections = 0;
+const connectFixture = async () => {
+  if (++connections === 1) throw Error('Unavailable');
+  return {};
+};
+
 const mocks = {
   'next/server': { after: callback => { deferred = callback; } },
   'next-auth/next': { getServerSession: readSession },
   'next-auth/providers/credentials': { default: require('next-auth/providers/credentials').default },
-  '@next-auth/mongodb-adapter': { MongoDBAdapter: () => ({}) },
-  mongodb: { MongoClient: class { connect() { return Promise.resolve({}); } } },
+  '@next-auth/mongodb-adapter': { MongoDBAdapter: client => ({ getUser: () => client }) },
+  mongodb: { MongoClient: class { connect() { return connectFixture(); } } },
   'lib/mongodb': { default: async () => {} },
   'models/User': { default: User },
   'models/Membership': { default: Membership },
@@ -192,6 +198,14 @@ for (const name of ['reports', 'products', 'products/[id]', 'categories',
 }
 hooks.deregister();
 delete globalThis.securityFixtures;
+test('X1-008 adapter connects lazily and shares a retry after failed initialization', async () => {
+  assert.equal(connections, 0);
+  await assert.rejects(authOptions.adapter.getUser(id), /Unavailable/);
+  const [a, b] = await Promise.all([authOptions.adapter.getUser(id), authOptions.adapter.getUser(id)]);
+  assert.equal(a, b);
+  assert.equal(connections, 2);
+});
+
 
 const context = { params: Promise.resolve({ id: productId }) };
 const request = body => ({ json: async () => body });

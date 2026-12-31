@@ -1,5 +1,17 @@
 # Implementation status
 
+## Phase X3 | Web application stabilization
+
+The web application now reconciles authorized movement receipts, exposes blocked FIFO edits, labels incomplete history, bounds offline unlock and enforces category relationships. See [architecture](ARCHITECTURE.md), [report coverage](PHASE_4_OFFLINE_REPORTS.md) and [verification](EVALUATION.md#phase-x3-web-application). No database migration, package installation or live deployment was performed. X4 remains separate. All 147 SDE runner entries, lint, production build, credentials, SEO, reports and export checks passed locally. Browser compatibility data and dependency upgrades remain pending by owner decision. Next review X3 before starting X4.
+
+### Dependency review on 2026-12-31
+
+The owner selected review only. Both installed packages and the lockfile are unchanged. The full npm audit reported 45 affected package entries (6 critical, 27 high, 10 moderate, 2 low). The production dependency graph reported 40 (4 critical, 25 high, 9 moderate, 2 low). These sets overlap and include inherited findings. Production dependency classification includes some build tooling. No exploit was confirmed.
+
+- Authentication uses credentials and JWT sessions. The NextAuth email and OAuth provider advisories have limited relevance to this configuration. NextAuth 4.24.15 requires Nodemailer 7 as a peer. Neither 7.0.13 nor the current 6.10.1 clears the full advisory range. The application uses a configured SMTP transport, single structured recipients, and disabled URL and file loading. Review the [address parser advisory](https://github.com/advisories/GHSA-2x7j-588g-ccc2) before extending mail inputs.
+- Mongoose 8.16.4 and MongoDB drivers 5.9.2 and 6.17.0 have reported advisories. Keep queries, projections and options server-controlled. No application code sets timeoutMS. Verify that deployed connection strings also omit it per the [driver advisory](https://github.com/advisories/GHSA-77w5-j825-v4qm). Deployment secrets were not inspected. Mongoose 8.24.15 is a same-major candidate with residual advisory exposure. Check driver and adapter compatibility together before upgrading.
+- Review Zod 4.6.7 for validation, Browserslist 4.30.0 for compatibility data and eligible transitive fixes separately. Remaining groups include Next/PostCSS, Sharp, Webpack/Workbox, Babel, ESLint helpers, Tailwind installation tooling, Socket.IO and its transport chain, and utility packages. Registry proposals involving a Next major upgrade or an older next-pwa version require separate compatibility work. No forced fixes were applied.
+
 ## Sign-in and signup background
 
 Security Scanner is now the default. Set `AUTH_BACKGROUND` in `components/auth/AuthLayout.jsx` to `'network'` to restore Hexagonal Network or `'scanner'` for the static SVG in `AuthScannerBackground.jsx`. Its CSS module places the arcs above and below the form at widths up to 640px. The original network files remain unchanged. Both variants passed isolated render checks for both forms and the inbox fallback. Scanner previews passed the same Chrome checks described below. Focused ESLint passed. No new dependencies.

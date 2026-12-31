@@ -42,7 +42,7 @@ const hooks = registerHooks({
 const { loadInventory } = await import('../../lib/workspace.js');
 const snapshot = () => loadInventory(() => get('inventory/snapshot'), new AbortController().signal);
 const routes = {};
-for (const name of ['products', 'products/[id]', 'categories', 'inventory/movement', 'inventory/offline-key', 'inventory/snapshot', 'reports',
+for (const name of ['products', 'products/[id]', 'categories', 'categories/[id]', 'inventory/movement', 'inventory/offline-key', 'inventory/snapshot', 'reports',
   'dashboard', 'search', 'organizations/team', 'organizations/join-code/rotate', 'organizations/switch', 'organizations/join']) {
   routes[name] = await import('../../app/api/' + name + '/route.js');
 }
@@ -232,6 +232,52 @@ test('isolated MongoDB replica set', { timeout: 150000 }, async t => {
     assert.equal((await (await get('inventory/movement')).json()).pagination.total, 1);
   });
 
+  await t.test('X1-006 mutations require same-origin JSON before database writes', async () => {
+    for (const [origin, type, status] of [[null, 'application/json', 403], ['https://other.invalid', 'application/json', 403],
+      [process.env.NEXTAUTH_URL, 'text/plain', 415]]) {
+      const req = request({ name: 'Denied' });
+      if (origin) req.headers.set('origin', origin);
+      else req.headers.delete('origin');
+      req.headers.set('content-type', type);
+      assert.equal((await routes.categories.POST(req)).status, status);
+    }
+    assert.equal(await Category.countDocuments({ name: 'Denied' }), 0);
+  });
+
+  await t.test('X1-004 movement pagination rejects ambiguous and excessive requests', async () => {
+    for (const query of ['page=0', 'page=-1', 'page=1.5', 'limit=101', 'limit=1x', 'limit=', 'limit=1&limit=2', 'page=99999999'])
+      assert.equal((await get('inventory/movement', '?' + query)).status, 400, query);
+    const { pagination } = await (await get('inventory/movement')).json();
+    assert.equal(pagination.limit, 50);
+    assert.equal(pagination.page, 1);
+  });
+
+  await t.test('X1-003/X1-010 category hierarchy, scoped counts and concurrent changes', async () => {
+    const api = routes['categories/[id]'];
+    const add = async (name, parentCategory) => (await (await post('categories', { name, parentCategory })).json())._id;
+    const put = (id, name, parentCategory) => api.PUT(request({ name, parentCategory }), { params: { id } });
+    const remove = id => api.DELETE(request(), { params: { id } });
+    const first = await add('Primary'), second = await add('Secondary', first), third = await add('Third', second);
+    assert.equal((await put(first, 'Primary', first)).status, 409);
+    assert.equal((await put(first, 'Primary', third)).status, 409);
+    assert.equal((await put(first, 'Primary', south.categoryId)).status, 404);
+    assert.equal((await remove(first)).status, 400);
+    const counts = await (await get('categories')).json();
+    assert.equal(counts.find(c => c._id === north.categoryId).productCount, 1);
+    assert.equal(counts.find(c => c._id === first).productCount, 0);
+    assert.ok(!counts.some(c => c._id === south.categoryId));
+    assert.equal((await put(second, 'Secondary', null)).status, 200);
+    const race = await Promise.all([put(first, 'Primary', second), put(second, 'Secondary', first)]);
+    assert.deepEqual(race.map(r => r.status).sort(), [200, 409]);
+    const dest = await add('Target');
+    const assign = category => routes['products/[id]'].PUT(request({ category }), { params: { id: north.productId } });
+    const [changed, deleted] = await Promise.all([assign(dest), remove(dest)]);
+    assert.equal([changed, deleted].filter(r => r.ok).length, 1);
+    if (changed.ok) assert.equal((await assign(north.categoryId)).status, 200);
+    const current = await Product.findById(north.productId);
+    assert.equal(String(current.category), north.categoryId);
+  });
+
   const move = quantity => post('inventory/movement', { productId: north.productId, type: 'out', reason: 'sale', quantity });
   await t.test('concurrent and delayed offline retries apply once and reject stale absolute counts', async () => {
     const { workspaceKey } = await import('../../lib/workspace.js');
@@ -246,7 +292,11 @@ test('isolated MongoDB replica set', { timeout: 150000 }, async t => {
     };
     const results = await Promise.all([send(operation, 3), send(operation, 3)]);
     assert.deepEqual(results.map(r => r.status), [200, 200]);
-    assert.equal((await (await send(operation, 3)).json()).replayed, true);
+    const replay = await (await send(operation, 3)).json();
+    assert.equal(replay.replayed, true);
+    assert.equal(replay.movement._id, replay.movementId);
+    assert.equal(replay.movement.newStock, 13);
+    assert.equal(replay.movement.productId._id, north.productId);
     assert.equal((await send(operation, 5)).status, 409);
     assert.equal((await send(randomUUID(), 10, 'adjustment', 10)).status, 409);
     assert.equal((await Product.findById(north.productId)).currentStock, 13);

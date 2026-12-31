@@ -69,8 +69,7 @@ async function verify() {
       return next(name, ctx);
     }
   });
-  // Run in a dedicated process against a disposable build. The auth module
-  // connects on import even though every browser API request is intercepted.
+  // Isolate public rendering from any database outside the disposable fixture.
   process.env.MONGODB_URI = 'mongodb://127.0.0.1:1/fixture';
   mock.method(MongoClient.prototype, 'connect', async function () { return this; });
   const dir = resolve(process.argv[2]);

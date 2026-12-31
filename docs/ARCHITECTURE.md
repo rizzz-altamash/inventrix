@@ -93,7 +93,7 @@ sequenceDiagram
     W->>W: Authorize stock management
     W->>M: Begin transaction and look up scoped receipt
     alt Matching receipt
-        M-->>W: Return prior operation result
+        M-->>W: Resolve scoped movement matching receipt and actor
     else New valid movement
         W->>M: Read active product and validate balance
         W->>M: Commit receipt, movement and guarded stock update
@@ -102,10 +102,12 @@ sequenceDiagram
         T->>D: Mark first edit for review and stop replay
     end
     opt Valid acknowledgement
-        W-->>T: Operation ID and resulting stock
-        T->>D: Update snapshot and remove entry atomically
+        W-->>T: Operation ID, stock and role-filtered movement
+        T->>D: Reconcile once and dequeue atomically, await full refresh
     end
 ~~~
+
+A local acknowledgement checks the movement ID and existing history. The saved stock changes only if its prior balance matches. An incomplete update cannot establish an authoritative snapshot. Only a validated, committed stream restores full coverage. A receipt whose movement cannot be resolved returns a retryable failure. Queue projection stops before the first invalid entry and reports the number blocked separately from the rejected head. The daily snapshot remains independent.
 
 [enqueue and drain](../lib/db.js) preserve FIFO order. Absolute counts carry expected stock. A matching retry after a lost response uses the receipt keyed by user, organization and operation ID. The [movement handler](../app/api/inventory/movement/route.js) compares the request digest and captures sale prices inside the transaction. Email delivery runs outside it.
 

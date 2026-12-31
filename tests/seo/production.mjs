@@ -11,14 +11,15 @@ import { serializeJsonLd } from '../../lib/structuredData.js';
 // Run against a disposable production build. Never contact an external origin.
 const dir = resolve(process.argv[2] || '');
 assert.ok(existsSync(resolve(dir, '.next/BUILD_ID')), 'Pass the isolated Next build directory');
-// Auth connects on import. This suite checks public HTML without a database.
+// Public rendering must never require an adapter connection.
 process.env.MONGODB_URI = 'mongodb://127.0.0.1:1/fixture';
-mock.method(MongoClient.prototype, 'connect', async function () { return this; });
+const connect = mock.method(MongoClient.prototype, 'connect', async () => { throw Error('Unexpected database access'); });
 const app = next({ dir, dev: false });
 await app.prepare();
 const handle = app.getRequestHandler();
 const server = createServer((req, res) => {
-  if (req.url.startsWith('/api/')) return res.writeHead(403).end();
+  if (req.url.startsWith('/api/') && req.url !== '/api/inventory/movement')
+    return res.writeHead(403).end();
   return handle(req, res);
 });
 server.listen(0, '127.0.0.1');
@@ -151,7 +152,7 @@ try {
     for (const href of anchors.filter(link => link.startsWith('#'))) {
       assert.equal(ids.filter(id => id === href.slice(1)).length, 1, href);
     }
-    for (const phrase of ['under control.', 'Keep counting offline.', 'Ask MIRA', 'Common questions',
+    for (const phrase of ['under control', 'Keep counting offline.', 'Ask MIRA', 'Common questions',
       'Low stock alerts', 'Stock movement history', 'Inventory reports', 'AI inventory assistant',
       'Can I track inventory offline?', 'What happens to queued stock movements when I reconnect?',
       'Which low-stock products have delivery times over seven days?', 'supplier agreements',
@@ -192,6 +193,15 @@ try {
   assert.match(xml, /<urlset xmlns="http:\/\/www.sitemaps.org\/schemas\/sitemap\/0.9">/);
   assert.deepEqual(xml.match(/<loc>.*?<\/loc>/g), [`<loc>${canonical}</loc>`]);
   assert.doesNotMatch(xml, /<lastmod>/);
+  const denied = await fetch(origin + '/api/inventory/movement', { method: 'POST' });
+  assert.equal(denied.status, 403);
+  assert.match(denied.headers.get('cache-control'), /no-store/);
+  assert.equal(connect.mock.callCount(), 0);
+  const headers = (await fetch(origin)).headers;
+  assert.equal(headers.get('x-frame-options'), 'DENY');
+  assert.equal(headers.get('x-content-type-options'), 'nosniff');
+  assert.match(headers.get('content-security-policy'), /frame-ancestors 'none'/);
+  assert.equal(headers.get('referrer-policy'), 'strict-origin-when-cross-origin');
   console.log('Passed homepage, campaign URL, 17 gated pages, 404, redirect, robots and sitemap.');
 } catch (error) {
   console.error(error);

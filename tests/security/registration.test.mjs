@@ -15,7 +15,16 @@ process.env.ORGANIZATION_ONBOARDING_ENABLED = 'true';
 process.env.NEXTAUTH_SECRET = 'isolated-test-secret';
 process.env.NEXTAUTH_URL = 'https://example.invalid';
 const email = 'owner@example.invalid';
-const password = 'fixture-only';
+const password = 'fixture-only1';
+test('X1-009 signup rejects short and single-class passwords and foreign origins', async () => {
+  for (const weak of ['Short123', 'abcdefghijkl', '123456789012', 'A1' + 'x'.repeat(71)])
+    assert.equal((await call('register', { ...owner, password: weak })).status, 400);
+  const foreign = new Request('https://example.invalid', { method: 'POST',
+    headers: { origin: 'https://other.invalid', 'content-type': 'application/json' },
+    body: JSON.stringify(owner) });
+  assert.equal((await handleRegistration('register', foreign, assert.fail)).status, 403);
+});
+
 const owner = { mode: 'create_organization', email, password, name: 'Owner',
   organizationName: 'Corner Shop', businessEmail: email };
 const code = generateJoinCode();
@@ -24,7 +33,7 @@ const id = new mongoose.Types.ObjectId();
 const orgId = new mongoose.Types.ObjectId();
 const call = (action, data) => handleRegistration(action,
   new Request('https://example.invalid', {
-    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(data)
+    method: 'POST', headers: { origin: process.env.NEXTAUTH_URL, 'content-type': 'application/json' }, body: JSON.stringify(data)
   }), async () => {});
 
 let account, deliveries, organizations, members, smtpFailure, insertFailure, attempts;

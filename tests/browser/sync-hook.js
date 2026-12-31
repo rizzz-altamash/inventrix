@@ -1,6 +1,6 @@
 import { createElement } from 'react';
 import { createRoot } from 'react-dom/client';
-import useInventory from '../../hooks/useInventory';
+import useInventory from '../../hooks/useInventory.js';
 
 window.verifySync = async function(session, keys) {
   window.syncSession = session;

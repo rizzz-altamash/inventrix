@@ -65,6 +65,7 @@ export default function SyncManager() {
           {pending > 0 && <p>Local changes are estimates until confirmed. Return to this account and organization to sync.</p>}
           {storageError && <p role="alert">Cannot open or decrypt local inventory. Check device storage and browser permissions. Keep site data intact to protect unsent edits.</p>}
           {tabOnly && <p>Tab storage unavailable. Keep this page open while offline.</p>}
+          {inventory.blocked > 0 && <p role="alert">{inventory.blocked} queued update(s) starting with {inventory.blockedProduct} are blocked and excluded from displayed stock. {issue ? 'Review the rejected update first.' : 'Reconnect to check these updates before adding more.'}</p>}
           {issue && <div className="space-y-2 break-words rounded-xl bg-danger-soft p-3 text-danger">
             <p className="font-semibold">{issue.product} / {issue.body.type} / {issue.body.quantity}</p>
             <p className="whitespace-pre-wrap">{JSON.stringify(issue.body, null, 2)}</p>

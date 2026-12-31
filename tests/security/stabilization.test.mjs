@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
-import { refreshClock, refreshInterval, syncFailure, workspaceKey, workspaceChanged, loadInventory } from '../../lib/workspace.js';
+import { maxRows, pageSize, refreshClock, refreshInterval, syncFailure, workspaceKey, workspaceChanged, loadInventory } from '../../lib/workspace.js';
 import { dashboardCsv } from '../../lib/dashboardCsv.js';
 
 test('foreground refresh and temporary recovery use capped backoff and reset on success', () => {
@@ -82,4 +82,19 @@ test('worker upgrade retires only the legacy API cache', async () => {
   assert.deepEqual(deleted, ['apis']);
   assert.match(source('sw.js'), /retire-api-cache\.js/);
   assert.doesNotMatch(source('sw.js'), /cacheName:\s*["']apis["']/);
+});
+
+test('X1-013 full row boundary is accepted, overflow is a capacity failure', async () => {
+  const signal = new AbortController().signal;
+  const frames = [];
+  for (let offset = 0; offset < maxRows; offset += pageSize) {
+    const rows = Array.from({ length: Math.min(pageSize, maxRows - offset) }, (_, i) =>
+      ({ _id: String(maxRows - offset - i).padStart(6, '0') }));
+    frames.push(JSON.stringify({ key: 'products', offset, rows }));
+  }
+  const request = end => () => new Response([...frames, JSON.stringify(end)].join('\n') + '\n');
+  const all = await loadInventory(request({ complete: { products: maxRows, movements: 0 } }), signal);
+  assert.equal(all.products.length, maxRows);
+  await assert.rejects(loadInventory(request({ key: 'products', offset: maxRows, rows: [{ _id: '000000' }] }), signal),
+    error => syncFailure(error) === 'capacity');
 });

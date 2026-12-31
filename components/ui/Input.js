@@ -1,6 +1,6 @@
 import { forwardRef, useId } from 'react';
 import { Search } from 'lucide-react';
-import { cn } from '../../lib/utils';
+import { cn } from '../../lib/utils.js';
 
 function Field({ as: Control, controlRef, id, error, label, hint, icon, className, ...props }) {
   const generated = useId();

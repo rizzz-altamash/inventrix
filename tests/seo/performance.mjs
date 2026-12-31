@@ -10,8 +10,7 @@ import assert from 'node:assert/strict';
 import { mock } from 'node:test';
 import { MongoClient } from 'mongodb';
 
-// Run in a dedicated process against a disposable build. The auth module
-// connects on import even though every browser API request is intercepted.
+// Use a dedicated process and local fixtures for public rendering.
 process.env.MONGODB_URI = 'mongodb://127.0.0.1:1/fixture';
 mock.method(MongoClient.prototype, 'connect', async function () { return this; });
 const dir = resolve(process.argv[2]);
@@ -103,6 +102,12 @@ try {
       const nav = await send('Page.navigate', { url: base + '/' });
       if (nav.errorText) throw Error(nav.errorText);
       await wait(4000);
+      // A throttled cold render can paint before the session request completes.
+      // Preserve measured navigation timings and require the same session evidence.
+      for (let i = 0; i < 40; i++) {
+        if (await js("performance.getEntriesByType('resource').some(r => r.name.includes('/api/auth/session'))")) break;
+        await wait(200);
+      }
       const end = await metrics();
       const info = await js(`(() => {
         const resources=performance.getEntriesByType('resource');

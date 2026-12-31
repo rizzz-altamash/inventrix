@@ -28,7 +28,7 @@ export default function BackupSettingsPage() {
       const snapshot = await exportData(daily);
       if (controller.signal.aborted) return;
       if (!snapshot) throw new Error('Snapshot unavailable');
-      if (!snapshot.complete && !window.confirm('This older backup may be incomplete. Download anyway?')) return;
+      if (!snapshot.complete && !window.confirm('Stock or movement history may be incomplete. Download this unverified snapshot anyway?')) return;
       const blob = new Blob([JSON.stringify(inventoryExport(snapshot, user), null, 2)],
         { type: 'application/json' });
       const link = document.createElement('a');
@@ -61,7 +61,7 @@ export default function BackupSettingsPage() {
           <SectionHeader title="Current device inventory" />
           <p>Last sync: {syncedAt ? new Date(syncedAt).toLocaleString() : 'Not yet available'}. Pending and archived edits are separate when you have movement access. Pending: {pending ?? 0}.</p>
           <p>{complete ? 'Includes all active products and movement history at the last successful refresh.' :
-            'Coverage unverified. Earlier snapshots may include only 1,000 products and 1,000 movements.'}</p>
+            'Stock or movement history may be incomplete. Refresh before using this export for reconciliation.'}</p>
           <p>Refresh stops above 20,000 records per list or 32 MiB. The prior copy is retained.</p>
           <Button className="mt-auto gap-2 text-sm" disabled={!allowed || !syncedAt || loading || busy} onClick={() => download(false)}><Download size={16} aria-hidden />Export current snapshot</Button>
         </Card>

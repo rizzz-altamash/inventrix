@@ -2,8 +2,8 @@
 
 import { useCallback } from 'react';
 import { useSession } from 'next-auth/react';
-import { forgetTab } from '@/lib/offlineSession';
-import { workspaceKey } from '@/lib/workspace';
+import { forgetTab } from '@/lib/offlineSession.js';
+import { workspaceKey } from '@/lib/workspace.js';
 
 export default function useWorkspaceFetch() {
   const { data } = useSession();

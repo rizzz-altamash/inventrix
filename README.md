@@ -133,7 +133,7 @@ These checks reduce unsupported claims. Review the cited agreement before orderi
 
 Sign in and complete the first sync online. The production service worker caches selected page shells. API requests remain network-only. A streamed MongoDB snapshot must pass ordering and completeness checks before the browser saves it.
 
-Dexie stores AES-GCM encrypted snapshots and movement payloads in IndexedDB per user and organization. Role-specific cache keys separate staff and administrator data. A distinct queue key is issued to stock managers. Tab expiry, workspace changes and sign-out lock access. Remote permission changes require reconnection to detect.
+Dexie stores AES-GCM encrypted snapshots and movement payloads in IndexedDB per user and organization. Role-specific cache keys separate staff and administrator data. A distinct queue key is issued to stock managers. Tab expiry, workspace changes and sign-out lock access. Remote permission changes require reconnection to detect. The offline unlock expires at the earlier of the session deadline and the configured allowance after online key issuance. Set NEXT_PUBLIC_OFFLINE_AUTH_HOURS before building to shorten the default 24 hours. Offline reloads never renew the deadline. Sign back in online to recover authorized encrypted edits.
 
 ~~~mermaid
 sequenceDiagram
@@ -158,7 +158,7 @@ sequenceDiagram
     end
 ~~~
 
-**Walkthrough** · With four scanners synchronized, record one sale offline. The browser shows three and marks the movement pending. On reconnect, the server commits the receipt, movement and stock change in one transaction. If the response is lost, the same operation ID retrieves the previous result. An absolute adjustment based on an outdated count requires review.
+**Walkthrough** · With four scanners synchronized, record one sale offline. The browser shows three and marks the movement pending. On reconnect, the server commits the receipt, movement and stock change in one transaction. If the response is lost, the same operation ID retrieves the previous result. An absolute adjustment based on an outdated count requires review. Only the valid queue prefix affects displayed stock. Blocked edits remain encrypted until synchronization or review. Acknowledgements reconcile movement history and stock together. Reconciliation alone cannot certify complete history.
 
 Open tabs coordinate through Web Locks or an IndexedDB lease. Dexie live queries propagate changes. Replay runs through the active application lifecycle.
 
@@ -169,7 +169,7 @@ Open tabs coordinate through Web Locks or an IndexedDB lease. Dexie live queries
 | Saved admin reports and eligible provisional values | New confirmed reports, global search and MIRA questions |
 | Current and daily JSON exports | Dashboard CSV and permission verification for activities CSV |
 
-Current JSON can include pending and reviewed edits. Daily JSON excludes queued edits. Downloads are readable files, so store them privately. There is no full-system restore from JSON. Activities CSV excludes pending movements. Workspace search includes products, categories and administrator-only member results.
+A full refresh supports 20,000 products and 20,000 movements within a combined 32 MiB stream. A failed refresh leaves the previous daily copy intact. Check the coverage field and sync timestamp before using a JSON export. An incomplete file requires confirmation and cannot establish financial history. Current JSON can include pending and reviewed edits. Daily JSON excludes queued edits. Downloads are readable files, so store them privately. There is no full-system restore from JSON. Activities CSV excludes pending movements. Workspace search includes products, categories and administrator-only member results.
 
 [Encrypted store](lib/db.js) · [Synchronization](hooks/useInventory.js) · [Movement transaction](app/api/inventory/movement/route.js)
 
@@ -218,6 +218,10 @@ Next.js owns business writes. The [AI gateway](lib/aiGateway.js) signs short-liv
 | Agreement search | Qdrant client 1.21.0 · 768 dimensions · cosine · top 5 · workspace threshold 0.70 |
 | Verification | Node test runner · pytest 9.2.0 · Chromium · disposable MongoDB replica |
 | Hosting targets | Vercel web app · Render Docker service · MongoDB Atlas · Qdrant Cloud |
+
+## Web application release checks
+
+New registrations and password resets require 12 or more characters including a letter and a number, with a 72-byte UTF-8 limit. Existing passwords continue to work. Configure NEXTAUTH_URL to match the browser origin exactly. Use npm run lint to check application sources and review the [X3 verification notes](docs/EVALUATION.md#phase-x3-web-application). Dependency advisories remain open. See [the implementation status](docs/IMPLEMENTATION_STATUS.md).
 
 ## Local development
 

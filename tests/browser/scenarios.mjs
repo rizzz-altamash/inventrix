@@ -17,6 +17,15 @@ check(!active() && !readTab(), 'running tab loses access on logout');
 rememberTab({ user, expires: new Date(0).toISOString() }, keys);
 check(!readTab(), 'expired unlock');
 
+const longSession = { user, expires: new Date(Date.now() + 48 * 3600000).toISOString() };
+const realNow = Date.now;
+try {
+  const initial = realNow();
+  Date.now = () => initial;
+  const valid = rememberTab(longSession, keys, 1);
+  Date.now = () => initial + 3600001;
+  check(!valid() && !readTab(), 'offline deadline enforced independently of session');
+} finally { Date.now = realNow; }
 const legacy = new Dexie('inventoryDB');
 legacy.version(1).stores({ syncQueue: '++id' });
 await legacy.syncQueue.add({ old: true });
@@ -46,8 +55,10 @@ const request = async (url, options) => {
     const id = options.headers['Idempotency-Key'];
     if (!deliveries.has(id)) {
       const body = JSON.parse(options.body);
+      const previousStock = stock;
       stock = stockAfter(stock, body);
-      deliveries.set(id, { operationId: id, newStock: stock });
+      deliveries.set(id, { operationId: id, newStock: stock, movementId: id,
+        movement: { ...body, _id: id, previousStock, newStock: stock } });
     }
     if (mode === 'missing') return Response.json({ newStock: stock });
     if (mode === 'lost') throw new TypeError('response lost');
@@ -143,17 +154,31 @@ for (const invalid of [{ quantity: 0 }, { quantity: 1.1 }, { reason: 'purchase' 
   await a.enqueue({ ...body, ...invalid }).then(() => check(false, 'invalid edit accepted'), () => {});
 }
 check((await a.read()).pending === 2, 'invalid rows never persisted');
+await a.sync((url, opts) => opts.method === 'POST' ? request(url, opts) : new Response('{"error":"capacity"}\n'), signal)
+  .then(() => check(false, 'capacity accepted'), error => check(error.capacity, 'capacity classified'));
+a.close();
+a = await openInventory(user, keys);
+const interrupted = await a.exportData();
+check(!interrupted.complete && !interrupted.pending.length && interrupted.movements.length === 2 &&
+  interrupted.products[0].currentStock === 6, 'replayed history persisted with incomplete coverage');
+check((await a.exportData(true)).complete, 'capacity failure preserves daily coverage');
 const tab = await openInventory(user, keys);
 await Promise.all([a.sync(request, signal), tab.sync(request, signal)]);
 check(deliveries.size === 2 && stock === 6 && (await a.read()).pending === 0, 'idempotent sync');
 check((await a.exportData(true)).products[0].currentStock === 10, 'daily backup preserved');
 await a.enqueue({ type: 'adjustment', reason: 'count_adjustment', productId: 'p', quantity: 4 });
+await a.enqueue({ ...body, type: 'adjustment', reason: 'count_adjustment', quantity: 3 });
 mode = 'conflict';
 await a.sync(request, signal);
+check((await tab.read()).blocked === 1, 'later movement blocked across tabs');
 const { issue } = await a.read();
 check(issue.body.expectedStock === 6 && issue.issue, 'adjustment review');
 await a.archive(issue.id);
-check((await a.exportData()).archived.length === 1 && (await a.read()).pending === 0, 'recoverable rejection');
+check((await tab.read()).blocked === 1 && (await a.read()).applied === 0, 'stale dependent count visible');
+await a.enqueue(body).then(() => check(false, 'queued behind blocked count'), () => {});
+await a.sync(request, signal);
+await a.archive((await a.read()).issue.id);
+check((await a.exportData()).archived.length === 2 && (await a.read()).pending === 0, 'recoverable rejection');
 check(await legacy.syncQueue.count() === 1, 'legacy queue retained');
 // Fail at the actual IndexedDB insertion boundary. A failed save must never
 // change the optimistic stock or remove the preceding committed edit.
@@ -201,13 +226,36 @@ await a.sync(request, signal);
 const blocked = await a.read();
 check(blocked.pending === 3 && blocked.issue.issue.includes('archived'), 'archived product stops FIFO');
 await a.archive(blocked.issue.id);
-check((await a.read()).pending === 2 && (await a.exportData()).archived.length === 2, 'explicit review only');
+check((await a.read()).pending === 2 && (await a.exportData()).archived.length === 3, 'explicit review only');
 check((await a.exportData()).pending[0].id === secondId, 'FIFO order after review');
 tab.close();
 a.close();
 check((await unowned.queue.get(1)).preserved && await unowned.queue.count() === 1, 'unowned queue retained');
 unowned.close();
 legacy.close();
+// A delayed receipt may describe an older stock transition already present in history.
+const delayed = await openInventory({ ...user, id: '6'.repeat(24) }, keys);
+const oldMovement = { _id: 'old', previousStock: 10, newStock: 8, productId: 'p' };
+const newerSnapshot = () => new Response([
+  { key: 'products', offset: 0, rows: [{ _id: 'p', name: 'Newer', currentStock: 15 }] },
+  { key: 'movements', offset: 0, rows: [oldMovement] },
+  { complete: { products: 1, movements: 1 } }
+].map(row => JSON.stringify(row)).join('\n') + '\n');
+await delayed.sync(newerSnapshot, signal);
+const operationId = await delayed.enqueue(body);
+const receipt = { operationId, replayed: true, movementId: 'old', newStock: 8 };
+await delayed.sync(() => Response.json(receipt), signal)
+  .then(() => check(false, 'missing movement accepted'), () => {});
+check((await delayed.read()).pending === 1, 'missing evidence retains the pending operation');
+await delayed.sync((url, opts) => opts.method === 'POST'
+  ? Response.json({ ...receipt, movement: oldMovement }) : new Response(''), signal)
+  .then(() => check(false, 'empty snapshot accepted'), () => {});
+const newer = await delayed.exportData();
+check(newer.products[0].currentStock === 15 && newer.movements.length === 1 && !newer.pending.length,
+  'old replay preserves the more recent balance and never duplicates history');
+await delayed.sync(newerSnapshot, signal);
+check((await delayed.read()).complete, 'complete recovery after a delayed receipt');
+delayed.close();
 await import('/sync.js');
 await window.verifySync({ ...session, user: { ...user, id: '4'.repeat(24) } }, keys);
 

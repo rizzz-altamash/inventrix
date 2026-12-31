@@ -24,7 +24,28 @@ const pwaConfig = {
 };
 
 const nextConfig = {
-  // Your Next.js config options here
+  async headers() {
+    // Static App Router pages include inline hydration scripts and the theme bootstrap.
+    const scripts = process.env.NODE_ENV === 'production' ? "'self' 'unsafe-inline'" : "'self' 'unsafe-inline' 'unsafe-eval'";
+    const policy = [
+      "default-src 'self'", "base-uri 'self'", "frame-ancestors 'none'", "object-src 'none'",
+      "form-action 'self'", "script-src " + scripts, "script-src-attr 'none'",
+      "style-src 'self' 'unsafe-inline'", "img-src 'self' data: blob: https:",
+      "font-src 'self' data:", "worker-src 'self' blob:",
+      process.env.NODE_ENV === 'production' ? "connect-src 'self'" : "connect-src 'self' ws: wss:"
+    ].join('; ');
+    return [
+      { source: '/:path*', headers: [
+        { key: 'Content-Security-Policy', value: policy },
+        { key: 'X-Frame-Options', value: 'DENY' },
+        { key: 'X-Content-Type-Options', value: 'nosniff' },
+        { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' }
+      ] },
+      { source: '/api/:path*', headers: [
+        { key: 'Cache-Control', value: 'private, no-store, max-age=0' }
+      ] }
+    ];
+  },
   turbopack: {},
 };
 

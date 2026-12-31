@@ -1,5 +1,9 @@
 # Tenant database verification and index transition
 
+## Phase X3 relationship checks
+
+Run the tenancy replica suite to verify scoped category counts, cycle and orphan prevention, reciprocal reparenting and concurrent assignment versus deletion. The category list combines a scoped category query with one active-product count aggregation. A category version increment coordinates relationship writes in transactions. Movement queries default to page 1 and 50 rows, cap pages at 100 rows and reject offsets above 100,000. Equal timestamps are ordered by descending movement ID. No new index or migration is required.
+
 ## Phase 2G rollout
 
 Review query plans on representative synthetic data before scaling. Check organization, active status and SKU equality, then name equality with English collation at strength 2. Bounded returned rows do not guarantee bounded documents examined. A missing compatible index can increase latency. No hosted index changes were made.

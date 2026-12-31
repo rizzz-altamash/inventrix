@@ -1,5 +1,6 @@
 'use client';
 
+import { passwordGuidance, validNewPassword } from '@/lib/passwordPolicy';
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import AuthLayout, { Field, Notice, primary, link } from './AuthLayout';
@@ -30,9 +31,7 @@ export default function RecoveryForm({ reset = false }) {
     const data = Object.fromEntries(new FormData(form));
     if (reset) {
       if (data.password !== data.confirm) return setError('Passwords must match.');
-      if (!/\p{L}/u.test(data.password) || !/\p{N}/u.test(data.password) ||
-          new TextEncoder().encode(data.password).length > 72)
-        return setError('Include a letter and a number. Use at most 72 UTF-8 bytes.');
+      if (!validNewPassword(data.password)) return setError(passwordGuidance);
       data.token = token.current;
     }
     setBusy(true);
@@ -56,7 +55,7 @@ export default function RecoveryForm({ reset = false }) {
       : invalid ? <p role="alert" className="rounded-control bg-warning-soft p-3 text-warning">This link is invalid or expired. <Link className={link} href="/auth/forgot-password">Request a new link</Link></p>
       : <form method="post" onSubmit={submit} className="space-y-4">
         {reset ? <>
-          <p className="text-secondary">Use at least 12 characters, including a letter and a number.</p>
+          <p className="text-secondary">{passwordGuidance}</p>
           <Field name="password" type="password" label="New password" minLength={12} maxLength={72} autoComplete="new-password" />
           <Field name="confirm" type="password" label="Confirm password" minLength={12} maxLength={72} autoComplete="new-password" />
         </> : <Field name="email" type="email" label="Email" autoComplete="email" maxLength={254} />}

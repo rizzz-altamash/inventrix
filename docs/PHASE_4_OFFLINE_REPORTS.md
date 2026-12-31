@@ -1,5 +1,9 @@
 # Phase 4 | Offline financial reports
 
+## X3 coverage clarification
+
+Only a completed stream establishes full coverage at its timestamp. Acknowledged movements are deduplicated by ID and pending changes stay separate. If a refresh fails after reconciliation, current JSON explicitly reports incomplete coverage and requires confirmation. Activity CSV requires a complete local history and online permission verification. The daily backup retains its own timestamp. At the row ceiling, further acknowledged movement history must be obtained from the server. No partial window is promoted to a complete report. A blocked queue never contributes a partial stock projection to financial reports.
+
 ## Report reconciliation
 
 An administrator sees two time horizons on one screen. Inventory reflects the latest usable stock projection. Sales describe the saved server window. Their refreshes can finish at different times.

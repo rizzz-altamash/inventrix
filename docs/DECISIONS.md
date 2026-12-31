@@ -1,5 +1,13 @@
 # Architecture decisions
 
+## Phase X3
+
+- D88. Preserve receipt identity, digest and actor scope. Reconcile a canonical movement with the encrypted snapshot and queue in one Dexie transaction. Keep full-stream coverage separate from the acknowledgement. Preserve the existing bounded history contract because a truncated window would invalidate full-history exports.
+- D89. Bound offline unlock by session expiry and an optional shorter public build setting. Old tab records without verification time require an online unlock. Disconnected devices cannot observe remote revocations in real time.
+- D90. Coordinate category assignment, ancestry and deletion with transactional writes on referenced category rows. Reject deletion with children or product references, including archived products. No hierarchy migration or cascading removal.
+- D91. Delay the MongoDB adapter factory until a method is invoked. Keep static page caching compatible with inline Next.js hydration and theme startup. Restrict script origins, prohibit inline event handlers and framing, and disable API response caching. Inline script elements still need a separate nonce or hash design for stricter enforcement.
+- D92. Keep dependency changes under separate approval. No forced overrides or framework migration.
+
 ## Phase 3B
 
 - D86. Repeat only a body-free readiness check. Authenticate each same-origin probe at Next.js and forward an anonymous GET to the configured FastAPI readiness endpoint. Keep a separate per-user probe budget. Generate single-use assertions only when the real operation is dispatched. Do not retry a chat, file operation or plan on ambiguous failure.

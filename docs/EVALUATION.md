@@ -1,5 +1,33 @@
 # Evaluation protocol
 
+## Phase X3 web application
+
+The SDE baseline at commit 790a9d4 included 140 runner entries. The final X3 run passed 147 entries in 141.4 seconds with no skips, cancellations or failures. Security and application checks contributed 102 entries, database checks 31 and browser checks 14. Existing entries also gained assertions for replayed history, queue conflicts, offline authorization expiry, scoped aggregation and export coverage. The seven additions cover the 20,000-row boundary, concurrent category changes, movement pagination, mutation checks, lazy adapter retry and two password-policy checks.
+
+Use Git Bash with INVENTRIX_MONGOD pointing to the disposable replica executable and INVENTRIX_BROWSER to Chrome. Use a clean temporary source copy with the installed dependencies, tracked landing catalog and no real environment files. Set a fixture NEXTAUTH_SECRET, local NEXTAUTH_URL and an unreachable loopback MONGODB_URI for the build. The production credentials script switches to its own verified local replica.
+
+~~~bash
+files=()
+for f in tests/{security,database,browser}/*.test.mjs; do
+  case "$f" in */aiGateway.test.mjs|*/chat.test.mjs) continue ;; esac
+  files+=("$f")
+done
+node --test --test-concurrency=1 "${files[@]}"
+npm run lint
+npm run build
+node tests/database/production.mjs
+node tests/seo/production.mjs .
+node tests/browser/reports.mjs .
+node tests/browser/reliability.mjs .
+node tests/seo/performance.mjs .
+~~~
+
+ESLint and the isolated Next.js build passed with all 48 static pages generated and no database connection error. The browser compatibility data warning remains. Production credentials with an existing nine-character password, membership selection, authenticated no-store responses and the full SEO script passed. Chrome verified offline report reload, provisional stock, conflict handling, staff denial, admin and staff exports, search and mobile category navigation. These standalone checks are separate from the 147 runner entries. The offline test passed again with added checks for incomplete receipts and stale acknowledgements after the full run.
+
+The landing-page harness previously assumed the session request would complete within four seconds. A throttled run started that request at 4.35 seconds. The harness now waits up to eight additional seconds for the resource timing entry and retains the assertions. Chrome 159 completed three runs at each width. Median LCP was 1,304 ms at 390px and 788 ms at 1280px. Median interaction latency (INP) was 88 ms and 32 ms respectively. These are local lab observations with simulated conditions, not hosted field measurements.
+
+During investigation, strict ESM exposed extensionless browser imports and the NextAuth CommonJS default export boundary. A first build copy omitted the synthetic catalog. The initial adapter experiment still connected during module evaluation. The final implementation delays the factory. The runtime test required the replica set name and a complete synthetic membership. No real accounts, providers or hosted configuration were used.
+
 ## Phase 3B local verification
 
 See [the recovery report](PHASE_3B_REPORT.md) for the timing model and manual checklist. Reproduce sequentially in Git Bash with INVENTRIX_BROWSER pointing to the Chromium executable and INVENTRIX_MONGOD to the local mongod executable used by the disposable replica tests. Use the existing Python test environment.

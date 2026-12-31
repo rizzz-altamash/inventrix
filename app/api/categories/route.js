@@ -1,3 +1,4 @@
+import { saveCategory } from '@/lib/categoryRelations';
 import { validFields } from '@/lib/inventoryScope';
 import { NextResponse } from 'next/server';
 import { authorize } from '@/lib/authorization';
@@ -12,21 +13,14 @@ export async function GET(request) {
     const categories = await Category.find(scope.match)
       .sort({ sortOrder: 1, name: 1 });
 
-    // Get product counts for each category
-    const categoriesWithCounts = await Promise.all(
-      categories.map(async (category) => {
-        const productCount = await Product.countDocuments({
-          ...scope.match, category: category._id,
-          status: 'active'
-        });
-        return {
-          ...category.toObject(),
-          productCount
-        };
-      })
-    );
-
-    return NextResponse.json(categoriesWithCounts);
+    const totals = await Product.aggregate([
+      { $match: { ...scope.match, status: 'active' } },
+      { $group: { _id: '$category', count: { $sum: 1 } } }
+    ]);
+    const counts = new Map(totals.map(row => [String(row._id), row.count]));
+    return NextResponse.json(categories.map(category => ({
+      ...category.toObject(), productCount: counts.get(String(category._id)) ?? 0
+    })));
   } catch {
     console.error('Error fetching categories');
     return NextResponse.json(
@@ -59,8 +53,7 @@ export async function POST(request) {
       );
     }
 
-    const category = scope.create(Category, body);
-    await category.save();
+    const category = await saveCategory(scope, body);
 
     return NextResponse.json(category, { status: 201 });
   } catch {

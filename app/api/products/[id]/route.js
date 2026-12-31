@@ -1,3 +1,5 @@
+import mongoose from 'mongoose';
+import { lockCategory } from '@/lib/categoryRelations';
 import { validFields, validId } from '@/lib/inventoryScope';
 import { NextResponse } from 'next/server';
 import { authorize } from '@/lib/authorization';
@@ -73,11 +75,15 @@ export async function PUT(request, { params }) {
     current.set(parsed.data);
     await current.validate();
     const transition = alertChange(before, current.currentStock, current.minimumStock, scope.publicDemo);
-    const product = await Product.findOneAndUpdate(filter, {
+    const update = session => Product.findOneAndUpdate(filter, {
       ...transition, ...(costChanged && { valuationSince: new Date() }),
       ...parsed.data, updatedBy: user.id, updatedAt: new Date()
-    }, { new: true, runValidators: true }).select(admin ? '' : '-costPrice')
+    }, { new: true, runValidators: true, session }).select(admin ? '' : '-costPrice')
       .populate(scope.reference('category', 'name color'));
+    const product = parsed.data.category ? await mongoose.connection.transaction(async session => {
+      await lockCategory(scope, parsed.data.category, session);
+      return update(session);
+    }) : await update(null);
     if (!product) return NextResponse.json({ message: 'Product changed. Refresh and retry.' }, { status: 409 });
     if (transition.stockAlert) scheduleStockAlert(scope, id);
     return NextResponse.json(product);

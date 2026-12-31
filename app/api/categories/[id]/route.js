@@ -2,7 +2,7 @@ import { validFields, validId } from '@/lib/inventoryScope';
 import { NextResponse } from 'next/server';
 import { authorize } from '@/lib/authorization';
 import Category from '../../../../models/Category';
-import Product from '../../../../models/Product';
+import { saveCategory, deleteCategory } from '@/lib/categoryRelations';
 
 export async function PUT(request, { params }) {
   try {
@@ -31,18 +31,16 @@ export async function PUT(request, { params }) {
       );
     }
 
-    const updatedCategory = await Category.findOneAndUpdate(
-      { ...scope.match, _id: id },
-      { ...body, updatedAt: new Date() },
-      { new: true, runValidators: true }
-    );
+    const updatedCategory = await saveCategory(scope, body, id);
 
     if (!updatedCategory) {
       return NextResponse.json({ message: 'Category not found' }, { status: 404 });
     }
 
     return NextResponse.json(updatedCategory);
-  } catch {
+  } catch (error) {
+    if (error.message === 'Circular category' || error.message === 'Category no longer available')
+      return NextResponse.json({ message: 'Invalid category hierarchy.' }, { status: 409 });
     console.error('Error updating category');
     return NextResponse.json(
       { message: 'Error updating category' },
@@ -61,21 +59,9 @@ export async function DELETE(request, { params }) {
     if (!validId(id) || !await Category.exists({ ...scope.match, _id: id })) {
       return NextResponse.json({ message: 'Category not found' }, { status: 404 });
     }
-    // Check if category has products
-    const productCount = await Product.countDocuments({ 
-      ...scope.match, category: id
-    });
-
-    if (productCount > 0) {
-      return NextResponse.json(
-        { message: `Cannot delete category. It has ${productCount} products assigned to it.` },
-        { status: 400 }
-      );
-    }
-
-    const deletedCategory = await Category.findOneAndDelete({ ...scope.match, _id: id });
-
-    if (!deletedCategory) {
+    const { removed, error } = await deleteCategory(scope, id);
+    if (error) return NextResponse.json({ message: error }, { status: 400 });
+    if (!removed) {
       return NextResponse.json({ message: 'Category not found' }, { status: 404 });
     }
 

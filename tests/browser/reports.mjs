@@ -11,8 +11,7 @@ import assert from 'node:assert/strict';
 import { mock } from 'node:test';
 import { MongoClient } from 'mongodb';
 
-// Run in a dedicated process against a disposable build. The auth module
-// connects on import even though every browser API request is intercepted.
+// Isolate public rendering from any database outside the disposable fixture.
 process.env.MONGODB_URI = 'mongodb://127.0.0.1:1/fixture';
 mock.method(MongoClient.prototype, 'connect', async function () { return this; });
 const dir = resolve(process.argv[2]);
@@ -45,7 +44,9 @@ const server = createServer((req, res) => {
     delivered++;
     if (delivered > 1) return res.writeHead(409).end(JSON.stringify({ message: 'Stock changed' }));
     product.currentStock++;
-    return json({ operationId: req.headers['idempotency-key'], newStock: product.currentStock });
+    const operationId = req.headers['idempotency-key'];
+    return json({ operationId, movementId: operationId, newStock: product.currentStock,
+      movement: { _id: operationId, previousStock: product.currentStock - 1, newStock: product.currentStock } });
   }
   if (req.url === '/api/reports') {
     reports++;

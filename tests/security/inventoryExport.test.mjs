@@ -11,6 +11,8 @@ test('empty snapshots and incomplete legacy coverage retain their actual state',
   assert.deepEqual(file.products, []);
   assert.deepEqual(file.movements, []);
   assert.equal(file.complete, true);
+  assert.equal(file.coverage, 'full-at-last-sync');
+  assert.equal(inventoryExport({ ...empty, complete: false }, admin).coverage, 'incomplete');
   assert.equal(inventoryExport({ ...empty, complete: false }, admin).complete, false);
 });
 

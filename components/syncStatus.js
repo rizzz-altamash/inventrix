@@ -1,5 +1,5 @@
-export function syncStatus({ issue, failed, offline, syncing, stale, pending, syncedAt, complete, problem, storageError }) {
-  if (issue) return 'Review required';
+export function syncStatus({ issue, blocked, failed, offline, syncing, stale, pending, syncedAt, complete, problem, storageError }) {
+  if (issue || blocked) return 'Review required';
   if (storageError || failed) return 'Unavailable';
   if (offline) return 'Offline';
   if (syncing) return 'Syncing';

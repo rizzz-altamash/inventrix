@@ -105,9 +105,13 @@ export async function POST(request) {
     }
     if (result.prior) {
       if (result.prior.digest !== digest) throw new MovementError('Conflicting movement ID.', 409);
-      return NextResponse.json({
-        operationId, replayed: true, newStock: result.prior.newStock, movementId: result.prior.movementId
+      const prior = result.prior;
+      const movement = await InventoryMovement.findOne({
+        ...scope.match, _id: prior.movementId, productId, userId: user.id, newStock: prior.newStock
       });
+      // Never acknowledge a receipt without the corresponding authorized history.
+      if (!movement) throw new MovementError('Movement reconciliation unavailable.', 503);
+      result = { movement, newStock: prior.newStock, replayed: true };
     }
     const { movement, newStock, totalSold } = result;
 
@@ -129,6 +133,7 @@ export async function POST(request) {
 
     return NextResponse.json({
       message: 'Stock updated successfully',
+      ...(result.replayed && { replayed: true }),
       movement: saved,
       ...(operationId && { operationId, movementId: saved._id }),
       newStock,
@@ -156,8 +161,17 @@ export async function GET(request) {
 
     const { searchParams } = new URL(request.url);
     const productId = searchParams.get('productId');
-    const limit = parseInt(searchParams.get('limit')) || 50;
-    const page = parseInt(searchParams.get('page')) || 1;
+    const positive = (key, fallback) => {
+      if (!searchParams.has(key)) return fallback;
+      const raw = searchParams.get(key);
+      return searchParams.getAll(key).length === 1 && /^[1-9]\d*$/.test(raw) ? Number(raw) : NaN;
+    };
+    const limit = positive('limit', 50);
+    const page = positive('page', 1);
+    if (!Number.isSafeInteger(limit) || limit > 100 || !Number.isSafeInteger(page) ||
+        (page - 1) * limit > 100000) {
+      return NextResponse.json({ message: 'Invalid movement page or limit.' }, { status: 400 });
+    }
 
     const query = { ...scope.match };
     if (productId) {
@@ -173,7 +187,7 @@ export async function GET(request) {
       .select(admin ? '' : '-cost')
       .populate(scope.reference('productId', 'name sku'))
       .populate(await scope.userReference('userId'))
-      .sort({ timestamp: -1 })
+      .sort({ timestamp: -1, _id: -1 })
       .skip(skip)
       .limit(limit);
 

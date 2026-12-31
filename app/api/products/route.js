@@ -1,3 +1,4 @@
+import { lockCategory } from '@/lib/categoryRelations';
 import { validFields, literalSearch, validId } from '@/lib/inventoryScope';
 import { NextResponse } from 'next/server';
 import { authorize } from '@/lib/authorization';
@@ -95,6 +96,7 @@ export async function POST(request) {
 
     const transition = alertChange('healthy', parsed.data.currentStock, parsed.data.minimumStock, scope.publicDemo);
     const product = await mongoose.connection.transaction(async session => {
+      await lockCategory(scope, parsed.data.category, session);
       const item = scope.create(Product, { ...parsed.data, ...transition, valuationSince: new Date(), createdBy: user.id, updatedBy: user.id });
       await item.save({ session });
       await scope.create(InventoryMovement, {

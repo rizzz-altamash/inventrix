@@ -1,10 +1,10 @@
 import { useEffect, useState, useCallback, useRef } from 'react';
 import { useSession } from 'next-auth/react';
 import { liveQuery } from 'dexie';
-import { refreshClock, refreshInterval, syncFailure } from '@/lib/workspace';
-import { openInventory } from '@/lib/db';
-import { readTab, rememberTab, forgetTab } from '@/lib/offlineSession';
-import useWorkspaceFetch from './useWorkspaceFetch';
+import { refreshClock, refreshInterval, syncFailure } from '@/lib/workspace.js';
+import { openInventory } from '@/lib/db.js';
+import { readTab, rememberTab, forgetTab } from '@/lib/offlineSession.js';
+import useWorkspaceFetch from './useWorkspaceFetch.js';
 
 export default function useInventory() {
   const { data } = useSession();
@@ -123,7 +123,8 @@ export default function useInventory() {
     }
 
     async function start() {
-      let keys = readTab(user)?.keys;
+      const cached = readTab(user);
+      let keys = cached?.keys;
       if (!keys) {
         if (!navigator.onLine || session.offline) return offline();
         if (document.hidden) return;
@@ -135,7 +136,11 @@ export default function useInventory() {
       }
       if (signal.aborted) return;
       let tabOnly = false;
-      try { active = rememberTab(session, keys); } catch { tabOnly = true; }
+      if (cached) active = () => Boolean(readTab(user));
+      else {
+        try { active = rememberTab(session, keys, process.env.NEXT_PUBLIC_OFFLINE_AUTH_HOURS); }
+        catch { tabOnly = true; }
+      }
       try {
         store = await openInventory(user, keys);
       } catch {
@@ -186,7 +191,15 @@ export default function useInventory() {
       if (visible()) await sync();
     }
     async function tick(event) {
-      if (signal.aborted || blocked || starting || running) return;
+      if (signal.aborted) return;
+      if (!active()) {
+        forgetTab();
+        controller.abort();
+        setState({ failed: true, loading: false });
+        window.location.reload();
+        return;
+      }
+      if (blocked || starting || running) return;
       if (last?.syncedAt && Date.now() - last.syncedAt > interval) patch({ stale: true });
       if (!visible() || (!event && !clock.due())) return;
       if (store) return sync();

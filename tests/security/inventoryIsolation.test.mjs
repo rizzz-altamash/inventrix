@@ -115,6 +115,12 @@ beforeEach(t => {
   }
   t.mock.method(Product.collection, 'aggregate', pipeline => {
     pipelines.push(pipeline);
+    if (pipeline[1]?.$group?._id === '$category' && pipeline[1].$group.count) {
+      const counts = new Map();
+      for (const p of tables.Product.filter(p => matches(p, pipeline[0].$match)))
+        counts.set(p.category, (counts.get(p.category) || 0) + 1);
+      return { toArray: async () => Array.from(counts, ([_id, count]) => ({ _id, count })) };
+    }
     return { toArray: async () => [] };
   });
 });
@@ -208,6 +214,9 @@ test('search restricts products, categories and the member directory to the acti
 test('ownership is server-assigned and uniqueness checks allow another tenantâ€™s SKU', async () => {
   const body = { sku: 'B', name: 'Local product', price: 2, costPrice: 1, category: String(ca) };
   assert.equal((await routes.products.POST(req(body))).status, 201);
+  assert.ok(writes[0].filter.organizationId.equals(a));
+  assert.ok(writes[0].filter._id.equals(ca));
+  writes.shift();
   assert.ok(writes[0].organizationId.equals(a));
   assert.equal((await routes.products.POST(req({ ...body, sku: 'A' }))).status, 400);
   assert.equal((await routes.categories.POST(req({ name: 'Test B' }))).status, 201);

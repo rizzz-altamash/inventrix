@@ -144,6 +144,7 @@ function FinancialReports() {
         <p>{offline ? 'Offline' : syncing || reportLoading ? 'Refreshing' : reportFailed || inventory.stale ? 'Stale data' : 'Server report'}
           {' | Last synced '}{new Date(report.end).toLocaleString()}</p>
         {!reportSaved && !reportLoading && <p>This report is not saved for offline use.</p>}
+        {inventory.syncedAt && !inventory.complete && <p>Local inventory history is incomplete. These server figures exclude unreconciled changes.</p>}
         {data.provisional && <p>Provisional stock and charts include {pending} pending movement(s). Recorded sales and ratios are unchanged.</p>}
         {!!pending && !data.provisional && <p>Pending changes excluded. Review inventory sync before relying on these figures.</p>}
         {data.activeCount === 0 && <p>No active products in this workspace.</p>}
