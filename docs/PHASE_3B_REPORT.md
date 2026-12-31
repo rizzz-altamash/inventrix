@@ -1,5 +1,7 @@
 # Phase 3B | MIRA cold-start recovery
 
+This report records the original Phase 3B timings. See [X4 recovery and availability](WORKSPACE_CHAT.md#phase-3b--connecting-to-mira) for the current probe schedule and [native service checks](NATIVE_RENDER.md).
+
 ## Reviewer handover
 
 MIRA now checks readiness before each user-initiated chat, upload batch, confirmed PDF deletion, recruiter preview and activation. Recovery is local to that action. There are no idle pings, queues, new packages, migrations, environment variables or changes to FastAPI, LangGraph, retrieval, model settings or inventory synchronization.

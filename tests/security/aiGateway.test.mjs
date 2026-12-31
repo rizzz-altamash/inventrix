@@ -80,7 +80,7 @@ test('readiness rejects untrusted requests and stale chat scopes without probing
 });
 
 test('readiness distinguishes transient failures, login errors and a hosting splash page', async () => {
-  for (const [upstream, expected] of [[502, 502], [503, 503], [504, 504], [401, 424], [403, 424],
+  for (const [upstream, expected] of [[424, 424], [502, 502], [503, 503], [504, 504], [401, 424], [403, 424],
     [429, 429], [200, 503]]) {
     const result = await handleReady(request(), { ...config, enabled: true, mode: 'workspace',
       send: async () => new Response('loading', { status: upstream, headers: { 'Retry-After': '9' } }) });

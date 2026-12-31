@@ -30,11 +30,11 @@ INTENTS = {
     Action.WARRANTY: r"warrant|manufacturing fault",
     Action.PAYMENT: r"payment|invoice|payable",
 }
-LOW = re.compile(r"\blow(?:[- ]| on )stock\b", re.I)
+LOW = re.compile(r"\b(?:low(?:[- ]| on )stock|(?:at or below (?:the |their )?minimum stock(?: level)?|(?:reached (?:their )?)?minimum stock(?: level)? or below))\b", re.I)
 QUANTITY = re.compile(r"\b(stock|units?|quantity|on[- ]hand|how many|inventory|bacha|bache|maal)\b", re.I)
 TOTAL = re.compile(r"\b(summary|summarize|totals?|overview)\b", re.I)
 OVER_WEEK = re.compile(
-    r"(?:\b(?:exceeds?|exceeding|over|more than|longer than|beyond)|>)\s*"
+    r"(?:\b(?:exceeds?|exceeding|above|(?:strictly )?greater than|over|more than|longer than|beyond)|>)\s*"
     r"(?:(?:7|seven) (?:calendar )?days|(?:one|a) week)\b"
     r"|\b(?:7|saat) din se (?:zyada|jyada|adhik)\b", re.I)
 
@@ -62,7 +62,7 @@ def recover(action: Action, question: str, sku: str) -> Action:
     if LOW.search(q):
         if topics:
             return Action.HYBRID if topics == {Action.DELIVERY} else Action.CLARIFY
-        if re.search(r"\b(mean\w*|define\w*|rule|threshold|indicator|matlab|explain|decide|minimum)\b"
+        if re.search(r"\b(mean\w*|define\w*|rule|threshold|indicator|matlab|explain|decide)\b"
                      r"|^(when|why|how)\s+(do|does|is|are)\b", q):
             return Action.HELP
         if re.search(r"\b(show|list|which|dikhao|batao)\b", q):
@@ -89,13 +89,17 @@ def hidden(text: str) -> bool:
     return any(unicodedata.category(c).startswith("C") and c not in "\n\r\t" for c in text)
 
 
+DESCRIPTIVE = re.compile(
+    r"\b(?:sku (?:set|update|change|drop|edit)|(?:a |the )?set of|(?:latest |status )update on)\b", re.I)
+
+
 def normalize(raw: str) -> str:
     text = Question(text=raw).text
     if hidden(text):
         raise PermissionError
     text = " ".join(unicodedata.normalize("NFKC", text).split())
     # Preserve the supported numeric comparison while blocking embedded markup.
-    if (INSTRUCTION.search(text) or PRIVATE.search(text) or WRITE.search(text)
+    if (INSTRUCTION.search(text) or PRIVATE.search(text) or WRITE.search(DESCRIPTIVE.sub(" ", text))
             or MARKUP.search(OVER_WEEK.sub(" ", text))):
         raise PermissionError
     return Question(text=text).text
@@ -119,7 +123,55 @@ class Window:
             return True
 
 
-def consistent(action: Action, question: str) -> bool:
+# Each tool has a fixed predicate. Unconsumed qualifiers require clarification.
+_COMMON = set("""
+    a the what is are do we have which show list me give tell please report check for of my our
+    current today available now in on products product items item inventory stock units unit count
+    how many much quantity balance hand remain remaining left look up active all workspace right
+    ka ki ke ko ab abhi kitna kitni kitne reh gaya bacha bache hai hain mein me batao dikhao
+    kya wale saare sab aur maal kaun se english hinglish
+""".split())
+_EXTRA = {
+    Action.STOCK: {"total", "at", "present"},
+    Action.SUMMARY: set("total totals and summary summarize overview overall across".split()),
+    Action.LOW: set("sku skus restock need".split()),
+    Action.HYBRID: set("""
+        sku skus from whose with standard delivery taking takes take time times lead goes supplier suppliers
+        flag identify and mention uncertain ranges i need confirmation kin kisi leti din
+    """.split()),
+}
+
+
+def compatible(action, question, sku):
+    q = question.casefold()
+    if sku:
+        q = re.sub(r"\bsku\s+" + re.escape(sku.casefold()) + r"(?=$|[\s,.?!])", " ", q)
+    if action in INTENTS:
+        return not re.search(r"\b(stock|inventory|quantity|units?|sales|warehouses?|categories|category|sold|price|"
+                             r"yesterday|last|tomorrow|next|historical|before|afterwards|except|only|"
+                             r"location|region|branch|express|cost|profit|revenue|remaining)\b|\d", q)
+    if action not in _EXTRA:
+        return True
+    if action == Action.SUMMARY and not QUANTITY.search(q) and not re.search(r"\b(products?|items?)\b", q):
+        return False
+    if action == Action.HYBRID:
+        if re.search(r"\b(?:units?|quantity|count|how many|kitne|kitni)\b", q):
+            return False
+        q, count = OVER_WEEK.subn(" ", q)
+        if count != 1:
+            return False
+    if action in (Action.LOW, Action.HYBRID):
+        q = LOW.sub(" ", q)
+        if re.search(r"\b(?:stock|quantity|units?|count|how many)\b", q):
+            return False
+    if re.search(r"[^\w\s,.?!'-]", q):
+        return False
+    return set(re.findall(r"\w+", q)) <= _COMMON | _EXTRA[action]
+
+
+def consistent(action: Action, question: str, sku: str = "") -> bool:
+    if not compatible(action, question, sku):
+        return False
     topics = topics_in(question)
     if action in INTENTS:
         return topics == {action}
@@ -128,7 +180,7 @@ def consistent(action: Action, question: str) -> bool:
     if action == Action.STOCK:
         return not topics and bool(QUANTITY.search(question))
     if action == Action.LOW:
-        return not topics and bool(re.search(r"low[- ]stock|low on stock|restock", question, re.I))
+        return not topics and bool(LOW.search(question) or re.search(r"\brestock\b", question, re.I))
     if action == Action.SUMMARY:
         return not topics and (bool(TOTAL.search(question)) or inventory_total(question))
     return True

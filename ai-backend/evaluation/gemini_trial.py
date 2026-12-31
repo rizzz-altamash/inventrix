@@ -30,7 +30,7 @@ ENCODING = ("requests", "inputs", "metered_responses", "tokens")
 
 
 def manifest():
-    paths = [HERE / name for name in ("suite.json", "fresh.json", "independent.json", "trial.py",
+    paths = [HERE / name for name in ("suite.json", "fresh.json", "independent.v2.json", "trial.py",
                                       "score.py", "chat_service.py", "corpus.py", "gemini_trial.py")]
     paths += [ROOT / "supplier_catalog.json", *ROOT.glob("pdfs/*.pdf"), HERE.parent / "uv.lock"]
     paths += list((HERE.parent / "app").rglob("*.py"))

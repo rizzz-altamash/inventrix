@@ -296,7 +296,7 @@ async function scenario() {
   const unavailable = () => new Response(null, { status: 503 });
   try {
     window.setTimeout = (callback, delay, ...args) => {
-      if (delay !== 3000) return schedule(callback, delay, ...args);
+      if (callback.name !== 'resumeProbe') return schedule(callback, delay, ...args);
       resume = callback;
       return 0;
     };

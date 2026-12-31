@@ -84,6 +84,9 @@ for (const workspace of [false, true]) test('NextAuth through the chat route, wo
       'jsconfig.json', 'package.json']) {
       cpSync(entry, resolve(root.path, entry), { recursive: true });
     }
+    // The same-origin iframe walkthrough needs its own Next config. Otherwise Next
+    // discovers the parent application's production frame denial headers.
+    writeFileSync(resolve(root.path, 'next.config.mjs'), 'export default {};');
     if (workspace && process.env.INVENTRIX_BROWSER) {
       for (const entry of ['app/api', 'app/auth', 'app/dashboard', 'app/styles', 'app/globals.css', 'components', 'context',
         'hooks', 'postcss.config.mjs', 'ai-backend/app/recruiter_assets/catalog.json'])

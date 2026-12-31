@@ -15,6 +15,7 @@ export function useConnection(request, setError, accessLost) {
       if (!navigator.onLine) return false;
       if (result?.status === 204) return true;
       if ([401, 403, 409].includes(result?.status)) accessLost();
+      else if (result?.status === 424) setError('MIRA is disabled or needs configuration. Contact your workspace operator.');
       else if (result?.status === 429) setError(rateLimitMessage(result));
       else setError(result ? 'MIRA is unavailable. Try again shortly.' : CONNECTION_FAILED);
     } catch {

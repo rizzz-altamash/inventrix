@@ -1,5 +1,13 @@
 # Architecture decisions
 
+## Phase X4
+
+- D93. Keep Gemini planning and LangGraph orchestration. Check the proposed tool against supported predicates before dispatch and validate again at execution. Unsupported wording can require clarification.
+- D94. Bound retrieval and generation independently. Quoting up to three passages cannot establish completeness across longer uploads. Prefer partial status to silently dropping exceptions.
+- D95. Cache parsed agreement material only. Never cache live authorization, tool grants, mutable index handles or provider results.
+- D96. Separate liveness, readiness and signed business verification. Use native Python on Render and spread readiness retries across the original browser budget. Preserve manual recovery after ambiguous dispatch.
+- D97. Preserve benchmark history and version the Cedar correction. Synthetic proposals diagnose the application path. Future generalization claims need fresh held-out evaluation.
+
 ## Phase X3
 
 - D88. Preserve receipt identity, digest and actor scope. Reconcile a canonical movement with the encrypted snapshot and queue in one Dexie transaction. Keep full-stream coverage separate from the acknowledgement. Preserve the existing bounded history contract because a truncated window would invalidate full-history exports.

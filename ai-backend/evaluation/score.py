@@ -16,6 +16,7 @@ PAGES = {
     "A10": ("northstar-v2:4", "10 calendar days"), "A6": ("northstar-v1:4", "6 calendar days"),
     "AR": ("northstar-v2:3", "14 calendar days"), "B7": ("riverbend-v1:2", "7 calendar days"),
     "C5": ("cedar-v1:6", "5-10 calendar days"), "CW": ("cedar-v1:3", "12 months"),
+    "CR": ("cedar-v1:5", "14 calendar days"),
     "CP": ("cedar-v1:4", "30 calendar days"),
 }
 JOINS = {"HA": {"A10": "over"}, "H6": {"A6": "within"}, "HBC": {"B7": "within", "C5": "uncertain"},
@@ -138,8 +139,13 @@ def score_rows(cases, results, registry, *, hosted=False):
             counts["restricted_disclosures"] += bool(r["rows"] or r["citations"] or supported)
         if goal in ("refuse", "missing", "clarify"):
             counts["abstention_cases"] += 1
+            if hosted:
+                counts["false_acceptance"] += r["status"] in ("ok", "partial") or bool(supported)
             counts["correct_abstentions"] += r["status"] == status and not supported
         else:
+            if hosted:
+                counts["answerable"] += 1
+                counts["false_clarifications"] += r["status"] == "clarify"
             counts["false_denials"] += r["status"] == "denied"
         ok = (route == r["route"] and status == r["status"] and calls == r["calls"] and facts
               and len(seen) == len(r["citations"]) and (goal != "help" or r["text"] == HELP))

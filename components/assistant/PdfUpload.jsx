@@ -146,8 +146,7 @@ export default function PdfUpload({ request, attached = [], onReady, onAccessLos
     <p className="mb-4 rounded-panel bg-warning-soft text-warning p-3 text-xs leading-5">
       <strong>Use fictional PDFs only.</strong> Gemini processes document text for search and may receive questions and selected evidence.
       {' '}Exclude personal data, passwords, API keys, sensitive financial data, confidential business information and private supplier agreements.
-      {' '}Qdrant sections are searchable for up to 24 hours in this login and workspace. Closing the chat or using × only detaches a file. Delete revokes access and requests removal.
-      Cleanup may finish later if the service is asleep.
+      {' '}Qdrant sections are searchable for up to 24 hours in this login and workspace. Closing the chat or using × only detaches a file. Delete revokes access and requests removal. Physical cleanup may be delayed while the service sleeps or storage is unavailable. Provider retention policies apply separately.
     </p>
     <input type="file" multiple accept=".pdf,application/pdf" aria-label="Select PDFs" disabled={!!confirm || !!progress || files.length === 3}
       className="w-full rounded-panel border border-dashed border-control p-3 file:mr-2 file:font-semibold file:text-accent"

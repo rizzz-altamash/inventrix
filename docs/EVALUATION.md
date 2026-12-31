@@ -1,5 +1,9 @@
 # Evaluation protocol
 
+## Phase X4 local verification
+
+See [the consolidated report](PHASE_X_FINAL.md) for commands, failed attempts, final runner counts and the paired offline diagnostic. The only adjudication change is g022 in independent.v2.json. Use evaluation.stabilization with synthetic responses. Its supplied proposals cannot measure independent planning accuracy. Preserve the previous independent.json, reports and checkpoints. No live run is authorized.
+
 ## Phase X3 web application
 
 The SDE baseline at commit 790a9d4 included 140 runner entries. The final X3 run passed 147 entries in 141.4 seconds with no skips, cancellations or failures. Security and application checks contributed 102 entries, database checks 31 and browser checks 14. Existing entries also gained assertions for replayed history, queue conflicts, offline authorization expiry, scoped aggregation and export coverage. The seven additions cover the 20,000-row boundary, concurrent category changes, movement pagination, mutation checks, lazy adapter retry and two password-policy checks.

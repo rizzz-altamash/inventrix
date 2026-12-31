@@ -210,7 +210,7 @@ def answer(status, text, sources=None):
     return dict(status=status, text=text, sources=sources or [], products=[], retrieved=None)
 
 
-async def compose(planner, question, evidence):
+async def compose(planner, question, evidence, files=None):
     # Gemini ranks, but cannot invent prose, page references or numbers.
     passages = []
     references = []
@@ -247,8 +247,10 @@ async def compose(planner, question, evidence):
         raise HTTPException(410)
     hindi = answer_language(question) == "hinglish"
     requested = topics(question)
-    if requested and not requested.issubset(set().union(*(topics(passages[i]["text"]) for i in chosen))):
-        chosen = []
+    if requested:
+        chosen = [i for i in chosen if topics(passages[i]["text"]) & (requested | {"exceptions"})]
+        if not any(topics(passages[i]["text"]) & requested for i in chosen):
+            chosen = []
     if not chosen:
         return answer("insufficient", "PDFs mein iska jawab nahi mila." if hindi else
                       "I couldn't find an answer in these PDFs.")
@@ -259,7 +261,27 @@ async def compose(planner, question, evidence):
     for i in chosen:
         position = selected.index(references[i])
         lines.append(f"{passages[i]['text']} [{position + 1}, p{sources[position]['page']}]")
-    return answer("ok", "\n\n".join([intro, *lines]), sources)
+    covered = set().union(*(topics(passages[i]["text"]) for i in chosen))
+    incomplete = not requested <= covered
+    if files:
+        # Top-k and the three-passage generation budget cannot prove completeness.
+        # Require every selected file and every passage for an unqualified success.
+        included = {evidence[i]["chunk"] for i in selected}
+        missing = []
+        for number, rows in enumerate(files, 1):
+            chunks_in_file = {row["chunk"] for row in rows}
+            indices = [i for i, ref in enumerate(references) if evidence[ref]["chunk"] in chunks_in_file]
+            found = set().union(*(topics(passages[i]["text"]) for i in indices if i in chosen))
+            if (not requested or not requested <= found or not chunks_in_file <= included
+                    or not set(indices) <= set(chosen)):
+                missing.append(str(number))
+        if missing:
+            incomplete = True
+            intro = ("Adhuri tulna. In PDFs ki sabhi shartein verify nahi hui: " if hindi else
+                     "Partial comparison. Check missing terms or exceptions in PDF selection(s): ") + ", ".join(missing)
+    elif incomplete:
+        intro = "Kuch shartein nahi mili." if hindi else "Some requested terms are missing."
+    return answer("partial" if incomplete else "ok", "\n\n".join([intro, *lines]), sources)
 
 
 class Uploads:
@@ -306,6 +328,18 @@ class Uploads:
             return answer("denied", "Unable to answer safely.")
         action = intent(question, item.grant is not None)
         hindi = answer_language(question) == "hinglish"
+        comparison = re.search(r"\b(compare|comparison|differences?|versus|vs|dono|antar)\b", question, re.I)
+        if comparison and action in ("summary", "files"):
+            action = None
+        if not action:
+            count = re.search(r"\b(both|two|three|dono|teen|\d+)\s+(?:pdfs?|files?|documents?)\b",
+                              question, re.I)
+            if count:
+                token = count[1].lower()
+                required = int(token) if token.isdecimal() else 3 if token in ("three", "teen") else 2
+                if required != len(item.documents):
+                    return answer("clarify", "Poochhe gaye sabhi PDFs select karein." if hindi else
+                                  "Please select exactly the PDFs you want to compare.")
         if action == "deny":
             return answer("denied", "Read-only chat. No order or stock changes were made.")
         if action == "help":
@@ -354,7 +388,10 @@ class Uploads:
         await self.confirm(claims, item)
         vector, = await asyncio.to_thread(self.encoder.encode, [question])
         evidence = await cloud_call(search, self.client, *scope(claims, item.login), item.documents, vector)
-        response = await compose(planner, question, evidence)
+        files = None
+        if len(item.documents) > 1:
+            files = await cloud_call(read_files, self.client, *scope(claims, item.login), item.documents)
+        response = await compose(planner, question, evidence, files)
         await self.confirm(claims, item)
         return response
 
@@ -364,9 +401,7 @@ class Uploads:
                 await cloud_call(purge, self.client)
             except RetrievalError:
                 logging.getLogger(__name__).warning("Temporary upload cleanup failed. Retrying in five minutes.")
-                await asyncio.sleep(300)
-            else:
-                await asyncio.sleep(3600)
+            await asyncio.sleep(300)
 
 
 async def cloud_call(function, *args):

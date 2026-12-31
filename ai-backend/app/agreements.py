@@ -1,7 +1,8 @@
 """Operator-reviewed workspace snapshots, separate from evaluation collections."""
 
 import asyncio
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
+from time import monotonic
 from hashlib import sha256
 
 from bson import ObjectId
@@ -84,6 +85,30 @@ async def current(db, bundle):
         await verify_products(db, bundle.catalog)
 
 
+async def snapshot(state, org, row):
+    """Reuse only parsed evidence. Authorization and index verification stay per request."""
+    raw, files = row["catalog"], row["files"]
+    if not 1 <= len(files) <= 12 or sum(map(len, files)) > 8 * 1024 * 1024:
+        raise ValueError("Invalid snapshot size")
+    key = (org, row["revision"], sha256(raw.encode() if isinstance(raw, str) else raw).digest(),
+           tuple(sha256(data).digest() for data in files))
+    now = monotonic()
+    cache = getattr(state, "parsed_agreements", {})
+    for previous, (deadline, _) in list(cache.items()):
+        if deadline <= now or (previous[0] == org and previous != key):
+            del cache[previous]
+    if key in cache:
+        return replace(cache[key][1])
+    bundle = await asyncio.to_thread(build, org, raw, files)
+    if bundle.revision != row["revision"]:
+        raise PermissionError
+    if len(cache) >= 2:
+        del cache[next(iter(cache))]
+    cache[key] = (now + 60, bundle)
+    state.parsed_agreements = cache
+    return replace(bundle)
+
+
 async def load(state, claims):
     if claims.role != "admin":
         raise PermissionError
@@ -92,9 +117,7 @@ async def load(state, claims):
     row = await state.inventory.ai_agreements.find_one({"_id": ObjectId(claims.org)})
     if not row or row.get("enabled") is not True:
         return empty(claims.org, claims.role)
-    bundle = await asyncio.to_thread(build, claims.org, row["catalog"], row["files"])
-    if bundle.revision != row["revision"]:
-        raise PermissionError
+    bundle = await snapshot(state, claims.org, row)
     await verify_products(state.inventory, bundle.catalog)
     index = PersistentIndex(state.cloud, bundle.registry, bundle.scope, state.encoder, collection=WORKSPACE)
     bundle.index = await asyncio.to_thread(index.verified)

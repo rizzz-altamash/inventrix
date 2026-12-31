@@ -18,6 +18,7 @@ def build_app():
                                   public_key=config.inventrix_ai_public_key,
                                   log_level=config.inventrix_ai_log_level,
                                   docs_enabled=config.inventrix_ai_docs_enabled))
+    service.state.ai_enabled = config.inventrix_ai_enabled
     if config.inventrix_ai_enabled:
         attach(service, config)
     return service

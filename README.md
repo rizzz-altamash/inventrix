@@ -217,7 +217,7 @@ Next.js owns business writes. The [AI gateway](lib/aiGateway.js) signs short-liv
 | Providers | Google Gen AI 3.12.0 · `gemini-3.5-flash-lite` · `gemini-embedding-2` |
 | Agreement search | Qdrant client 1.21.0 · 768 dimensions · cosine · top 5 · workspace threshold 0.70 |
 | Verification | Node test runner · pytest 9.2.0 · Chromium · disposable MongoDB replica |
-| Hosting targets | Vercel web app · Render Docker service · MongoDB Atlas · Qdrant Cloud |
+| Hosting targets | Vercel web app · [Render native Python service](docs/NATIVE_RENDER.md) · MongoDB Atlas · Qdrant Cloud |
 
 ## Web application release checks
 

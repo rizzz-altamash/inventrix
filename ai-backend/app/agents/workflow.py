@@ -109,13 +109,16 @@ def validate(action: Action, question: str, sku: str) -> Action:
 
 def decide(action: Action, question: str, role: str):
     codes = re.findall(r"\bSKU\s+([A-Z0-9-]{1,64})(?=$|[\s,.?!])", question.upper())
+    ordinary = {"DIKHAO", "BATAO", "PLEASE", "KA", "KI", "KE", "MEIN", "IS", "ARE",
+                "FOR", "AND", "OR", "STOCK", "WITH", "IN", "OF", "ON", "HAS"}
+    codes = [code for code in codes if code not in ordinary]
     sku = codes[0] if len(codes) == 1 else ""
     if action != Action.REFUSE and inventory_total(question):
         action = Action.SUMMARY
     action = validate(recover(action, question, sku), question, sku)
     if action != Action.REFUSE and len(re.findall(r"\bSKU\b", question, re.I)) > 1:
         action = Action.CLARIFY
-    if not consistent(action, question):
+    if not consistent(action, question, sku):
         action = Action.CLARIFY
     if role != "admin" and (action in TOPICS or action in (Action.HYBRID, Action.SUMMARY)):
         raise PermissionError

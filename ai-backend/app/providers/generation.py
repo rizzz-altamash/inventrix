@@ -27,7 +27,7 @@ def answer_language(question: str) -> str:
         return "en"
     hindi = re.search(
         r"[\u0900-\u097f]|\b(?:hinglish|hindi|kitn[aei]|kab|kya|kaun|kon|kyun|kaise|"
-        r"hai|hain|hoga|hogi|honge|mein|batao|bataiye|dikhao|dikhaao|bacha|bache|"
+        r"hai|hain|hoga|hogi|honge|mein|batao|bataiye|wale|saare|dikhao|dikhaao|bacha|bache|"
         r"maal|aayega|pahunchega|saat|zyada|adhik|chahiye|karo|aur)\b", text)
     return "hinglish" if hindi else "en"
 

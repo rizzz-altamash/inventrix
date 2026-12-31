@@ -27,21 +27,22 @@ function fixture(t, send) {
   return { result, attempts, starts, controller, tick };
 }
 
-for (const success of [1, 2, 5, 11, null]) {
+const seconds = [0, 3, 7, 12, 18, 25, 33, 42, 52, 64, 78];
+for (const success of [1, 2, 5, 7, 10, 11, null]) {
   test('readiness success at probe ' + (success ?? 'never'), async t => {
     const { result, starts, attempts, tick } = fixture(t, n =>
       response(n === success ? 204 : [502, 503, 504, 408][n % 4]));
     await setImmediate();
     const count = success ?? 11;
     for (let i = 1; i < count; i++) {
-      await tick(2999);
+      await tick((seconds[i] - seconds[i - 1]) * 1000 - 1);
       assert.equal(starts.length, i);
       await tick(1);
     }
     assert.equal((await result)?.status, success ? 204 : undefined);
     const indices = Array.from({ length: count }, (_, i) => i);
     assert.deepEqual(attempts, count === 1 ? [] : indices);
-    assert.deepEqual(starts, indices.map(i => i * 3000));
+    assert.deepEqual(starts, indices.map(i => seconds[i] * 1000));
     await tick(100000);
     assert.equal(starts.length, count);
   });

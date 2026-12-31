@@ -1,4 +1,5 @@
-export const MAX_RETRIES = 10;
+const schedule = [0, 3, 7, 12, 18, 25, 33, 42, 52, 64, 78];
+export const MAX_RETRIES = schedule.length - 1;
 export const RETRY_DELAY = 3000;
 export const PROBE_TIMEOUT = 5000;
 export const RECOVERY_LIMIT = 90000;
@@ -18,7 +19,7 @@ export function connectionMessage(attempt) {
 
 function wait(ms, signal) {
   return new Promise((resolve, reject) => {
-    const timer = setTimeout(() => {
+    const timer = setTimeout(function resumeProbe() {
       signal.removeEventListener('abort', stop);
       resolve();
     }, ms);
@@ -63,7 +64,9 @@ export async function probeUntilReady(request, signal, onAttempt) {
     if (Date.now() >= deadline) return null;
     if (timeout.signal.aborted) response = undefined;
     if (response && ![408, 502, 503, 504].includes(response.status)) return response;
-    const delay = delayFor(response?.headers.get('Retry-After'));
+    const elapsed = RECOVERY_LIMIT - (deadline - Date.now());
+    const delay = Math.max(delayFor(response?.headers.get('Retry-After')),
+      (schedule[attempt + 1] ?? 0) * 1000 - elapsed);
     if (attempt === MAX_RETRIES || Date.now() + delay >= deadline) return null;
     // Show connection copy only after a transient failure, before retry one.
     if (attempt === 0) onAttempt(0);

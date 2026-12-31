@@ -18,6 +18,8 @@ CASES = json.loads(SUITE.read_bytes())
 
 def dataset(split):
     path = HERE / f"{split}.json" if split in ("fresh", "independent") else SUITE
+    if split == "independent":
+        path = HERE / "independent.v2.json"
     return path, [case for case in json.loads(path.read_bytes()) if case["split"] == split]
 
 

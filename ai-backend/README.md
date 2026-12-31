@@ -2,6 +2,8 @@
 
 ## Workspace assistant
 
+See the [native Python deployment checklist](../docs/NATIVE_RENDER.md) for Render build, startup, service probes and rollback. The Dockerfile is optional.
+
 Use the [Phase 1K setup and release guide](../docs/WORKSPACE_CHAT.md) for the dashboard assistant, two-terminal startup, read-only database access, reviewed agreements, smoke checks and rollback. The standard ASGI entry point is `app.main:app`. The feature is off until configured on both services.
 
 ## Historical development previews

@@ -175,6 +175,18 @@ async def test_signed_pdf_lifecycle(key):
             state.planner.request.return_value = selection([0, 2])
             both = {**query, "documents": [file["document"], other["document"]]}
             assert len((await post(ask, both))["sources"]) == 2
+            comparison = {**both, "question": "Compare delivery times in both PDFs"}
+            single = {**comparison, "documents": selected[:1]}
+            assert (await post(ask, single))["status"] == "clarify"
+            # The fixture encoder gives the unrelated payment page cosine zero.
+            state.planner.request.return_value = selection([1])
+            assert (await post(ask, comparison))["status"] == "insufficient"
+            state.planner.request.return_value = selection([0])
+            assert (await post(ask, comparison))["status"] == "partial"
+            state.planner.request.return_value = selection([0, 2])
+            result = await post(ask, comparison)
+            assert {s["document"] for s in result["sources"]} == set(selected)
+            assert result["status"] == "partial"  # One unreviewed page remains.
             state.planner.request.return_value = selection([])
             assert (await post(ask, query))["status"] == "insufficient"
             for invalid in [[-1], [True], [0, 0], [100], ["invented"]]:
@@ -213,7 +225,7 @@ async def test_cleanup_starts_immediately_and_retries_temporary_collection_only(
     sleep = AsyncMock(side_effect=[None, asyncio.CancelledError()])
     with patch("app.uploads.asyncio.sleep", sleep), pytest.raises(asyncio.CancelledError):
         await Uploads(client, None).cleanup()
-    assert [call.args[0] for call in sleep.await_args_list] == [300, 3600]
+    assert [call.args[0] for call in sleep.await_args_list] == [300, 300]
     assert [call.args[0] for call in client.delete.call_args_list] == [COLLECTION, COLLECTION]
 
 
