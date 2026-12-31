@@ -136,7 +136,7 @@ export default function MiraDemo({ onRoute }) {
       <div className="flex items-center rounded-dialog border border-control p-1.5">
         <input ref={input} aria-label="Ask a question" readOnly={!!pending} maxLength={500} autoComplete="off" spellCheck={false}
           className="min-w-0 flex-1 px-2 py-2 outline-none placeholder:text-muted" value={draft}
-          onChange={event => setDraft(event.target.value)} placeholder="Ask MIRA anything about your inventory..." />
+          onChange={event => setDraft(event.target.value)} placeholder="Ask MIRA about your inventory..." />
         <button type="submit" disabled={!!pending || !draft.trim()} aria-label="Send question"
           className="rounded-panel bg-brand text-on-brand hover:enabled:bg-brand-hover"><ArrowUp size={18} /></button>
       </div>
