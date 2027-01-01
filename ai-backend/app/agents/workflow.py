@@ -15,12 +15,14 @@ from pydantic.dataclasses import dataclass as validated
 
 from ..ingestion.registry import Registry
 from ..providers.contracts import RateLimited
+from ..providers.generation import answer_language
 from ..retrieval.search import DenseIndex, Query
 from ..suppliers.contracts import Catalog
 from ..suppliers.resolution import FixtureScope, SupplierResolver
 from ..tools.contracts import LowStockCall, Result, Stock, StockCall, Summary, SummaryCall, ToolCall
 from .evidence import TOPICS, Citation, extract
-from .guards import LOW, OVER_WEEK, Window, consistent, inventory_total, normalize, recover, safe_content, verify_inventory
+from .guards import (LOW, OVER_WEEK, Window, consistent, inventory_total, normalize, phrasing,
+                     recover, safe_content, topics_in, verify_inventory)
 from .planner import Action
 
 MAX_SEARCHES = 6
@@ -108,17 +110,33 @@ def validate(action: Action, question: str, sku: str) -> Action:
 
 
 def decide(action: Action, question: str, role: str):
-    codes = re.findall(r"\bSKU\s+([A-Z0-9-]{1,64})(?=$|[\s,.?!])", question.upper())
-    ordinary = {"DIKHAO", "BATAO", "PLEASE", "KA", "KI", "KE", "MEIN", "IS", "ARE",
-                "FOR", "AND", "OR", "STOCK", "WITH", "IN", "OF", "ON", "HAS"}
-    codes = [code for code in codes if code not in ordinary]
-    sku = codes[0] if len(codes) == 1 else ""
-    if action != Action.REFUSE and inventory_total(question):
+    if action == Action.REFUSE:
+        return action, ""
+    if len(re.findall(r"\bSKU\b", question, re.I)) > 1:
+        return Action.CLARIFY, ""
+    match = re.search(r"\bSKU\s+([A-Za-z0-9-]{1,64})(?=$|[\s,.?!])", question, re.I | re.ASCII)
+    sku = ""
+    if match:
+        code = match[1]
+        # In a list request "SKU dikhao" is a noun followed by a verb.
+        if not (LOW.search(question) and code.lower() in {"dikhao", "batao", "please", "with"}):
+            explicit = re.search(r"\b(?:for|of)\s+$", question[:match.start()], re.I)
+            if not explicit and code != code.upper() and code.lower() in {
+                "dikhao", "batao", "please", "ka", "ki", "ke", "mein", "is", "are",
+                "for", "and", "or", "stock", "with", "in", "of", "on", "has"
+            }:
+                return Action.CLARIFY, ""
+            sku = code.upper()
+            tail = phrasing(question[match.end():])
+            if (re.match(r"\s*[,/]", question[match.end():]) and tail
+                    or re.match(r"(?:and|or|aur)\b\s*[\w-]+", tail)):
+                return Action.CLARIFY, ""
+            question = question[:match.start()] + " " + question[match.end():]
+    question = phrasing(question)
+    if not sku and inventory_total(question):
         action = Action.SUMMARY
     action = validate(recover(action, question, sku), question, sku)
-    if action != Action.REFUSE and len(re.findall(r"\bSKU\b", question, re.I)) > 1:
-        action = Action.CLARIFY
-    if not consistent(action, question, sku):
+    if not consistent(action, question):
         action = Action.CLARIFY
     if role != "admin" and (action in TOPICS or action in (Action.HYBRID, Action.SUMMARY)):
         raise PermissionError
@@ -217,7 +235,8 @@ class Agent:
             citations = list(state.get("citations", ()))
             issues = ["limited_stock"] if hybrid and state["inventory"].status == "partial" else []
             missing = False
-            if re.search(r"\b(charges?|costs?|fees?|prices?|custom|business|postage|shipping|discounts?)\b",
+            if re.search(r"\b(charges?|costs?|fees?|prices?|custom|business|postage|shipping|freight|discounts?|"
+                         r"(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)[ -]months?)\b",
                          question, re.I):
                 return {"issues": ("unsupported",), "retry": False}
             resolver = SupplierResolver(self.catalog, scope)
@@ -302,6 +321,10 @@ class Agent:
                 return {"answer": stop()}
             if action == Action.CLARIFY:
                 status, text = "clarify", "Specify the inventory task, SKU or comparison needed."
+                if topics_in(question):
+                    text = ("Is jagah ya shart ke liye supplier ki pushti nahi mili. SKU aur shart batayein."
+                            if answer_language(question) == "hinglish"
+                            else "I can't verify that location or condition. Specify the SKU and supplier term.")
             elif action == Action.HELP:
                 text = HELP
             elif action in TOPICS or action == Action.HYBRID:

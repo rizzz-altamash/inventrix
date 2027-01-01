@@ -1,5 +1,15 @@
 # Evaluation protocol
 
+## Independent X4 evidence boundaries
+
+Keep the following five results separate. Report sample counts and failures per cohort. Never add embedded scenarios to the tests that run them.
+
+1. Regression checks use pytest, signed replica tests, local Qdrant and synthetic browser cases. These assess deterministic decisions, access boundaries, failure modes and user-visible behavior.
+2. Run `python -B -m evaluation.stabilization` and `python -B -m evaluation.gemini_guardrails` from ai-backend. The former derives proposals from goals. The latter supplies fixture decisions. Both use synthetic vectors and controlled generation. Scores describe the application given those inputs.
+3. For an independent model run, freeze an unseen synthetic question set, its hash, rubrics and a private answer key before inference. Randomize order outside the planner process. Transfer only an ordered tuple of question strings to `evaluation.blind_planning.capture` in a clean process with no labels, IDs, categories, examples from the test set or scoring callback. Bind only the approved planner and fixed production prompt. Record version, configuration, timing, usage, errors and raw actions before application corrections. Freeze outputs before joining labels by position in a separate scoring process. Report pre-planner denials separately, raw intent confusion and post-guard routing separately. Count provider failures. No live run is authorized.
+4. For embedding retrieval, pin the corpus, eligible evidence per role, embedding version, dimension, metric and filters. Evaluate query and document embeddings separately from generation against independently labeled evidence. Report Recall@5, fixed-denominator Precision@5, exception coverage, empty hits, cross-scope hits and bounded refinement deltas. Do not interpret deterministic topic vectors as provider retrieval results.
+5. For hosted end-to-end verification follow [the independent X4 acceptance procedure](INDEPENDENT_X4.md). Require separate staging and provider permission. Preserve all previous datasets, journals and checkpoints, including the suspended 377-execution study.
+
 ## Independent X3 verification
 
 Use [the independent X3 register](INDEPENDENT_X3.md) for the run based on 31ec62a. The 150 SDE runner entries include the new stock arithmetic matrix, product pagination and exact search integration, and password recovery delivery race. Chromium exercises a second launch with the same disposable profile. The earlier phase numbers below remain historical.

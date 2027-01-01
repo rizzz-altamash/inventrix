@@ -25,6 +25,25 @@ def topics(text):
     return found
 
 
+# Keep unknown words, names and numbers as constraints, including locations.
+_QUESTION = FILES | set(VOCAB) | set("""
+    what is are does the a an for of in on about from to with how much many long
+    can i you tell me show please this that these those item product my uploaded
+    summarize summarise summary highlights brief only conditions aur compare comparison both all across two three and or between times time period
+    take takes days day months years order orders policy policies terms term window
+    ka ki ke hisaab se mein kya kitne kitni kitna din hai hain hogi hoga batao dono
+    reply answer english hinglish kindly
+""".split())
+
+
+def terms(text):
+    return set(re.findall(r"\w+", text.casefold()))
+
+
+def constraints(question):
+    return terms(question) - _QUESTION
+
+
 def singular_reference(question):
     return bool(re.search(r"\b(?:this|that|it|yeh?|iska|iski)\b(?!\s+(?:pdf|document|file|order)\b)",
                           question, re.I))

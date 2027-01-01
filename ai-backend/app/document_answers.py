@@ -5,7 +5,7 @@ from collections import defaultdict
 
 from .agents.guards import safe_content
 from .document_items import MAX_RESULTS, References, extract, normalize_name
-from .document_intent import TOPICS, VOCAB, intent, topics, words
+from .document_intent import TOPICS, VOCAB, constraints, intent, terms, topics, words
 from .providers.generation import answer_language
 
 
@@ -87,6 +87,7 @@ def summarize(question, files):
     if not requested and re.search(r"\bonly\b", question, re.I):
         return response("Is topic ka verified summary nahi mila." if hindi else
                         "Insufficient evidence for this specific topic.", status="insufficient")
+    required = constraints(question) if requested else set()
     lines = ["PDF ki mukhya baatein (original text)" if hindi else "PDF highlights (original text)"]
     sources = []
     partial = False
@@ -96,6 +97,9 @@ def summarize(question, files):
         lines.append("\n" + group[0]["filename"])
         covered = set()
         candidates = clauses(group) if requested else ((set(), unit, row) for unit, row in highlights(group))
+        if required:
+            candidates = [(labels, unit, row) for labels, unit, row in candidates
+                          if required <= terms(unit)]
         for labels, unit, row in candidates:
             if requested and not labels & requested:
                 continue
@@ -105,6 +109,8 @@ def summarize(question, files):
             remaining -= len(unit) + 20
             covered.update(labels)
             lines.append("- " + unit + cite(sources, row))
+        if requested and any(row not in sources for row in group):
+            limited = True
         for topic in TOPICS:
             if topic in requested - covered:
                 partial = True

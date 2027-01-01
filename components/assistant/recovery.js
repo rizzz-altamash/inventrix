@@ -1,4 +1,5 @@
-const schedule = [0, 3, 7, 12, 18, 25, 33, 42, 52, 64, 78];
+// Leave one complete probe timeout before the absolute 90 second deadline.
+const schedule = [0, 3, 7, 12, 18, 25, 33, 45, 60, 78, 85];
 export const MAX_RETRIES = schedule.length - 1;
 export const RETRY_DELAY = 3000;
 export const PROBE_TIMEOUT = 5000;

@@ -114,7 +114,7 @@ The dashboard has one workspace assistant. Next.js authenticates each turn. Fast
 
 ## Phase 3B | Connecting to MIRA
 
-X4 updated the target probe times to 0, 3, 7, 12, 18, 25, 33, 42, 52, 64 and 78 seconds. Allow at least three seconds after a failure and honor longer Retry-After hints within the 90-second window. Disabled or misconfigured services terminate recovery.
+Independent X4 targets elapsed seconds 0, 3, 7, 12, 18, 25, 33, 45, 60, 78 and 85. A five-second final probe fits within the nominal deadline. Late wakeups can still require manual recovery. Allow at least three seconds after a failure and honor longer Retry-After hints within the 90-second window. Disabled or misconfigured services terminate recovery.
 
 A submitted question stays visible while MIRA connects. The initial check displays “Thinking...” for chat and “Vectorizing...” for PDF uploads and recruiter activation. Only the text blinks. The icon and Cancel stay steady. This is a UI label. Recruiter agreements are already indexed. Once ready, the panel shows the appropriate checking message. Connection messages appear only after a transient failure or timeout. Numbered retries start only when a new check is issued. Cancel stops recovery and restores the draft. An exhausted check offers **Try Again**. This starts a fresh connection window. A response lost after submission may have been processed. Review the result before resubmitting manually.
 

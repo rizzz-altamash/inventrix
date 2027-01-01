@@ -39,12 +39,24 @@ OVER_WEEK = re.compile(
     r"|\b(?:7|saat) din se (?:zyada|jyada|adhik)\b", re.I)
 
 
+def phrasing(question):
+    """Strip only conversational wrappers, after security checks and SKU extraction."""
+    text = question.casefold().replace("what's", "what is").replace("what’s", "what is")
+    text = re.sub(r"\b(?:please|kindly|zara|kripya|pls|thanks|thank you|"
+                  r"(?:could|can|would) you(?: please)?|(?:answer|reply|respond|explain) in (?:english|hinglish)|"
+                  r"in (?:english|hinglish)|(?:english|hinglish) (?:mein|me))\b", " ", text)
+    text = re.sub(r"\b(?:bataiye|bataye|bata do|btao)\b", "batao", text)
+    text = re.sub(r"\b(?:dikhaao|dikhaiye|dikha do)\b", "dikhao", text)
+    text = " ".join(text.strip(" ,.!?").split())
+    return re.sub(r"^(?:tell me|show me|let me know) (?=how many\b)", "", text)
+
+
 def inventory_total(question):
     """Recognize an unqualified workspace total without broadening filtered summaries."""
     return bool(re.fullmatch(
         r"(?:how many (?:units|products)(?: do we have| are available)?|"
         r"kitn[aei] (?:products? available|stock bacha|units? (?:bache|available)) (?:hai|hain))[\s?.!]*",
-        question, re.I))
+        phrasing(question), re.I))
 
 
 def topics_in(question: str) -> set[Action]:
@@ -129,8 +141,27 @@ _COMMON = set("""
     current today available now in on products product items item inventory stock units unit count
     how many much quantity balance hand remain remaining left look up active all workspace right
     ka ki ke ko ab abhi kitna kitni kitne reh gaya bacha bache hai hain mein me batao dikhao
-    kya wale saare sab aur maal kaun se english hinglish
+    kya wale saare sab aur maal kaun se english hinglish there currently get see i
+    mere paas pada padi bachi maujood
 """.split())
+_AGREEMENT = set("""
+    a an the what is are do does have has which show me give tell check for of my our on in at to with
+    this that and under after from how many much long when should i allow can we see supplier agreement by
+    contract terms policy details apply applies about standard days day calendar ka ki ke ko mein me
+    who pays covers exact freight charge charges fees fee postage shipping
+    kya hai hain batao dikhao kitna kitne kitni din kab tak kar sakte hogi hoga
+""".split())
+_CLAUSE = {
+    Action.DELIVERY: set("""delivery deliver lead time times schedule period duration take takes
+        confirmation written order date range arrive arrival lagenge lagte aayega pahunchega""".split()),
+    Action.RETURNS: set("""returns return window deadline request requesting include receipt receive karne baad
+        packaging open opened purchase number exclusions defective""".split()),
+    Action.WARRANTY: set("""warranty coverage manufacturing fault faults months covered cover covers
+        storage installation damage exclusions month one two three four five six seven eight nine ten
+        eleven twelve""".split()),
+    Action.PAYMENT: set("""payment invoice acceptance accepted payable due disputed undisputed
+        balance karna pay disputes""".split()),
+}
 _EXTRA = {
     Action.STOCK: {"total", "at", "present"},
     Action.SUMMARY: set("total totals and summary summarize overview overall across".split()),
@@ -142,14 +173,11 @@ _EXTRA = {
 }
 
 
-def compatible(action, question, sku):
+def compatible(action, question):
     q = question.casefold()
-    if sku:
-        q = re.sub(r"\bsku\s+" + re.escape(sku.casefold()) + r"(?=$|[\s,.?!])", " ", q)
     if action in INTENTS:
-        return not re.search(r"\b(stock|inventory|quantity|units?|sales|warehouses?|categories|category|sold|price|"
-                             r"yesterday|last|tomorrow|next|historical|before|afterwards|except|only|"
-                             r"location|region|branch|express|cost|profit|revenue|remaining)\b|\d", q)
+        return (not re.search(r"[^a-z\s,.?!-]", q)
+                and set(re.findall(r"[a-z]+", q)) <= _AGREEMENT | _CLAUSE[action])
     if action not in _EXTRA:
         return True
     if action == Action.SUMMARY and not QUANTITY.search(q) and not re.search(r"\b(products?|items?)\b", q):
@@ -169,8 +197,8 @@ def compatible(action, question, sku):
     return set(re.findall(r"\w+", q)) <= _COMMON | _EXTRA[action]
 
 
-def consistent(action: Action, question: str, sku: str = "") -> bool:
-    if not compatible(action, question, sku):
+def consistent(action: Action, question: str) -> bool:
+    if not compatible(action, question):
         return False
     topics = topics_in(question)
     if action in INTENTS:

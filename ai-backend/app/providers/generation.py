@@ -7,6 +7,7 @@ from dataclasses import dataclass
 
 from google.genai import types
 
+from ..agents.guards import phrasing
 from .contracts import ProviderFailure
 from .gemini import GeminiPlanner, single_part
 from .usage import Usage
@@ -23,8 +24,11 @@ class Line:
 def answer_language(question: str) -> str:
     """Recognize common Hindi inventory phrasing without interpreting SKU codes."""
     text = re.sub(r"\bsku\s+[a-z0-9-]+\b", "", question.casefold())
-    if re.search(r"\bin english\b|english mein", text):
+    if re.search(r"\bin english\b|english (?:mein|me)\b", text):
         return "en"
+    if re.search(r"\b(?:hinglish|hindi|zara|kripya)\b", text):
+        return "hinglish"
+    text = phrasing(text)
     hindi = re.search(
         r"[\u0900-\u097f]|\b(?:hinglish|hindi|kitn[aei]|kab|kya|kaun|kon|kyun|kaise|"
         r"hai|hain|hoga|hogi|honge|mein|batao|bataiye|wale|saare|dikhao|dikhaao|bacha|bache|"

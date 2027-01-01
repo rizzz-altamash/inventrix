@@ -20,7 +20,7 @@ from qdrant_client import models
 from .agents.guards import normalize, safe_content
 from .document_items import extract
 from .document_answers import describe, summarize, compare, intent
-from .document_intent import singular_reference, topics
+from .document_intent import constraints, singular_reference, terms, topics
 from .document_order import fulfil, order_lines
 from .ingestion.extraction import IngestionError, read_pages
 from .providers.contracts import ProviderFailure
@@ -210,6 +210,27 @@ def answer(status, text, sources=None):
     return dict(status=status, text=text, sources=sources or [], products=[], retrieved=None)
 
 
+def refine(question, evidence, files):
+    """Rescue omitted conditions within each document's original top-k allowance."""
+    required = constraints(question)
+    requested = topics(question)
+    result = []
+    for group in files:
+        by_id = {r["chunk"]: r for r in group}
+        hits = [r for r in evidence if r["document"] == group[0]["document"]]
+        if not hits or any(by_id.get(r["chunk"]) != r for r in hits):
+            raise RetrievalError("Upload changed during retrieval")
+        def priority(row):
+            text = row["quote"]
+            return (bool(required and required <= terms(text)),
+                    bool(topics(text) & (requested | {"exceptions"})))
+        candidates = hits + [r for r in group if r not in hits]
+        if len(group) > len(hits):
+            candidates.sort(key=priority, reverse=True)
+        result.extend(candidates[:len(hits)])
+    return result
+
+
 async def compose(planner, question, evidence, files=None):
     # Gemini ranks, but cannot invent prose, page references or numbers.
     passages = []
@@ -247,10 +268,21 @@ async def compose(planner, question, evidence, files=None):
         raise HTTPException(410)
     hindi = answer_language(question) == "hinglish"
     requested = topics(question)
+    required = constraints(question)
+    applicable = {i for i in chosen if required and required <= terms(passages[i]["text"])
+                  and not (topics(passages[i]["text"]) - requested - {"exceptions"})}
     if requested:
-        chosen = [i for i in chosen if topics(passages[i]["text"]) & (requested | {"exceptions"})]
+        chosen = [i for i in chosen if i in applicable or
+                  topics(passages[i]["text"]) & (requested | {"exceptions"})]
         if not any(topics(passages[i]["text"]) & requested for i in chosen):
             chosen = []
+    if required:
+        # A generic citation in a different PDF cannot supply the missing condition.
+        qualified = {evidence[references[i]]["document"] for i in applicable}
+        if requested:
+            qualified &= {evidence[references[i]]["document"] for i in chosen
+                          if topics(passages[i]["text"]) & requested}
+        chosen = [i for i in chosen if evidence[references[i]]["document"] in qualified]
     if not chosen:
         return answer("insufficient", "PDFs mein iska jawab nahi mila." if hindi else
                       "I couldn't find an answer in these PDFs.")
@@ -262,7 +294,7 @@ async def compose(planner, question, evidence, files=None):
         position = selected.index(references[i])
         lines.append(f"{passages[i]['text']} [{position + 1}, p{sources[position]['page']}]")
     covered = set().union(*(topics(passages[i]["text"]) for i in chosen))
-    incomplete = not requested <= covered
+    incomplete = not requested <= covered or not files
     if files:
         # Top-k and the three-passage generation budget cannot prove completeness.
         # Require every selected file and every passage for an unqualified success.
@@ -277,10 +309,20 @@ async def compose(planner, question, evidence, files=None):
                 missing.append(str(number))
         if missing:
             incomplete = True
-            intro = ("Adhuri tulna. In PDFs ki sabhi shartein verify nahi hui: " if hindi else
-                     "Partial comparison. Check missing terms or exceptions in PDF selection(s): ") + ", ".join(missing)
+            intro = ("PDF se adhuri jaankari. Sabhi shartein verify nahi hui: " if hindi else
+                     "Partial evidence. Check missing terms or exceptions in PDF selection(s): ") + ", ".join(missing)
     elif incomplete:
         intro = "Kuch shartein nahi mili." if hindi else "Some requested terms are missing."
+    # Multiple durations for one topic can reflect conflicts or distinct conditions.
+    for topic in requested:
+        durations = {value for i in chosen if topic in topics(passages[i]["text"])
+                     for value in re.findall(r"\b(?:\d+(?:[-–]\d+)?|one|two|three|four|five|six|seven|eight|nine|ten)"
+                                             r"\s+(?:(?:business|calendar|working) )?(?:days?|months?|years?)\b",
+                                             passages[i]["text"].casefold())}
+        if len(durations) > 1 and files and len(files) == 1:
+            incomplete = True
+            intro = ("Alag avadhi mili. Lagu shart verify karein." if hindi else
+                     "Different durations found. Verify which condition applies.")
     return answer("partial" if incomplete else "ok", "\n\n".join([intro, *lines]), sources)
 
 
@@ -388,9 +430,8 @@ class Uploads:
         await self.confirm(claims, item)
         vector, = await asyncio.to_thread(self.encoder.encode, [question])
         evidence = await cloud_call(search, self.client, *scope(claims, item.login), item.documents, vector)
-        files = None
-        if len(item.documents) > 1:
-            files = await cloud_call(read_files, self.client, *scope(claims, item.login), item.documents)
+        files = await cloud_call(read_files, self.client, *scope(claims, item.login), item.documents)
+        evidence = refine(question, evidence, files)
         response = await compose(planner, question, evidence, files)
         await self.confirm(claims, item)
         return response

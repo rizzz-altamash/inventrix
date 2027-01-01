@@ -27,7 +27,42 @@ function fixture(t, send) {
   return { result, attempts, starts, controller, tick };
 }
 
-const seconds = [0, 3, 7, 12, 18, 25, 33, 42, 52, 64, 78];
+const seconds = [0, 3, 7, 12, 18, 25, 33, 45, 60, 78, 85];
+for (const ready of [60, 78, 79, 85, 95]) {
+  test('cold start at ' + ready + 's with probe latency', async t => {
+    let active = false;
+    const { result, starts, tick } = fixture(t, () => {
+      assert.equal(active, false);
+      active = true;
+      const available = Date.now() >= ready * 1000;
+      return new Promise(resolve => setTimeout(() => {
+        active = false;
+        resolve(response(available ? 204 : 503));
+      }, 500));
+    });
+    for (let i = 0; i < 180; i++) await tick(500);
+    assert.equal((await result)?.status, ready <= 85 ? 204 : undefined);
+    assert.equal(starts.at(-1), (ready <= 78 ? ready : 85) * 1000);
+    assert.ok(starts.length <= 11);
+  });
+}
+
+test('final probe exhausts deadline and cannot accept late success', async t => {
+  const { result, starts, tick } = fixture(t, n => n < 11 ? response(503) :
+    new Promise(resolve => setTimeout(() => resolve(response(204)), 5000)));
+  await setImmediate();
+  for (let i = 1; i <= 90; i++) await tick(1000);
+  assert.equal(await result, null);
+  assert.equal(starts.length, 11);
+});
+
+test('cancellation aborts an active probe without replay', async t => {
+  const { result, controller, starts } = fixture(t, (_, signal) => new Promise((_, reject) =>
+    signal.addEventListener('abort', () => reject(signal.reason))));
+  controller.abort();
+  await assert.rejects(result, { name: 'AbortError' });
+  assert.deepEqual(starts, [0]);
+});
 for (const success of [1, 2, 5, 7, 10, 11, null]) {
   test('readiness success at probe ' + (success ?? 'never'), async t => {
     const { result, starts, attempts, tick } = fixture(t, n =>
