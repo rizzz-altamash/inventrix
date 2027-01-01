@@ -39,6 +39,27 @@ test('real Chromium IndexedDB offline workflow', { timeout: 80000 }, async () =>
         try { await import('/tests/browser/scenarios.mjs'); await fetch('/result',{method:'POST',body:'passed'}); }
         catch(e) { await fetch('/result',{method:'POST',body:e.message+' '+e.stack}); }
         </script>`);
+    } else if (req.url === '/restart') {
+      res.setHeader('Content-Type', 'text/html');
+      res.end(`<script type="importmap">{"imports":{"dexie":"/node_modules/dexie/dist/dexie.mjs"}}</script>
+        <img src="/gate"><script type="module">
+          import { openInventory } from '/lib/db.js';
+          import { readTab, rememberTab } from '/lib/offlineSession.js';
+          try {
+            if (readTab()) throw Error('Unexpected unlock after a fresh launch');
+            const user = { id: '8'.repeat(24), organizationAccount: true, organizationId: 'a'.repeat(24), role: 'admin' };
+            // Stand in for the authorized key endpoint after a new login.
+            rememberTab({ user, expires: new Date(Date.now() + 60000).toISOString() },
+              { cache: btoa('c'.repeat(32)), queue: btoa('q'.repeat(32)) });
+            const store = await openInventory(user, readTab(user).keys);
+            const state = await store.read();
+            if (state.pending !== 1 || state.products[1].currentStock !== 8 ||
+                !state.products[0].stockUncertain || state.products[0].currentStock !== null)
+              throw Error('Restart lost the queue or stock uncertainty');
+            store.close();
+            await fetch('/result', {method:'POST', body:'passed'});
+          } catch(e) { await fetch('/result',{method:'POST',body:e.message+' '+e.stack}); }
+        </script>`);
     } else if (req.url === '/peer') {
       res.setHeader('Content-Type', 'text/html');
       res.end(`<script type="importmap">{"imports":{"dexie":"/node_modules/dexie/dist/dexie.mjs"}}</script>
@@ -73,16 +94,22 @@ test('real Chromium IndexedDB offline workflow', { timeout: 80000 }, async () =>
   });
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
-  const child = spawn(browser, ['--headless=new', '--no-first-run', '--no-default-browser-check',
+  async function launch(path) {
+    gate = result = undefined;
+    const child = spawn(browser, ['--headless=new', '--no-first-run', '--no-default-browser-check',
     '--disable-popup-blocking', '--disable-background-timer-throttling', '--disable-background-networking', '--disable-sync', '--disable-extensions', '--disable-gpu',
-    '--user-data-dir=' + profile.path, '--dump-dom', 'http://127.0.0.1:' + server.address().port],
+    '--user-data-dir=' + profile.path, '--dump-dom', 'http://127.0.0.1:' + server.address().port + path],
   { windowsHide: true, stdio: 'ignore' });
-  const timeout = setTimeout(() => child.kill(), 60000);
+    const timeout = setTimeout(() => child.kill(), 60000);
+    try {
+      await once(child, 'close');
+      assert.equal(result, 'passed', result || 'No browser result');
+    } finally { clearTimeout(timeout); }
+  }
   try {
-    await once(child, 'close');
-    assert.equal(result, 'passed', result || 'No browser result');
+    await launch('/');
+    await launch('/restart');
   } finally {
-    clearTimeout(timeout);
     server.closeAllConnections();
     server.close();
     profile.remove();

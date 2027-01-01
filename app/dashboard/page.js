@@ -19,7 +19,8 @@ export default function Dashboard() {
   const workspaceFetch = useWorkspaceFetch();
   const { session } = useAuth();
   const { products, movements, loading, failed, refetch } = useInventoryContext();
-  const summary = useMemo(() => dashboardSummary(products ?? []), [products]);
+  const summary = useMemo(() => products?.some(p => p.stockUncertain)
+    ? null : dashboardSummary(products ?? []), [products]);
   const user = session?.user;
   const canExport = user?.role === 'admin' || user?.permissions?.includes('export_data');
   const downloadRequest = useRef(null);
@@ -98,11 +99,13 @@ export default function Dashboard() {
           </Button>}
         </header>
         <JoiningCode user={user} />
-        <Metrics summary={summary} products={products.length} movements={movements.length} currency={user.currency} />
-        <StockAlerts summary={summary} hasProducts={products.length > 0} />
+        {!summary ? <p role="status">Refresh inventory to confirm stock totals.</p> : <>
+          <Metrics summary={summary} products={products.length} movements={movements.length} currency={user.currency} />
+          <StockAlerts summary={summary} hasProducts={products.length > 0} />
+        </>}
         <div className="grid gap-4 min-[900px]:grid-cols-2 xl:gap-5">
           <RecentActivity movements={movements} />
-          <TopProducts products={summary.top} currency={user.currency} />
+          {summary && <TopProducts products={summary.top} currency={user.currency} />}
         </div>
       </div>
     </Layout>

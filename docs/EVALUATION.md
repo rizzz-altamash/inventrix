@@ -1,5 +1,9 @@
 # Evaluation protocol
 
+## Independent X3 verification
+
+Use [the independent X3 register](INDEPENDENT_X3.md) for the run based on 31ec62a. The 150 SDE runner entries include the new stock arithmetic matrix, product pagination and exact search integration, and password recovery delivery race. Chromium exercises a second launch with the same disposable profile. The earlier phase numbers below remain historical.
+
 ## Phase X4 local verification
 
 See [the consolidated report](PHASE_X_FINAL.md) for commands, failed attempts, final runner counts and the paired offline diagnostic. The only adjudication change is g022 in independent.v2.json. Use evaluation.stabilization with synthetic responses. Its supplied proposals cannot measure independent planning accuracy. Preserve the previous independent.json, reports and checkpoints. No live run is authorized.

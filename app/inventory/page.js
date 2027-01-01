@@ -1,6 +1,6 @@
 'use client';
 
-import { reasons, signedChange, stockAfter, stockValue } from '@/lib/stockRules';
+import { count, reasons, signedChange, stockAfter, stockValue } from '@/lib/stockRules';
 
 import LoadError from '@/components/LoadError';
 import { useState } from 'react';
@@ -38,7 +38,7 @@ function Metric({ icon: Icon, label, value, warning }) {
   </Card>;
 }
 
-const StockUpdateModal = ({ product, isOpen, onClose }) => {
+const StockUpdateModal = ({ product, onClose }) => {
   const { saveMovement } = useInventoryContext();
   const [formData, setFormData] = useState({
     type: 'in',
@@ -81,9 +81,7 @@ const StockUpdateModal = ({ product, isOpen, onClose }) => {
     catch { return 'Invalid quantity'; }
   };
 
-  if (!isOpen) return null;
-
-  return <Modal open={isOpen} onClose={onClose} busy={loading} title="Update stock"
+  return <Modal open onClose={onClose} busy={loading} title="Update stock"
     description={product.name + ' / ' + product.sku}>
     <form onSubmit={handleSubmit} className="space-y-4">
       <fieldset>
@@ -168,15 +166,15 @@ export default function InventoryPage() {
   const { data } = useSession();
   const canManage = data?.user?.role === 'admin' || data?.user?.permissions?.includes('manage_inventory');
   const { products, movements, loading, failed, refetch } = useInventoryContext();
-  const [selectedProduct, setSelectedProduct] = useState(null);
-  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [selection, setSelection] = useState(null);
   const [searchTerm, setSearchTerm] = useState('');
 
-  const handleStockUpdate = (product) => {
-    setSelectedProduct(product);
-    setIsModalOpen(true);
-  };
-
+  const selectedProduct = selection && products?.find(p => p._id === selection.id);
+  // Discard the draft before rendering a changed balance, even if sync later restores it.
+  if (selection && (!canManage || !selectedProduct || selectedProduct.stockUncertain ||
+      !count(selectedProduct.currentStock) || selectedProduct.currentStock !== selection.reviewedStock)) {
+    setSelection(null);
+  }
 
   const query = searchTerm.trim().toLowerCase();
   const filteredProducts = products?.filter(product =>
@@ -185,6 +183,7 @@ export default function InventoryPage() {
   ) || [];
 
   const totalProductsCount = products?.length || 0;
+  const uncertain = products?.some(p => p.stockUncertain);
   const lowStockProductsCount = products?.filter(p => p.currentStock <= p.minimumStock).length || 0;
   const totalValue = stockValue(products ?? []);
 
@@ -206,7 +205,7 @@ export default function InventoryPage() {
         <PageHeader title="Inventory" description="Stock levels include pending changes until sync confirms them." />
         <dl aria-label="Inventory overview" className="grid grid-cols-2 gap-3 md:grid-cols-4 xl:gap-4">
           <Metric icon={Boxes} label="Total products" value={totalProductsCount.toLocaleString()} />
-          <Metric icon={TriangleAlert} warning label="Low stock incl. zero" value={lowStockProductsCount.toLocaleString()} />
+          <Metric icon={TriangleAlert} warning label="Low stock incl. zero" value={uncertain ? 'Unavailable' : lowStockProductsCount.toLocaleString()} />
           <Metric icon={History} label="Loaded movements" value={sortedMovements.length.toLocaleString()} />
           <Metric icon={Wallet} label="Stock at selling price" value={formatStockMoney(totalValue, data?.user?.currency)} />
         </dl>
@@ -236,14 +235,15 @@ export default function InventoryPage() {
                       <div className="mt-1 font-mono text-xs text-secondary">{product.sku}</div>
                     </td>
                     <td className="numeric sm:min-w-20">
-                      <div className="text-right font-semibold text-heading"><span className="sr-only sm:hidden">Stock </span>{product.currentStock}</div>
+                      <div className="text-right font-semibold text-heading"><span className="sr-only sm:hidden">Stock </span>{product.stockUncertain ? 'Refresh required' : product.currentStock}</div>
                       <div className="mt-1 text-right text-xs text-secondary">Min {product.minimumStock}</div>
                     </td>
                     <td className="whitespace-nowrap"><StockLabel product={product} /></td>
                     {canManage && <td>
                       <div className="flex justify-end">
-                        <Button aria-label={'Update stock for ' + product.name} aria-haspopup="dialog"
-                          variant="secondary" size="sm" className="shrink-0 whitespace-nowrap text-sm" onClick={() => handleStockUpdate(product)}>
+                        <Button disabled={product.stockUncertain || !count(product.currentStock)} aria-label={'Update stock for ' + product.name} aria-haspopup="dialog"
+                          variant="secondary" size="sm" className="shrink-0 whitespace-nowrap text-sm"
+                          onClick={() => setSelection({ id: product._id, reviewedStock: product.currentStock })}>
                           Update
                         </Button>
                       </div>
@@ -276,11 +276,10 @@ export default function InventoryPage() {
         </div>
 
         {/* Stock Update Modal */}
-        {canManage && isModalOpen && selectedProduct && (
+        {selectedProduct && (
           <StockUpdateModal
             product={selectedProduct}
-            isOpen={isModalOpen}
-            onClose={() => setIsModalOpen(false)}
+            onClose={() => setSelection(current => current === selection ? null : current)}
           />
         )}
       </div>

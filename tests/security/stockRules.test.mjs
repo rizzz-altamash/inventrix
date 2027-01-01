@@ -39,6 +39,21 @@ test('movement balances and labels agree across previews and persistence', async
   }
 });
 
+test('2,300 stock transitions match independent arithmetic and reject negative balances', () => {
+  const cases = [['in', 'purchase', 1], ['out', 'sale', -1], ['transfer', 'transfer_in', 1],
+    ['transfer', 'transfer_out', -1], ['adjustment', 'count_adjustment', 0]];
+  for (let stock = 0; stock < 23; stock++) {
+    for (let quantity = 0; quantity < 20; quantity++) {
+      for (const [type, reason, direction] of cases) {
+        const expected = direction ? stock + direction * quantity : quantity;
+        const apply = () => stockAfter(stock, { type, reason, quantity });
+        if (expected < 0 || (direction && !quantity)) assert.throws(apply);
+        else assert.equal(apply(), expected);
+      }
+    }
+  }
+});
+
 test('reference, notes, location and expected balance limits are explicit', () => {
   const body = { type: 'adjustment', expectedStock: 0, notes: 'n'.repeat(500), reference: 'r'.repeat(100),
     location: { warehouse: 'W', from: 'A', to: 'B', zone: 'Z', shelf: 'S'.repeat(100) } };

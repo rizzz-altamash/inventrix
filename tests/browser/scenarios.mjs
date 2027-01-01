@@ -256,6 +256,57 @@ check(newer.products[0].currentStock === 15 && newer.movements.length === 1 && !
 await delayed.sync(newerSnapshot, signal);
 check((await delayed.read()).complete, 'complete recovery after a delayed receipt');
 delayed.close();
+
+{
+  const interruptedUser = { ...user, id: '7'.repeat(24) };
+  const fixtureKeys = { cache: btoa('c'.repeat(32)), queue: btoa('q'.repeat(32)) };
+  const interrupted = await openInventory(interruptedUser, fixtureKeys);
+  const catalog = stock => new Response([
+    { key: 'products', offset: 0, rows: [{ _id: 'p', name: 'Concurrent', currentStock: stock },
+      { _id: 'b', name: 'Other', currentStock: 10 }] },
+    { complete: { products: 2, movements: 0 } }
+  ].map(row => JSON.stringify(row)).join('\n') + '\n');
+  await interrupted.sync(() => catalog(15), signal);
+  const committed = await interrupted.enqueue(body);
+  await interrupted.sync((url, opts) => opts.method === 'POST'
+    ? Response.json({ ...receipt, operationId: committed, replayed: false, movement: oldMovement })
+    : new Response(''), signal).then(() => check(false, 'accepted interrupted stream'), () => {});
+  const peerStore = await openInventory(interruptedUser, fixtureKeys);
+  interrupted.close();
+  const stale = await peerStore.read();
+  check(!stale.pending && stale.products[0].stockUncertain, 'unmarked stock ' + stale.products[0].currentStock + ' after commit at 8 with pending ' + stale.pending);
+  check(stale.products[0].currentStock === null && !stale.complete, 'hide uncertain balance');
+  for (const edit of [body, { ...body, type: 'adjustment', reason: 'count_adjustment' }]) {
+    await peerStore.enqueue(edit).then(() => check(false, 'used uncertain stock'),
+      error => check(error.message.includes('confirm'), 'expected reconciliation warning'));
+  }
+  await peerStore.sync(() => new Response(''), signal).catch(() => {});
+  check((await peerStore.exportData()).products[0].stockUncertain, 'failed retry retained uncertainty');
+  // Keep a separate interrupted workspace for the next Chromium process.
+  const restart = await openInventory({ ...user, id: '8'.repeat(24) }, fixtureKeys);
+  await restart.sync(() => catalog(15), signal);
+  const id = await restart.enqueue(body);
+  await restart.sync((url, opts) => opts.method === 'POST'
+    ? Response.json({ ...receipt, operationId: id, movement: oldMovement })
+    : new Response(''), signal).catch(() => {});
+  await restart.enqueue({ ...body, productId: 'b' });
+  restart.close();
+  const independent = await peerStore.enqueue({ ...body, productId: 'b' });
+  check((await peerStore.read()).products[1].currentStock === 8, 'other product usable');
+  let posts = 0;
+  await peerStore.sync((url, opts) => {
+    if (opts.method !== 'POST') return catalog(9);
+    posts++;
+    check(opts.headers['Idempotency-Key'] === independent, 'committed receipt replayed');
+    return Response.json({ operationId: independent, movementId: 'other', newStock: 8,
+      movement: { ...oldMovement, productId: 'b', _id: 'other' } });
+  }, signal);
+  const recovered = await peerStore.read();
+  check(posts === 1 && recovered.complete && !recovered.products[0].stockUncertain &&
+    recovered.products[0].currentStock === 9, 'authoritative reconciliation');
+  await peerStore.enqueue(body);
+  peerStore.close();
+}
 await import('/sync.js');
 await window.verifySync({ ...session, user: { ...user, id: '4'.repeat(24) } }, keys);
 

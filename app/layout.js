@@ -17,7 +17,10 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
+export const viewport = { themeColor: '#103bd9' };
+
 export const metadata = {
+  manifest: '/manifest.webmanifest',
   metadataBase: new URL(publicUrl),
   robots: { index: false },
   title: { default: 'Inventrix', template: '%s | Inventrix' },

@@ -185,6 +185,17 @@ async function verify() {
       throw Error('Missing download ' + text + await js('document.body.innerText.slice(-350)'));
     }
     await visit('/settings/backup','Export current snapshot');
+    assert.equal(await js("document.querySelector('link[rel=manifest]').getAttribute('href')"), '/manifest.webmanifest');
+    const manifest = await (await fetch(base + '/manifest.webmanifest')).json();
+    assert.equal(manifest.start_url, '/dashboard');
+    assert.equal(manifest.display, 'standalone');
+    assert.equal(await js("document.querySelector('meta[name=theme-color]').content"), manifest.theme_color);
+    for (const size of [192, 512]) {
+      const icon = manifest.icons.find(item => item.sizes === size + 'x' + size);
+      const png = Buffer.from(await (await fetch(base + icon.src)).arrayBuffer());
+      assert.equal(png.readUInt32BE(16), size);
+      assert.equal(png.readUInt32BE(20), size);
+    }
     const local = /_local_\d+\.json$/;
     const daily = /_daily_\d+\.json$/;
     function checkFile(text, admin) {

@@ -19,7 +19,8 @@ test('lockout and password recovery on a disposable replica', async t => {
   process.env.NEXTAUTH_URL = origin;
   process.env.ORGANIZATION_ONBOARDING_ENABLED = 'true';
   const sent = [];
-  t.mock.method(nodemailer, 'createTransport', () => ({ sendMail: async message => sent.push(message) }));
+  let deliver = async message => { sent.push(message); return { accepted: [message.to.address] }; };
+  t.mock.method(nodemailer, 'createTransport', () => ({ sendMail: message => deliver(message) }));
   const email = 'owner@example.invalid';
   const fields = { name: 'Fixture', password: await bcrypt.hash(randomUUID(), 4), isActive: true,
     emailVerified: true, organizationAccount: true };
@@ -64,6 +65,28 @@ test('lockout and password recovery on a disposable replica', async t => {
     for (let i = 0; i < 5; i++) assert.equal((await request('missing@example.invalid')).status, 202);
     assert.equal((await request('missing@example.invalid')).status, 429);
     assert.equal(sent.length, 0);
+  });
+
+  await t.test('failed delivery preserves the old link and late delivery cannot undo its use', async () => {
+    const address = 'resend@example.invalid';
+    await User.create({ ...fields, email: address });
+    const normal = deliver;
+    try {
+      await request(address);
+      const token = tokenFromMail();
+      deliver = async () => { throw Error('SMTP unavailable'); };
+      assert.equal((await request(address)).status, 202);
+      let late;
+      deliver = async message => {
+        sent.push(message);
+        late = tokenFromMail();
+        assert.equal((await reset(token)).status, 200);
+        return { accepted: [address] };
+      };
+      assert.equal((await request(address)).status, 202);
+      assert.equal((await reset(late)).status, 400);
+      assert.equal((await reset(token)).status, 400);
+    } finally { deliver = normal; }
   });
 
   await t.test('expired and superseded links fail, strong matching passwords required', async () => {

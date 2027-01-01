@@ -216,6 +216,38 @@ test('isolated MongoDB replica set', { timeout: 150000 }, async t => {
     assert.equal((await (await get('reports')).json()).keyMetrics.totalValue, 100);
   });
 
+  await t.test('product pages break ties, reject malformed bounds and rank exact scoped searches', async () => {
+    for (const query of ['page=0', 'page=-1', 'page=1.5', 'limit=1001', 'limit=1x', 'limit=',
+      'page=1&page=2', 'limit=1&limit=2', 'page=100002&limit=1', 'page=9007199254740993'])
+      assert.equal((await get('products', '?' + query)).status, 400, query);
+    const createdAt = new Date();
+    const rows = Array.from({ length: 15 }, (_, i) => ({
+      ...product(new mongoose.Types.ObjectId(north.categoryId), i === 13 ? 'Needle' : 'Needle partial ' + i),
+      sku: i === 12 ? 'NEEDLE' : 'TEST-' + i, createdAt, organizationId: new mongoose.Types.ObjectId(a.organizationId),
+      status: i === 14 ? 'archived' : 'active'
+    }));
+    rows.push({ ...rows[12], organizationId: new mongoose.Types.ObjectId(b.organizationId),
+      category: new mongoose.Types.ObjectId(south.categoryId) });
+    const inserted = await Product.collection.insertMany(rows);
+    const ids = Object.values(inserted.insertedIds);
+    try {
+      const seen = [];
+      for (let page = 1; page <= 3; page++) {
+        const result = await (await get('products', '?search=Needle&limit=5&page=' + page)).json();
+        assert.equal(result.pagination.total, 14);
+        seen.push(...result.products.map(item => item._id));
+      }
+      assert.deepEqual(seen, ids.slice(0, 14).map(String).sort().reverse());
+      const archived = await (await get('products', '?search=Needle&status=archived')).json();
+      assert.deepEqual(archived.products.map(item => item._id), [String(ids[14])]);
+      const exact = await (await get('search', '?q=needle&limit=2')).json();
+      assert.deepEqual(exact.results.map(item => item.id), ids.slice(12, 14).map(String));
+      assert.equal(exact.results[0].category, 'Tea');
+    } finally {
+      await Product.collection.deleteMany({ _id: { $in: ids } });
+    }
+  });
+
   await t.test('legacy inventory stays unassigned and cannot link to scoped resources', async () => {
     const legacyUser = await User.create({ name: 'Legacy', email: 'legacy@example.invalid', password: randomUUID(), role: 'admin' });
     globalThis.readFixtureSession = () => ({ user: { id: String(legacyUser._id), role: 'admin' } });

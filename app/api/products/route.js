@@ -15,8 +15,17 @@ export async function GET(request) {
     if (denied) return denied;
 
     const { searchParams } = new URL(request.url);
-    const page = Math.max(1, parseInt(searchParams.get('page')) || 1);
-    const limit = Math.min(1000, Math.max(1, parseInt(searchParams.get('limit')) || 20));
+    const positive = (key, fallback) => {
+      const values = searchParams.getAll(key);
+      if (!values.length) return fallback;
+      return values.length === 1 && /^[1-9]\d*$/.test(values[0]) ? Number(values[0]) : NaN;
+    };
+    const page = positive('page', 1);
+    const limit = positive('limit', 20);
+    if (!Number.isSafeInteger(page) || !Number.isSafeInteger(limit) ||
+        limit > 1000 || (page - 1) * limit > 100000) {
+      return NextResponse.json({ message: 'Invalid product page or limit.' }, { status: 400 });
+    }
     const search = searchParams.get('search')?.trim() || '';
     if (search.length > 200) return NextResponse.json({ message: 'Search is too long' }, { status: 400 });
     const category = searchParams.get('category') || '';
@@ -44,7 +53,7 @@ export async function GET(request) {
       .select(admin ? '' : '-costPrice')
       .populate(scope.reference('category', 'name color'))
       .populate(await scope.userReference('createdBy'))
-      .sort({ createdAt: -1 })
+      .sort({ createdAt: -1, _id: -1 })
       .skip(skip)
       .limit(limit);
 

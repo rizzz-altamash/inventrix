@@ -203,7 +203,7 @@ const ProductModal = ({ product, isOpen, onClose, onSave, categories }) => {
 
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 [&>*:first-child]:col-span-2 sm:[&>*:first-child]:col-span-1">
             {product ? <p className="text-xs leading-5 text-secondary">
-              Current stock · {product.currentStock} units<br />Use Inventory → Update Stock to adjust the balance.
+              Current stock · {product.stockUncertain ? 'Refresh required' : product.currentStock + ' units'}<br />Use Inventory → Update Stock to adjust the balance.
             </p> : <Input
               label="Opening Stock"
               type="number"
@@ -453,7 +453,7 @@ function Catalog({ highlight, category }) {
             {archive.products.map(p => <li key={p._id} className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm">
               <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
                 <p className="font-semibold text-heading">{p.name}</p>
-                <p className="mt-1 text-xs text-secondary">{p.sku} &middot; {p.currentStock} units</p>
+                <p className="mt-1 text-xs text-secondary">{p.sku} &middot; {p.stockUncertain ? 'Refresh required' : p.currentStock + ' units'}</p>
               </div>
               <Button variant="secondary" className="gap-2 px-3" onClick={() => restore(p)}>
                 <ArchiveRestore size={16} aria-hidden />Restore

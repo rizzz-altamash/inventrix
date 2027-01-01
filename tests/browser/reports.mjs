@@ -28,7 +28,9 @@ await new Promise((done, fail) => webpack({
   mode: 'development', devtool: false, entry: resolve('lib/db.js'),
   output: { path: bundle, filename: 'queue.js', library: { type: 'window', name: 'queueFixture' } }
 }, (error, stats) => error || stats.hasErrors() ? fail(error || Error(stats.toString())) : done()));
+let disconnected = false;
 const server = createServer((req, res) => {
+  if (disconnected) return res.destroy();
   if (!req.url.startsWith('/api/')) return handle(req, res);
   res.setHeader('Cache-Control', 'no-store');
   res.setHeader('Content-Type', 'application/json');
@@ -115,6 +117,13 @@ try {
   await network(true);
   await until("document.body.innerText.includes('Offline')");
   const initial = reports;
+  assert.equal(await js(`(async () => {
+    for (const name of await caches.keys()) {
+      const cache = await caches.open(name);
+      if ((await cache.keys()).some(request => new URL(request.url).pathname.startsWith('/api/'))) return false;
+    }
+    return true;
+  })()`), true, 'authenticated API requests must stay out of Cache Storage');
   await js('window.beforeReload = true');
   await send('Page.reload');
   await until("!window.beforeReload && document.body.innerText.includes('70.00') && document.body.innerText.includes('Offline')");
@@ -158,6 +167,13 @@ try {
   assert.equal(await js("sessionStorage.getItem('inventrix.tab.v2')"), null);
   assert.deepEqual(errors, []);
   console.log('Reconnect refresh and staff denial passed');
+  // Page-target CDP emulation can leave the worker's own network online.
+  disconnected = true;
+  await js('window.beforeDashboard = true');
+  await send('Page.navigate', { url: base + '/dashboard' });
+  await until("!window.beforeDashboard && location.pathname === '/dashboard' && document.body.innerText.includes('Inventory locked')");
+  assert.equal(await js("document.body.innerText.includes('Fixture')"), false);
+  console.log('Offline launch URL stays locked without a tab unlock');
 } catch (error) {
   console.error(error);
   process.exitCode = 1;

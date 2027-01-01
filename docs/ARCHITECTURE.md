@@ -1,5 +1,11 @@
 # Inventrix architecture
 
+## Independent X3 reconciliation and password recovery
+
+When an unseen movement receipt starts from a different stock balance, the encrypted role snapshot carries a null quantity and a product-specific stockUncertain flag. The same transaction removes the acknowledged edit. Readers suppress provisional stock for that product and dependent FIFO entries. New movements require a reliable balance. A complete validated replacement stream restores the quantity. Daily backups retain their original timestamp and coverage.
+
+Password recovery sends a candidate link before promoting its digest. The promotion checks the account, email, eligibility, prior digest and credential version. SMTP failure preserves the existing link. A concurrent reset invalidates the promotion. See the [independent X3 register](INDEPENDENT_X3.md).
+
 ## System and workflow guide
 
 Start with [workspace access](#workspace-access), follow a [stock movement](#movement-commit-and-replay), then compare [report reconciliation](PHASE_4_OFFLINE_REPORTS.md#report-reconciliation) with [MIRA execution](WORKSPACE_CHAT.md#workspace-request-lifecycle). The phase records below preserve earlier design decisions.
@@ -107,7 +113,7 @@ sequenceDiagram
     end
 ~~~
 
-A local acknowledgement checks the movement ID and existing history. The saved stock changes only if its prior balance matches. An incomplete update cannot establish an authoritative snapshot. Only a validated, committed stream restores full coverage. A receipt whose movement cannot be resolved returns a retryable failure. Queue projection stops before the first invalid entry and reports the number blocked separately from the rejected head. The daily snapshot remains independent.
+A local acknowledgement checks the movement ID and existing history. A matching prior balance advances to the receipt balance. An unseen mismatched transition marks the stock unavailable until reconciliation. An incomplete update cannot establish an authoritative snapshot. Only a validated, committed stream restores full coverage. A receipt whose movement cannot be resolved returns a retryable failure. Queue projection stops before the first invalid entry and reports the number blocked separately from the rejected head. The daily snapshot remains independent.
 
 [enqueue and drain](../lib/db.js) preserve FIFO order. Absolute counts carry expected stock. A matching retry after a lost response uses the receipt keyed by user, organization and operation ID. The [movement handler](../app/api/inventory/movement/route.js) compares the request digest and captures sale prices inside the transaction. Email delivery runs outside it.
 
@@ -175,7 +181,7 @@ New staff registrations store the original organization ID with the code digest.
 
 The credentials provider checks the password once, then [records the outcome](../lib/loginAttempts.js) conditionally. A change to the hash or an active lock prevents the pending login from committing. Failed attempts are serialized and the fifth locks the account for 15 minutes. A correct password still requires a valid membership before a workspace can be opened.
 
-The [recovery handler](../lib/passwordRecovery.js) accepts same-origin JSON POSTs. Both operations use MongoDB fixed hourly buckets. Forgot-password limits are 100 globally and five per normalized address. Reset limits are 300 globally and ten per token. Requests return a generic 202 for eligible, unknown, unverified and public accounts within the limit. SMTP runs inline, so response times can differ. Delivery failure logs a generic error. Request another link if delivery fails. Only the latest digest is retained. Disable provider link tracking for authentication email. Set NEXTAUTH_URL to the trusted HTTPS origin, or loopback for local testing.
+The [recovery handler](../lib/passwordRecovery.js) accepts same-origin JSON POSTs. Both operations use MongoDB fixed hourly buckets. Forgot-password limits are 100 globally and five per normalized address. Reset limits are 300 globally and ten per token. Requests return a generic 202 for eligible, unknown, unverified and public accounts within the limit. SMTP runs inline, so response times can differ. Delivery failure logs a generic error and preserves any existing usable link. Only the latest successfully promoted digest is retained. Disable provider link tracking for authentication email. Set NEXTAUTH_URL to the trusted HTTPS origin, or loopback for local testing.
 
 The recovery form clears the URL fragment and holds the token in memory until submission. A new password and version, token removal and lock clearing take effect in one conditional update. Existing selectors without a version are treated as version zero. A reset invalidates earlier selectors on the next server check, including those for other organizations. No membership or offline queue data changes.
 

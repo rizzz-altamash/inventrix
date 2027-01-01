@@ -115,6 +115,10 @@ beforeEach(t => {
   }
   t.mock.method(Product.collection, 'aggregate', pipeline => {
     pipelines.push(pipeline);
+    if (pipeline[1]?.$project?.skuMatch) {
+      return { toArray: async () => tables.Product.filter(p => matches(p, pipeline[0].$match))
+        .map(p => ({ ...p })) };
+    }
     if (pipeline[1]?.$group?._id === '$category' && pipeline[1].$group.count) {
       const counts = new Map();
       for (const p of tables.Product.filter(p => matches(p, pipeline[0].$match)))
@@ -206,6 +210,9 @@ test('dashboard scopes all aggregate inputs and joins, reports sum only local va
 
 test('search restricts products, categories and the member directory to the active business', async () => {
   const result = await (await routes.search.GET(req(null, '?q=Test'))).json();
+  assert.ok(a.equals(pipelines[0][0].$match.organizationId));
+  assert.equal(pipelines[0][0].$match.status, 'active');
+  assert.deepEqual(pipelines[0].slice(-2), [{ $sort: { skuMatch: -1, nameMatch: -1, _id: 1 } }, { $limit: 10 }]);
   assert.equal(result.total, 3);
   assert.ok(result.results.every(row => row.title === 'Test A'));
   assert.equal(result.results.find(row => row.type === 'user').role, 'admin');

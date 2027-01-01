@@ -24,18 +24,19 @@ export async function GET(request) {
     const results = [];
 
     // Search Products
-    const products = await Product.find({
-      ...scope.match, status: 'active',
-      $or: [
-        { name: searchRegex },
-        { sku: searchRegex },
-        { description: searchRegex }
-      ]
-    })
-    .populate(scope.reference('category', 'name color'))
-    .limit(limit)
-    .lean();
+    const exact = new RegExp('^' + literalSearch(query) + '$', 'i');
+    const products = await Product.aggregate([
+      { $match: { ...scope.match, status: 'active',
+        $or: [{ name: searchRegex }, { sku: searchRegex }, { description: searchRegex }] } },
+      { $project: { name: 1, sku: 1, description: 1, category: 1, price: 1, currentStock: 1, image: 1,
+        skuMatch: { $regexMatch: { input: '$sku', regex: exact } },
+        nameMatch: { $regexMatch: { input: '$name', regex: exact } } } },
+      { $sort: { skuMatch: -1, nameMatch: -1, _id: 1 } },
+      { $limit: limit }
+    ]);
+    await Product.populate(products, scope.reference('category', 'name color'));
 
+    const exactProducts = new Set(products.filter(p => p.skuMatch || p.nameMatch).map(p => String(p._id)));
     products.forEach(product => {
       results.push({
         id: product._id.toString(),
@@ -105,8 +106,8 @@ export async function GET(request) {
 
     // Sort results by relevance (exact matches first)
     results.sort((a, b) => {
-      const aExact = a.title.toLowerCase() === query.toLowerCase();
-      const bExact = b.title.toLowerCase() === query.toLowerCase();
+      const aExact = (a.type === 'product' && exactProducts.has(a.id)) || a.title.toLowerCase() === query.toLowerCase();
+      const bExact = (b.type === 'product' && exactProducts.has(b.id)) || b.title.toLowerCase() === query.toLowerCase();
       
       if (aExact && !bExact) return -1;
       if (!aExact && bExact) return 1;

@@ -1,5 +1,15 @@
 # Implementation status
 
+## X3.2 | Stock dialog review (X3.1-001)
+
+The inventory page resolves the selected ID from current inventory. A changed or uncertain balance, missing product or lost management access discards the draft. Reopening requires a new quantity. Storage, replay and server transactions are unchanged.
+
+In an isolated production build, `node --test tests/browser/stock-dialog.mjs` reproduced the stale draft before the fix and passed twice afterward with two authenticated users and a temporary MongoDB replica set. Interrupted replay and snapshot recovery produced 11 units. The next receipt previewed and committed 12. A subsequent refresh to 15 discarded the open draft and a new +2 preview showed 17. All 54 targeted checks, the browser reports scenario, lint and the 48-page production build passed. Verification was local only.
+
+## Independent X3 | Baseline 31ec62a
+
+See [independent remediation and verification](INDEPENDENT_X3.md) for the current web application decisions and [advisory inventory](INDEPENDENT_X3_ADVISORIES.md) for the dependency review. This cycle covers offline receipt mismatches, product ordering, exact search, password recovery, install metadata and targeted dependencies. The isolated SDE run passed 150 entries, lint, a 48-page build and five production checks. The 43 MIRA entries and native smoke passed with the fixture diagnostics documented in the register. The local dependency directory still reflects the preceding lockfile. Deployment remains on hold for dependency and configuration review. The X4 and X3 sections below describe earlier work.
+
 ## Phase X4 | Local stabilization
 
 Review the [consolidated findings and evidence](PHASE_X_FINAL.md) and [native Render guide](NATIVE_RENDER.md). The 651 passing entries include 147 SDE, 461 Python and 43 AI Node configurations. The corrected 50-case simulation exercises application decisions with supplied model proposals. Public activation remains on hold. No live provider evaluation, package update or deployment was performed. Next decisions cover dependency risk and separate staging authorization.
