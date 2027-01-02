@@ -43,20 +43,13 @@ export async function POST(request) {
     if (body.parentCategory != null && !await scope.hasCategory(body.parentCategory)) {
       return NextResponse.json({ message: 'Parent category not found' }, { status: 404 });
     }
-    const existingCategory = await Category.findOne({
-      ...scope.match, name: body.name.trim()
-    }).collation({ locale: 'en', strength: 2 });
-    if (existingCategory) {
-      return NextResponse.json(
-        { message: 'Category with this name already exists' },
-        { status: 400 }
-      );
-    }
-
     const category = await saveCategory(scope, body);
 
     return NextResponse.json(category, { status: 201 });
-  } catch {
+  } catch (error) {
+    if (error.code === 11000) {
+      return NextResponse.json({ message: 'Category with this name already exists' }, { status: 400 });
+    }
     console.error('Error creating category');
     return NextResponse.json(
       { message: 'Error creating category' },

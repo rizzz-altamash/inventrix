@@ -403,6 +403,16 @@ test('permission revocation takes effect on the next request', async () => {
   assert.deepEqual(changes, []);
 });
 
+test('null and malformed preferences return client errors without writes', async () => {
+  const { POST } = routes['user-preferences'];
+  for (const body of ['null', '{', '[]', 'false', '']) {
+    const input = request({});
+    input.json = async () => JSON.parse(body);
+    assert.equal((await POST(input)).status, 400);
+  }
+  assert.deepEqual(changes, []);
+});
+
 test('preference writes use the authenticated ID and require booleans', async () => {
   const { POST } = routes['user-preferences'];
   assert.equal((await POST(request({ receiveLowStockAlerts: 'true' }))).status, 400);

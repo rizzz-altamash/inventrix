@@ -5,6 +5,7 @@ import { randomUUID } from 'node:crypto';
 import mongoose from 'mongoose';
 import nodemailer from 'nodemailer';
 import { startReplica } from './replica.mjs';
+import { provisionInventoryIndexes } from '../../scripts/provision-inventory-indexes.mjs';
 import { reviewInventoryIndexes } from '../../scripts/inventory-index-review.mjs';
 import User from '../../models/User.js';
 import Product from '../../models/Product.js';
@@ -90,6 +91,33 @@ test('isolated MongoDB replica set', { timeout: 150000 }, async t => {
     await model.createCollection();
     if (![Product, Category].includes(model)) await model.createIndexes();
   }
+
+  await t.test('provisioning previews, builds missing indexes once and rejects collisions', async () => {
+    const target = mongoose.connection.getClient().db('provision_fixture');
+    assert.equal((await provisionInventoryIndexes(target)).ready, false);
+    assert.deepEqual(await target.listCollections().toArray(), []);
+    assert.equal((await provisionInventoryIndexes(target, true)).ready, true);
+    assert.equal((await provisionInventoryIndexes(target, true)).ready, true);
+    for (const [collection, field] of [['products', 'sku'], ['categories', 'name']]) {
+      const organizationId = new mongoose.Types.ObjectId();
+      const insert = (value, org = organizationId) => target.collection(collection).insertOne({ organizationId: org, [field]: value });
+      const results = await Promise.allSettled([insert('KEY'), insert(field === 'name' ? 'key' : 'KEY')]);
+      assert.equal(results.filter(r => r.status === 'fulfilled').length, 1);
+      assert.equal(results.find(r => r.status === 'rejected').reason.code, 11000);
+      await insert('KEY', new mongoose.Types.ObjectId());
+    }
+  });
+
+  await t.test('duplicate data blocks both builds and preserves records', async () => {
+    const target = mongoose.connection.getClient().db('blocked_fixture');
+    const organizationId = new mongoose.Types.ObjectId();
+    await target.collection('categories').insertMany(['Alpha', 'alpha'].map(name => ({ name, organizationId })));
+    const result = await provisionInventoryIndexes(target, true);
+    assert.equal(result.blocked, true);
+    assert.equal(result.report.categories.scopedDuplicates, 1);
+    assert.equal(await target.collection('categories').countDocuments(), 2);
+    assert.equal((await target.listCollections({ name: 'products' }).toArray()).length, 0);
+  });
 
   await t.test('legacy global indexes block reuse until scoped replacements are built', async () => {
     for (const [model, field] of [[Product, 'sku'], [Category, 'name']]) {
@@ -193,6 +221,20 @@ test('isolated MongoDB replica set', { timeout: 150000 }, async t => {
     assert.notEqual(other.queue, keys.queue);
     assert.notEqual(other.cache, keys.cache);
     as(a.account, selectA);
+  });
+
+  await t.test('exact category survives the candidate limit with an accurate total', async () => {
+    const rows = ['A Bright Red', 'A Bright Blue', 'Bright'].map(name => ({
+      _id: new mongoose.Types.ObjectId(), organizationId: new mongoose.Types.ObjectId(a.organizationId), name, isActive: true
+    }));
+    await Category.collection.insertMany(rows);
+    try {
+      const result = await (await get('search', '?q=bRiGhT&limit=1')).json();
+      assert.deepEqual(result.results.map(r => r.title), ['Bright']);
+      assert.equal(result.total, 3);
+    } finally {
+      await Category.collection.deleteMany({ _id: { $in: rows.map(r => r._id) } });
+    }
   });
 
   await t.test('two tenants share a SKU and category name but local duplicates fail', async () => {
@@ -683,6 +725,15 @@ test('isolated MongoDB replica set', { timeout: 150000 }, async t => {
     assert.equal(mails.length, before + 3);
   });
 
+  await t.test('oversized movement history stops the snapshot before product loading', async t => {
+    as(b.account, selectB);
+    t.mock.method(Movement.collection, 'countDocuments', async () => 20001);
+    const find = t.mock.method(Product.collection, 'find');
+    const response = await get('inventory/snapshot');
+    assert.deepEqual(JSON.parse(await response.text()), { error: 'capacity' });
+    assert.equal(find.mock.callCount(), 0);
+  });
+
   await t.test('snapshot spans 1500 products and 1500 movements, even during a concurrent change', async t => {
     as(b.account, selectB);
     const organizationId = new mongoose.Types.ObjectId(b.organizationId);
@@ -766,5 +817,26 @@ test('isolated MongoDB replica set', { timeout: 150000 }, async t => {
     assert.equal(await Movement.countDocuments({ organizationId: org._id }), 264);
     assert.equal(await Product.countDocuments({ organizationId: org._id }), 24);
     assert.equal(await Category.countDocuments({ organizationId: org._id }), 6);
+  });
+
+  await t.test('concurrent API creation protects keys even before provisioning', async () => {
+    // Last case on this disposable replica. Remove only the fixture indexes.
+    as(a.account, selectA);
+    for (const [model, field] of [[Product, 'sku'], [Category, 'name']]) {
+      const index = (await model.collection.indexes()).find(i =>
+        i.unique && i.key.organizationId === 1 && i.key[field] === 1);
+      await model.collection.dropIndex(index.name);
+    }
+    for (const path of ['categories', 'products']) {
+      const responses = await Promise.all(Array.from({ length: 8 }, (_, i) => post(path,
+        path === 'categories' ? { name: i % 2 ? 'Race' : 'RACE' } :
+          { ...product(north.categoryId, 'Race'), sku: i % 2 ? 'race' : 'RACE' })));
+      assert.deepEqual(responses.map(r => r.status).sort(), [201, 400, 400, 400, 400, 400, 400, 400]);
+    }
+    const report = await reviewInventoryIndexes(db);
+    for (const row of Object.values(report)) {
+      assert.equal(row.scopedUnique, false);
+      assert.equal(row.scopedDuplicates, 0);
+    }
   });
 });

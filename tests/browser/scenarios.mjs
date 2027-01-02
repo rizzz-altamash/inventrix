@@ -1,7 +1,7 @@
 import Dexie, { liveQuery } from 'dexie';
 import { stockAfter } from '../../lib/stockRules.js';
 import { openInventory } from '../../lib/db.js';
-import { rememberTab, readTab, invalidateTabs } from '../../lib/offlineSession.js';
+import { rememberTab, readTab, forgetTab, invalidateTabs } from '../../lib/offlineSession.js';
 
 function check(ok, message) { if (!ok) throw new Error(message); }
 const key = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(32))));
@@ -22,7 +22,12 @@ const realNow = Date.now;
 try {
   const initial = realNow();
   Date.now = () => initial;
+  const forgotten = rememberTab(longSession, keys);
+  forgetTab();
+  check(!forgotten(), 'removed unlock invalidates the running tab');
   const valid = rememberTab(longSession, keys, 1);
+  Date.now = () => initial - 1;
+  check(!valid() && !readTab(), 'clock before verification blocks offline access');
   Date.now = () => initial + 3600001;
   check(!valid() && !readTab(), 'offline deadline enforced independently of session');
 } finally { Date.now = realNow; }

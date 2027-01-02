@@ -27,14 +27,18 @@ export async function GET(request) {
         session = await mongoose.startSession();
         session.startTransaction({ readConcern: { level: 'snapshot' }, readPreference: 'primary' });
         const totals = {};
-        for (const [key, Model, query, privateField, ref, actor] of [
+        const sources = [
           ['products', Product, { ...scope.match, status: 'active' }, '-costPrice -stockAlert',
             scope.reference('category', 'name color'), 'createdBy'],
           ['movements', Movement, scope.match, '-cost', scope.reference('productId', 'name sku'), 'userId']
-        ]) {
+        ];
+        for (const [key, Model, query] of sources) {
           const total = await Model.countDocuments(query).session(session);
           if (total > maxRows) throw new RangeError();
           totals[key] = total;
+        }
+        for (const [key, Model, query, privateField, ref, actor] of sources) {
+          const total = totals[key];
           const user = await scope.userReference(actor);
           let cursor;
           for (let offset = 0; offset < total; offset += pageSize) {

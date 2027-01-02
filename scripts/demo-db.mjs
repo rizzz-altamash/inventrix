@@ -1,5 +1,6 @@
 import { pathToFileURL } from 'node:url';
 import mongoose from 'mongoose';
+import { checkedMongoUri } from '../lib/mongoPolicy.js';
 
 export class DemoError extends Error {}
 
@@ -17,7 +18,7 @@ async function run(action) {
     const name = uri?.split('?')[0].match(/^mongodb(?:\+srv)?:\/\/[^/]+\/([a-zA-Z0-9_-]+)$/)?.[1];
     if (!name || /^(admin|config|local|test)$/i.test(name))
       throw new DemoError('MONGODB_URI must select an explicit application database.');
-    await mongoose.connect(uri, { autoCreate: false, autoIndex: false, serverSelectionTimeoutMS: 10000 });
+    await mongoose.connect(checkedMongoUri(uri), { autoCreate: false, autoIndex: false, serverSelectionTimeoutMS: 10000 });
     const { db } = mongoose.connection;
     if (db.databaseName !== name) throw new DemoError('Unexpected database.');
     console.log('Database', name, args.length ? 'apply' : 'preview');

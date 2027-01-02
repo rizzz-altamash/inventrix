@@ -1,5 +1,9 @@
 # Implementation status
 
+## Beta.1 | Local software engineering remediation on d4b742d
+
+See the [remediation report and release prerequisites](BETA_1.md). Inventory key writes now serialize inside each tenant. Scoped unique indexes still require explicit provisioning. Search, preference validation, offline access checks and report processing have targeted regression coverage. Release remains on hold for deployed index verification, dependency exposure and hosted validation. No production changes or AI remediation were authorized. Beta.2 requires separate approval.
+
 ## Independent X4 | Local AI verification at 66a0c88
 
 See [the X4 register and X5 acceptance procedure](INDEPENDENT_X4.md) and [evaluation boundaries](EVALUATION.md). The single-PDF exception defect reproduced on the baseline and passed with scoped coverage checks. The final isolated run passed 501 Python, 49 Node AI plus one simulated integration configuration, 150 SDE entries, lint, a 48-page build, six production scripts and two local native startup modes. The supplied-proposal diagnostic retained 50/50 exact outcomes. No live model, cloud data or hosted deployment was tested. X5 requires explicit authorization.

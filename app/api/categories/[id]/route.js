@@ -21,16 +21,6 @@ export async function PUT(request, { params }) {
     if (body.parentCategory != null && !await scope.hasCategory(body.parentCategory)) {
       return NextResponse.json({ message: 'Parent category not found' }, { status: 404 });
     }
-    const existingCategory = await Category.findOne({
-      ...scope.match, name: body.name.trim(), _id: { $ne: id }
-    }).collation({ locale: 'en', strength: 2 });
-    if (existingCategory) {
-      return NextResponse.json(
-        { message: 'Category with this name already exists' },
-        { status: 400 }
-      );
-    }
-
     const updatedCategory = await saveCategory(scope, body, id);
 
     if (!updatedCategory) {
@@ -39,6 +29,9 @@ export async function PUT(request, { params }) {
 
     return NextResponse.json(updatedCategory);
   } catch (error) {
+    if (error.code === 11000) {
+      return NextResponse.json({ message: 'Category with this name already exists' }, { status: 400 });
+    }
     if (error.message === 'Circular category' || error.message === 'Category no longer available')
       return NextResponse.json({ message: 'Invalid category hierarchy.' }, { status: 409 });
     console.error('Error updating category');

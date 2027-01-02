@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { authorize } from '@/lib/authorization';
 import mongoose from 'mongoose';
 import InventoryMovement from '@/models/InventoryMovement';
-import { financialReport } from '@/lib/financialReport';
+import { financialReport, MovementLedger } from '@/lib/financialReport';
 import Product from '@/models/Product';
 
 export async function GET(request) {
@@ -15,11 +15,13 @@ export async function GET(request) {
       const products = await Product.find(scope.match)
         .select('status name price costPrice currentStock minimumStock createdAt valuationSince')
         .session(session).lean();
-      const rows = await InventoryMovement.find({
+      const rows = InventoryMovement.find({
         ...scope.match, timestamp: { $gte: start, $lt: end }
       }).select('productId type reason quantity previousStock newStock timestamp cost')
         .sort({ timestamp: -1, _id: -1 }).session(session).lean();
-      return financialReport(products, rows, scope.currency, start, end);
+      const ledger = new MovementLedger(scope.currency, start, end);
+      for await (const row of rows) ledger.add(row);
+      return financialReport(products, ledger, scope.currency, start, end);
     }, { readConcern: { level: 'snapshot' } });
     return NextResponse.json(report, { headers: { 'Cache-Control': 'private, no-store' } });
   } catch {

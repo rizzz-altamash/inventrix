@@ -1,6 +1,6 @@
 // Read-only. The caller supplies an already authorized database. Never load
 // environment variables, connect implicitly or emit business keys or record IDs.
-const specs = [
+export const specs = [
   ['products', 'sku', { locale: 'simple' }],
   ['categories', 'name', { locale: 'en', strength: 2 }]
 ];
@@ -30,7 +30,10 @@ export async function reviewInventoryIndexes(db) {
   const report = {};
   for (const [name, field, collation] of specs) {
     const collection = db.collection(name);
-    const indexes = await collection.listIndexes().toArray();
+    const indexes = await collection.listIndexes().toArray().catch(error => {
+      if (error.code === 26) return []; // NamespaceNotFound on a new database.
+      throw error;
+    });
     const global = indexes.filter(i => i.unique && Object.keys(i.key).length === 1 && field in i.key);
     const scoped = indexes.filter(i => exactKey(i, ['organizationId', field]));
     const count = filter => collection.countDocuments(filter, { maxTimeMS: 30000 });

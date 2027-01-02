@@ -7,7 +7,8 @@ export async function POST(request) {
     const { scope, denied, user } = await authorize('own_preferences', request);
     if (denied) return denied;
 
-    const { receiveLowStockAlerts } = await request.json();
+    const body = await request.json().catch(() => null);
+    const receiveLowStockAlerts = body?.receiveLowStockAlerts;
 
     if (typeof receiveLowStockAlerts !== 'boolean') {
       return NextResponse.json({ message: 'Expected a boolean preference' }, { status: 400 });

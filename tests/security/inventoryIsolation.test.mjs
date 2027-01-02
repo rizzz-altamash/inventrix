@@ -61,6 +61,8 @@ function matches(row, filter) {
 }
 
 beforeEach(t => {
+  // The stubbed driver is already available, including for query cursors.
+  t.mock.method(Movement.collection, '_shouldBufferCommands', () => false);
   t.mock.method(mongoose.connection, 'transaction', fn => fn({}));
   globalThis.fixtureSession = { user: {
     id: String(user), organizationId: String(a), organizationAccount: true, role: 'admin'
@@ -98,7 +100,10 @@ beforeEach(t => {
     const stub = (name, fn) => t.mock.method(Model.collection, name, fn);
     const find = filter => rows.filter(row => matches(row, filter)).map(row => ({ ...row }));
     stub('findOne', async filter => find(filter)[0] ?? null);
-    stub('find', filter => ({ toArray: async () => find(filter) }));
+    stub('find', filter => {
+      const rows = find(filter);
+      return { toArray: async () => rows, next: async () => rows.shift() ?? null, close: async () => {} };
+    });
     stub('countDocuments', async filter => find(filter).length);
     stub('distinct', async (field, filter) => find(filter).map(row => row[field]));
     stub('insertOne', async row => {
@@ -106,13 +111,24 @@ beforeEach(t => {
       return { insertedId: row._id };
     });
     for (const op of ['findOneAndUpdate', 'findOneAndDelete', 'deleteMany', 'updateOne']) {
-      stub(op, async (filter, update) => {
+      stub(op, async (filter, update, options) => {
+        if (Model === Organization && op === 'updateOne') {
+          assert.ok(filter._id.equals(a));
+          assert.equal(filter.status, 'active');
+          assert.ok(options.session);
+          assert.deepEqual(update, { $inc: { __v: 1 } });
+          return { matchedCount: find(filter).length };
+        }
         writes.push({ op, filter, update });
         if (op === 'updateOne') return { matchedCount: find(filter).length, modifiedCount: find(filter).length };
         return find(filter)[0] ?? null;
       });
     }
   }
+  t.mock.method(Category.collection, 'aggregate', pipeline => {
+    assert.ok(pipeline[0].$match.organizationId.equals(a));
+    return { toArray: async () => tables.Category.filter(c => matches(c, pipeline[0].$match)) };
+  });
   t.mock.method(Product.collection, 'aggregate', pipeline => {
     pipelines.push(pipeline);
     if (pipeline[1]?.$project?.skuMatch) {

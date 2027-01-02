@@ -1,4 +1,5 @@
 import { lockCategory } from '@/lib/categoryRelations';
+import { reserveInventoryKey } from '@/lib/inventoryKeys';
 import { validFields, literalSearch, validId } from '@/lib/inventoryScope';
 import { NextResponse } from 'next/server';
 import { authorize } from '@/lib/authorization';
@@ -94,17 +95,9 @@ export async function POST(request) {
 
     const parsed = productCreate.safeParse(body);
     if (!parsed.success) return NextResponse.json({ message: 'Invalid product details or stock thresholds.' }, { status: 400 });
-    // Check if SKU already exists
-    const existingProduct = await Product.findOne({ ...scope.match, sku: parsed.data.sku });
-    if (existingProduct) {
-      return NextResponse.json(
-        { message: 'SKU already reserved. Check active and archived products.' },
-        { status: 400 }
-      );
-    }
-
     const transition = alertChange('healthy', parsed.data.currentStock, parsed.data.minimumStock, scope.publicDemo);
     const product = await mongoose.connection.transaction(async session => {
+      await reserveInventoryKey(scope, session, 'sku', parsed.data.sku);
       await lockCategory(scope, parsed.data.category, session);
       const item = scope.create(Product, { ...parsed.data, ...transition, valuationSince: new Date(), createdBy: user.id, updatedBy: user.id });
       await item.save({ session });
@@ -123,7 +116,10 @@ export async function POST(request) {
     delete result.stockAlert;
     if (!admin) delete result.costPrice;
     return NextResponse.json(result, { status: 201 });
-  } catch {
+  } catch (error) {
+    if (error.code === 11000) {
+      return NextResponse.json({ message: 'SKU already reserved. Check active and archived products.' }, { status: 400 });
+    }
     console.error('Error creating product');
     return NextResponse.json(
       { message: 'Error creating product' },

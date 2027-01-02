@@ -25,9 +25,10 @@ export async function GET(request) {
 
     // Search Products
     const exact = new RegExp('^' + literalSearch(query) + '$', 'i');
+    const productFilter = { ...scope.match, status: 'active',
+      $or: [{ name: searchRegex }, { sku: searchRegex }, { description: searchRegex }] };
     const products = await Product.aggregate([
-      { $match: { ...scope.match, status: 'active',
-        $or: [{ name: searchRegex }, { sku: searchRegex }, { description: searchRegex }] } },
+      { $match: productFilter },
       { $project: { name: 1, sku: 1, description: 1, category: 1, price: 1, currentStock: 1, image: 1,
         skuMatch: { $regexMatch: { input: '$sku', regex: exact } },
         nameMatch: { $regexMatch: { input: '$name', regex: exact } } } },
@@ -53,12 +54,18 @@ export async function GET(request) {
     });
 
     // Search Categories
-    const categories = await Category.find({
-      ...scope.match, name: searchRegex,
-      isActive: true
-    })
-    .limit(Math.max(1, Math.floor(limit / 2)))
-    .lean();
+    const categoryLimit = Math.max(1, Math.floor(limit / 2));
+    const categoryFilter = { ...scope.match, name: searchRegex, isActive: true };
+    const categories = await Category.aggregate([
+      { $match: categoryFilter },
+      { $project: { name: 1, description: 1, color: 1, icon: 1,
+        exact: { $regexMatch: { input: '$name', regex: exact } } } },
+      { $sort: { exact: -1, _id: 1 } },
+      { $limit: categoryLimit }
+    ]);
+    // Only a full candidate window can have additional matches.
+    let total = products.length === limit ? await Product.countDocuments(productFilter) : products.length;
+    total += categories.length === categoryLimit ? await Category.countDocuments(categoryFilter) : categories.length;
 
     categories.forEach(category => {
       results.push({
@@ -78,17 +85,20 @@ export async function GET(request) {
         ...scope.match, status: 'approved'
       }).select('userId role department').lean();
       const directory = new Map(members.map(m => [String(m.userId), m]));
-      const users = await User.find({
+      const userLimit = Math.max(1, Math.floor(limit / 4));
+      const userFilter = {
         _id: { $in: members.map(m => m.userId) }, organizationAccount: true, emailVerified: true,
         $or: [
           { name: searchRegex },
           { email: searchRegex }
         ],
         isActive: true
-      })
+      };
+      const users = await User.find(userFilter)
       .select('name email')
-      .limit(Math.max(1, Math.floor(limit / 4)))
+      .limit(userLimit)
       .lean();
+      total += users.length === userLimit ? await User.countDocuments(userFilter) : users.length;
 
       users.forEach(user => {
         const profile = directory.get(String(user._id));
@@ -117,7 +127,7 @@ export async function GET(request) {
     return NextResponse.json({
       query,
       results: results.slice(0, limit),
-      total: results.length
+      total
     });
   } catch {
     console.error('Search API Error');
