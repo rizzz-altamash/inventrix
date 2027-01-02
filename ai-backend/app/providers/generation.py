@@ -26,7 +26,7 @@ def answer_language(question: str) -> str:
     text = re.sub(r"\bsku\s+[a-z0-9-]+\b", "", question.casefold())
     if re.search(r"\bin english\b|english (?:mein|me)\b", text):
         return "en"
-    if re.search(r"\b(?:hinglish|hindi|zara|kripya)\b", text):
+    if re.search(r"[\u0900-\u097f]|\b(?:hinglish|hindi|zara|kripya|matlab)\b", text):
         return "hinglish"
     text = phrasing(text)
     hindi = re.search(

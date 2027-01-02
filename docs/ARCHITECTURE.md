@@ -1,5 +1,9 @@
 # Inventrix architecture
 
+## Beta.2 follow-up and evidence boundary
+
+MIRA expands a limited set of unambiguous references from the last successful reply inside the active workspace thread. Only the new question with a validated SKU or the existing PDF selection crosses the request boundary. History, quantities and grants are never accepted as proof of access. The gateway checks current membership and signs fresh requests. FastAPI repeats predicate checks and verifies evidence. An offline or ambiguous reference grants no additional capability. See [Beta.2](BETA_2.md) for the controlled language vocabulary, partial answers and outstanding limitations.
+
 ## Independent X3 reconciliation and password recovery
 
 When an unseen movement receipt starts from a different stock balance, the encrypted role snapshot carries a null quantity and a product-specific stockUncertain flag. The same transaction removes the acknowledged edit. Readers suppress provisional stock for that product and dependent FIFO entries. New movements require a reliable balance. A complete validated replacement stream restores the quantity. Daily backups retain their original timestamp and coverage.

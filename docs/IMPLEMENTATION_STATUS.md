@@ -1,5 +1,9 @@
 # Implementation status
 
+## Beta.2 | Agentic RAG on bb04531
+
+The [Beta.2 report and consolidated Beta handover](BETA_2.md) cover scoped query validation, multilingual answers, attachment conflicts, follow-up references and local provider recovery. All three frozen configurations reached 122/122. The fresh simulated holdout reached 54/56. Two Hindi requests still clarified. Hosted reliability and live inference accuracy remain unverified. Production remains on hold, including the outstanding [Beta.1 prerequisites](BETA_1.md). Further work requires owner approval.
+
 ## Beta.1 | Local software engineering remediation on d4b742d
 
 See the [remediation report and release prerequisites](BETA_1.md). Inventory key writes now serialize inside each tenant. Scoped unique indexes still require explicit provisioning. Search, preference validation, offline access checks and report processing have targeted regression coverage. Release remains on hold for deployed index verification, dependency exposure and hosted validation. No production changes or AI remediation were authorized. Beta.2 requires separate approval.

@@ -1,5 +1,9 @@
 # Evaluation protocol
 
+## Beta.2 regression and holdout
+
+See [Beta.2 results](BETA_2.md) for the frozen Alpha.2 reproduction, three configurations and separate holdout. Run `.venv/Scripts/python.exe -B -m evaluation.beta_holdout` from the isolated ai-backend directory in Git Bash. The 56-case TSV has a checked LF-normalized digest. The lexical simulator receives only the question. Business labels are used for scoring. The attachment tests and conversation tests use separate stateful fixtures. Keep them separate from the single-turn denominator. This is a simulated-provider diagnostic.
+
 ## Independent X4 evidence boundaries
 
 Keep the following five results separate. Report sample counts and failures per cohort. Never add embedded scenarios to the tests that run them.

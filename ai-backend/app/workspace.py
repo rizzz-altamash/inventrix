@@ -16,7 +16,7 @@ from pymongo.errors import DuplicateKeyError, PyMongoError
 from . import agreements
 from .uploads import Uploads
 from .agents.evidence import TOPICS, extract
-from .agents.grounded import ask_grounded
+from .agents.grounded import ask_grounded, local_message
 from .agents.guards import normalize, verify_inventory
 from .agents.planner import Action
 from .agents.workflow import Agent, decide, inventory_call
@@ -143,7 +143,7 @@ def render(reply, bundle):
     inventory = answer.inventory
     products = [r for r in inventory.rows if type(r) is Stock] if inventory else []
     text = reply.text
-    if answer.status == "insufficient":
+    if answer.status == "insufficient" and reply.text == answer.text:
         text = "No verified agreement evidence is available for this request."
     elif inventory and not inventory.rows and inventory.status == "ok":
         text = "No low-stock products found."
@@ -164,7 +164,8 @@ async def execute(state, claims, item):
         documents = True
     else:
         if item.action == Action.REFUSE and item.grant is None:
-            return dict(status="denied", text="Unable to answer safely.", products=[], sources=[], retrieved=None)
+            return dict(status="denied", text=local_message(item.question, "denied", "Unable to answer safely."),
+                        products=[], sources=[], retrieved=None)
         question = normalize(item.question)
         action, sku = decide(item.action, question, claims.role)
         if item.action != action:

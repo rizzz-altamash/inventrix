@@ -24,6 +24,14 @@ DELIVERY = re.compile(
 )
 
 
+def differing_terms(citations):
+    """Compare only citations for the same SKU, never unrelated products."""
+    terms = {}
+    for citation in citations:
+        terms.setdefault(citation.sku, set()).add(citation.quote)
+    return {code for code, quotes in terms.items() if len(quotes) > 1}
+
+
 # Only complete, reviewed templates may contribute a quote in this fixture corpus.
 CLAUSES = {
     Action.RETURNS: (

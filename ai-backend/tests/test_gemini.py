@@ -216,6 +216,19 @@ async def test_transient_and_timeout(network):
 
 
 @pytest.mark.anyio
+async def test_connection_recovery_and_independent_request_after_timeout(network):
+    replies, requests = network
+    replies.extend([httpx.ConnectError("cold start"), payload(), httpx.ReadTimeout("timeout"), payload()])
+    async with planner(settings()) as model:
+        assert await model("Stock for SKU A?") == Action.STOCK
+        with pytest.raises(TimeoutError):
+            await model("Stock for SKU B?")
+        assert len(requests) == 3
+        assert await model("Stock for SKU C?") == Action.STOCK
+    assert len(requests) == 4
+
+
+@pytest.mark.anyio
 async def test_retry_ceiling(network):
     replies, requests = network
     replies.extend([503] * 4)

@@ -41,7 +41,12 @@ def terms(text):
 
 
 def constraints(question):
-    return terms(question) - _QUESTION
+    # Timing synonyms describe a topic, not a supplier or location. Keep
+    # identifiers, numbers and qualifiers outside these phrases mandatory.
+    text = re.sub(r"\blead[ -]time\b", "delivery", question, flags=re.I)
+    text = re.sub(r"\b(delivery|shipping|dispatch|payment|warranty|return) "
+                  r"(?:schedule|timeline|duration)\b", r"\1", text, flags=re.I)
+    return terms(text) - _QUESTION
 
 
 def singular_reference(question):

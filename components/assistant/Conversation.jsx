@@ -10,6 +10,7 @@ import { Welcome, PromptIcon, usePanelViewport } from './Mira';
 import Response from './Response';
 import PdfUpload from './PdfUpload';
 import RecruiterDemo from './RecruiterDemo';
+import { resolveFollowup } from '../../lib/assistantFollowup.js';
 
 // Choose 'sweep' or 'blink' for the post-readiness checking state.
 const loadingAnimation = 'sweep';
@@ -198,7 +199,7 @@ export default function Conversation({ request, admin, offline: disconnected, pe
         return;
       }
       timer = setTimeout(() => controller.abort(), 40000);
-      const payload = { question };
+      const payload = { question: workspace && !demo ? resolveFollowup(question, turns, files) : question };
       if (files) payload.documents = files.map(file => file.document);
       if (demo) payload.demo = demo.ready;
       const response = await request('/api/ai/chat', {

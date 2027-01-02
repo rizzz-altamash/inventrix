@@ -313,16 +313,21 @@ async def compose(planner, question, evidence, files=None):
                      "Partial evidence. Check missing terms or exceptions in PDF selection(s): ") + ", ".join(missing)
     elif incomplete:
         intro = "Kuch shartein nahi mili." if hindi else "Some requested terms are missing."
-    # Multiple durations for one topic can reflect conflicts or distinct conditions.
+    # A complete comparison may quote different values side by side. For a
+    # single answer there is no trusted precedence between selected uploads.
+    comparison = len(files or []) > 1 and re.search(
+        r"\b(compare|comparison|differences?|versus|vs|antar)\b", question, re.I)
     for topic in requested:
-        durations = {value for i in chosen if topic in topics(passages[i]["text"])
-                     for value in re.findall(r"\b(?:\d+(?:[-–]\d+)?|one|two|three|four|five|six|seven|eight|nine|ten)"
-                                             r"\s+(?:(?:business|calendar|working) )?(?:days?|months?|years?)\b",
-                                             passages[i]["text"].casefold())}
-        if len(durations) > 1 and files and len(files) == 1:
-            incomplete = True
-            intro = ("Alag avadhi mili. Lagu shart verify karein." if hindi else
-                     "Different durations found. Verify which condition applies.")
+        clauses = {passages[i]["text"].casefold() for i in chosen if topic in topics(passages[i]["text"])}
+        durations = {value for text in clauses for value in re.findall(
+            r"\b(?:\d+(?:[-–]\d+)?|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)"
+            r"\s+(?:(?:business|calendar|working) )?(?:days?|weeks?|months?|years?)\b", text)}
+        opposing = any(re.search(r"\b(?:not|never|prohibited|excluded|forbidden)\b", text) for text in clauses)
+        if len(durations) > 1 or (len(clauses) > 1 and (len(files or []) > 1 or opposing)):
+            incomplete |= not bool(comparison)
+            intro += (" Shartein alag hain. Supplier, version aur lagu shart verify karein." if hindi else
+                      " Terms differ. Verify the supplier, revision and applicable conditions.")
+            break
     return answer("partial" if incomplete else "ok", "\n\n".join([intro, *lines]), sources)
 
 

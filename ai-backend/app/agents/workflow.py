@@ -20,7 +20,7 @@ from ..retrieval.search import DenseIndex, Query
 from ..suppliers.contracts import Catalog
 from ..suppliers.resolution import FixtureScope, SupplierResolver
 from ..tools.contracts import LowStockCall, Result, Stock, StockCall, Summary, SummaryCall, ToolCall
-from .evidence import TOPICS, Citation, extract
+from .evidence import TOPICS, Citation, differing_terms, extract
 from .guards import (LOW, OVER_WEEK, Window, consistent, inventory_total, normalize, phrasing,
                      recover, safe_content, topics_in, verify_inventory)
 from .planner import Action
@@ -133,6 +133,11 @@ def decide(action: Action, question: str, role: str):
                 return Action.CLARIFY, ""
             question = question[:match.start()] + " " + question[match.end():]
     question = phrasing(question)
+    # Only explicit restricted capabilities trigger an early denial. A planner
+    # guess alone cannot turn a vague follow-up into an access decision.
+    if role != "admin" and (topics_in(question) and (sku or LOW.search(question))
+                            or (not sku and inventory_total(question))):
+        raise PermissionError
     if not sku and inventory_total(question):
         action = Action.SUMMARY
     action = validate(recover(action, question, sku), question, sku)
@@ -274,9 +279,8 @@ class Agent:
                         issues.append("limit")
                         return {"citations": tuple(citations), "issues": tuple(issues), "retry": False}
                     # Inventory filtering is complete. Search for the agreement clause alone first.
-                    search_text = TOPICS[topic][1] if retry else question
-                    if hybrid:
-                        search_text = question if retry else TOPICS[topic][1]
+                    topic_first = hybrid or bool(re.search(r"[\u0900-\u097f]", question))
+                    search_text = TOPICS[topic][1] if topic_first != retry else question
                     query = Query(text=search_text, sku=sku,
                                   supplier_id=match.supplier_id, as_of=self.as_of)
                     check()
@@ -342,6 +346,11 @@ class Agent:
                     if citation.comparison == "uncertain":
                         uncertain.append(citation.sku)
                         issues.add("uncertain")
+                conflicts = differing_terms(citations)
+                if conflicts:
+                    issues.add("different_supplier_terms")
+                    matches = [code for code in matches if code not in conflicts]
+                    uncertain.extend(conflicts)
                 if issues:
                     status = "partial" if citations else "insufficient"
                 if status == "insufficient":
